@@ -1,0 +1,163 @@
+import mongoose, { Schema, Document, Model } from "mongoose";
+import {
+  AssignedRep,
+  LeadHistoryItem,
+  LeadSource,
+  LeadStatus,
+  PaymentStatus,
+  ServiceType,
+} from "@/types/lead";
+
+export interface ILeadDocument extends Document {
+  name: string;
+  restaurantName: string;
+  company?: string;
+  email: string;
+  phone: string;
+  city: string;
+  services: ServiceType[];
+  status: LeadStatus;
+  source: LeadSource;
+  dealAmount: number;
+  receivedAmount: number;
+  pendingAmount: number;
+  paymentDueDate?: Date;
+  paymentStatus: PaymentStatus;
+  notInterestedReason?: string;
+  notInterestedNotes?: string;
+  customerBudget?: number;
+  serviceCharge?: number;
+  trustIssueReason?: string;
+  trustIssueNotes?: string;
+  notes?: string;
+  score: number;
+  assignedTo: AssignedRep;
+  history: LeadHistoryItem[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const HistoryItemSchema = new Schema(
+  {
+    action: {
+      type: String,
+      required: true,
+      enum: [
+        "created",
+        "status_change",
+        "converted",
+        "re_converted",
+        "payment_received",
+        "services_updated",
+        "not_interested",
+        "not_connected",
+        "lapsed",
+        "low_budget",
+        "trust_issue",
+        "note_added",
+      ],
+      default: "status_change",
+    },
+    fromStatus: { type: String },
+    toStatus: { type: String },
+    dealAmount: { type: Number },
+    receivedAmount: { type: Number },
+    pendingAmount: { type: Number },
+    paymentDueDate: { type: Date },
+    paymentStatus: { type: String },
+    services: [{ type: String }],
+    customerBudget: { type: Number },
+    serviceCharge: { type: Number },
+    trustIssueReason: { type: String },
+    trustIssueNotes: { type: String },
+    notes: { type: String },
+    reason: { type: String },
+    changedBy: { type: String, default: "Staff" },
+    timestamp: { type: Date, default: Date.now },
+  },
+  { _id: true }
+);
+
+const LeadSchema = new Schema<ILeadDocument>(
+  {
+    name: { type: String, required: true, trim: true },
+    restaurantName: { type: String, required: true, trim: true, index: true },
+    company: { type: String, trim: true },
+    email: { type: String, trim: true, lowercase: true, default: "" },
+    phone: { type: String, required: true, trim: true, index: true },
+    city: { type: String, required: true, trim: true },
+    services: {
+      type: [String],
+      enum: [
+        "fssai_license",
+        "swiggy_onboarding",
+        "zomato_onboarding",
+        "swiggy_menu_setup",
+        "zomato_menu_setup",
+        "account_handling_growth",
+      ],
+      default: [],
+    },
+    status: {
+      type: String,
+      enum: [
+        "new",
+        "contacted",
+        "not_connected",
+        "in_discussion",
+        "converted",
+        "not_interested",
+        "lapsed",
+        "low_budget",
+        "trust_issue",
+      ],
+      default: "new",
+      index: true,
+    },
+    source: {
+      type: String,
+      enum: ["website", "instagram", "referral", "cold_call", "whatsapp", "field_visit"],
+      default: "website",
+    },
+    dealAmount: { type: Number, default: 0, min: 0 },
+    receivedAmount: { type: Number, default: 0, min: 0 },
+    pendingAmount: { type: Number, default: 0, min: 0 },
+    paymentDueDate: { type: Date },
+    paymentStatus: {
+      type: String,
+      enum: ["unpaid", "partial", "paid"],
+      default: "unpaid",
+    },
+    notInterestedReason: { type: String },
+    notInterestedNotes: { type: String },
+    customerBudget: { type: Number, default: 0 },
+    serviceCharge: { type: Number, default: 0 },
+    trustIssueReason: { type: String },
+    trustIssueNotes: { type: String },
+    notes: { type: String },
+    score: { type: Number, default: 50 },
+    assignedTo: {
+      id: { type: String, default: "u-1" },
+      name: { type: String, default: "Aman Verma" },
+      email: { type: String, default: "aman@leadio.in" },
+      initials: { type: String, default: "AV" },
+    },
+    history: [HistoryItemSchema],
+  },
+  {
+    timestamps: true,
+  }
+);
+
+// Indexes for high-performance searching and filtering
+LeadSchema.index({ restaurantName: "text", name: "text", city: "text", phone: "text" });
+
+// Ensure fresh model is compiled if schema or enums change during development
+if (mongoose.models && mongoose.models.Lead) {
+  delete (mongoose.models as Record<string, unknown>).Lead;
+}
+
+export const LeadModel: Model<ILeadDocument> =
+  (mongoose.models.Lead as Model<ILeadDocument>) ||
+  mongoose.model<ILeadDocument>("Lead", LeadSchema);
+

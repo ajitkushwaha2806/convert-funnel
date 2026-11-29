@@ -1,0 +1,727 @@
+/* Leadio CRM WhatsApp Capturer — Content Script Styles */
+
+#leadio-header-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  color: #ffffff !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+  cursor: pointer;
+  margin-right: 8px;
+  transition: all 0.2s ease;
+  user-select: none;
+  z-index: 100;
+  text-decoration: none !important;
+}
+
+#leadio-header-btn:hover {
+  background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%);
+  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.45);
+  transform: translateY(-1px);
+}
+
+#leadio-header-btn:active {
+  transform: translateY(0);
+}
+
+/* Already Saved State in Header */
+#leadio-header-btn.leadio-already-saved {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.35);
+}
+
+#leadio-header-btn.leadio-already-saved.status-new {
+  background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+}
+
+#leadio-header-btn.leadio-already-saved.status-contacted {
+  background: linear-gradient(135deg, #d97706 0%, #fbbf24 100%);
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.35);
+}
+
+#leadio-header-btn.leadio-already-saved.status-not_connected {
+  background: linear-gradient(135deg, #7e22ce 0%, #a855f7 100%);
+  box-shadow: 0 2px 6px rgba(126, 34, 206, 0.35);
+}
+
+#leadio-header-btn.leadio-already-saved.status-in_discussion {
+  background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%);
+  box-shadow: 0 2px 6px rgba(67, 56, 202, 0.35);
+}
+
+#leadio-header-btn.leadio-already-saved.status-converted {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.35);
+}
+
+#leadio-header-btn.leadio-already-saved.status-lapsed {
+  background: linear-gradient(135deg, #475569 0%, #64748b 100%);
+  box-shadow: 0 2px 6px rgba(71, 85, 105, 0.35);
+}
+
+#leadio-header-btn.leadio-already-saved.status-low_budget {
+  background: linear-gradient(135deg, #b45309 0%, #f59e0b 100%);
+  box-shadow: 0 2px 6px rgba(180, 83, 9, 0.35);
+}
+
+#leadio-header-btn.leadio-already-saved.status-trust_issue {
+  background: linear-gradient(135deg, #be123c 0%, #f43f5e 100%);
+  box-shadow: 0 2px 6px rgba(190, 18, 60, 0.35);
+}
+
+#leadio-header-btn.leadio-already-saved.status-not_interested {
+  background: linear-gradient(135deg, #b91c1c 0%, #ef4444 100%);
+  box-shadow: 0 2px 6px rgba(185, 28, 28, 0.35);
+}
+
+#leadio-header-btn.leadio-already-saved:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+#leadio-header-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+/* Bulk Select Checkbox in Chat List */
+.leadio-checkbox-wrapper {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  max-width: 28px !important;
+  height: 72px !important;
+  margin-left: 8px !important;
+  margin-right: -2px !important;
+  flex-shrink: 0 !important;
+  z-index: 15 !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  box-sizing: border-box !important;
+}
+
+.leadio-bulk-checkbox {
+  width: 18px !important;
+  height: 18px !important;
+  cursor: pointer !important;
+  accent-color: #4f46e5 !important;
+  border-radius: 4px !important;
+  margin: 0 !important;
+  outline: none !important;
+  transition: transform 0.15s ease !important;
+}
+
+.leadio-bulk-checkbox:hover {
+  transform: scale(1.15) !important;
+}
+
+.leadio-saved-icon {
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+  background: #ecfdf5 !important;
+  color: #059669 !important;
+  border: 1.5px solid #a7f3d0 !important;
+}
+
+.leadio-saved-icon.status-new {
+  background: #f0f9ff !important;
+  color: #0284c7 !important;
+  border-color: #bae6fd !important;
+}
+
+.leadio-saved-icon.status-contacted {
+  background: #fffbeb !important;
+  color: #d97706 !important;
+  border-color: #fde68a !important;
+}
+
+.leadio-saved-icon.status-not_connected {
+  background: #faf5ff !important;
+  color: #9333ea !important;
+  border-color: #e9d5ff !important;
+}
+
+.leadio-saved-icon.status-in_discussion {
+  background: #eef2ff !important;
+  color: #4f46e5 !important;
+  border-color: #c7d2fe !important;
+}
+
+.leadio-saved-icon.status-converted {
+  background: #ecfdf5 !important;
+  color: #059669 !important;
+  border-color: #a7f3d0 !important;
+}
+
+.leadio-saved-icon.status-lapsed {
+  background: #f1f5f9 !important;
+  color: #64748b !important;
+  border-color: #cbd5e1 !important;
+}
+
+.leadio-saved-icon.status-low_budget {
+  background: #fffbeb !important;
+  color: #b45309 !important;
+  border-color: #fcd34d !important;
+}
+
+.leadio-saved-icon.status-trust_issue {
+  background: #fff1f2 !important;
+  color: #e11d48 !important;
+  border-color: #fecdd3 !important;
+}
+
+.leadio-saved-icon.status-not_interested {
+  background: #fef2f2 !important;
+  color: #ef4444 !important;
+  border-color: #fca5a5 !important;
+}
+
+/* Floating Bulk Action Bar - Modern Floating Glass Island */
+#leadio-bulk-bar {
+  position: fixed;
+  bottom: 24px;
+  left: 20px;
+  width: 380px;
+  max-width: calc(100vw - 40px);
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 16px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  padding: 14px 16px;
+  z-index: 999995;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  animation: leadioSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  color: #ffffff;
+}
+
+@keyframes leadioSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.leadio-bulk-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.leadio-bulk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.leadio-bulk-count-pill {
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.4);
+}
+
+.leadio-bulk-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.leadio-bulk-link-btn {
+  background: transparent;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: #a5b4fc;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+}
+
+.leadio-bulk-link-btn:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.leadio-bulk-submit-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  color: #ffffff;
+  border: none;
+  padding: 11px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 10px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.45);
+  transition: all 0.15s ease;
+}
+
+.leadio-bulk-submit-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.55);
+}
+
+.leadio-bulk-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Sidebar Chat List Badge */
+.leadio-chat-list-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3.5px !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  padding: 1px 7px !important;
+  border-radius: 9999px !important;
+  margin-left: 6px !important;
+  vertical-align: middle !important;
+  line-height: 1.3 !important;
+  letter-spacing: 0.02em !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+  transition: all 0.2s ease !important;
+}
+
+.leadio-chat-list-badge .leadio-badge-icon {
+  font-size: 10px !important;
+  line-height: 1 !important;
+}
+
+/* Status variants matching CRM palette */
+.leadio-chat-list-badge.status-new {
+  background: #f0f9ff !important;
+  color: #0369a1 !important;
+  border: 1px solid #bae6fd !important;
+  box-shadow: 0 1px 2px rgba(3, 105, 161, 0.12) !important;
+}
+
+.leadio-chat-list-badge.status-contacted {
+  background: #fffbeb !important;
+  color: #b45309 !important;
+  border: 1px solid #fde68a !important;
+  box-shadow: 0 1px 2px rgba(180, 83, 9, 0.12) !important;
+}
+
+.leadio-chat-list-badge.status-not_connected {
+  background: #faf5ff !important;
+  color: #7e22ce !important;
+  border: 1px solid #e9d5ff !important;
+  box-shadow: 0 1px 2px rgba(126, 34, 206, 0.12) !important;
+}
+
+.leadio-chat-list-badge.status-in_discussion {
+  background: #eef2ff !important;
+  color: #4338ca !important;
+  border: 1px solid #c7d2fe !important;
+  box-shadow: 0 1px 2px rgba(67, 56, 202, 0.12) !important;
+}
+
+.leadio-chat-list-badge.status-converted {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  border: 1px solid #a7f3d0 !important;
+  box-shadow: 0 1px 2px rgba(4, 120, 87, 0.12) !important;
+}
+
+.leadio-chat-list-badge.status-lapsed {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 1px 2px rgba(71, 85, 105, 0.12) !important;
+}
+
+.leadio-chat-list-badge.status-low_budget {
+  background: #fffbeb !important;
+  color: #92400e !important;
+  border: 1px solid #fcd34d !important;
+  box-shadow: 0 1px 2px rgba(146, 64, 14, 0.12) !important;
+}
+
+.leadio-chat-list-badge.status-trust_issue {
+  background: #fff1f2 !important;
+  color: #be123c !important;
+  border: 1px solid #fecdd3 !important;
+  box-shadow: 0 1px 2px rgba(190, 18, 60, 0.12) !important;
+}
+
+.leadio-chat-list-badge.status-not_interested {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+  border: 1px solid #fca5a5 !important;
+  box-shadow: 0 1px 2px rgba(185, 28, 28, 0.12) !important;
+}
+
+/* Floating Quick Button (bottom right fallback) */
+#leadio-floating-btn {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  color: #ffffff !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  box-shadow: 0 4px 16px rgba(79, 70, 229, 0.4);
+  cursor: pointer;
+  z-index: 999990;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  transition: all 0.2s ease;
+}
+
+#leadio-floating-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 20px rgba(79, 70, 229, 0.5);
+}
+
+/* Leadio Modal Backdrop & Container */
+#leadio-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(4px);
+  z-index: 999998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  animation: leadioFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#leadio-modal-container {
+  background: #ffffff;
+  width: 100%;
+  max-width: 520px;
+  max-height: 92vh;
+  border-radius: 16px;
+  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.3);
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes leadioFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.leadio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+
+.leadio-header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.leadio-logo-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #4f46e5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.leadio-close-btn {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  color: #64748b;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  line-height: 1;
+}
+
+.leadio-close-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.leadio-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.leadio-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.leadio-field-group label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.leadio-input,
+.leadio-select,
+.leadio-textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #0f172a;
+  outline: none;
+  background: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.leadio-input:focus,
+.leadio-select:focus,
+.leadio-textarea:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.leadio-textarea {
+  resize: vertical;
+  min-height: 65px;
+  font-family: inherit;
+}
+
+.leadio-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* Quick city pills */
+.leadio-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.leadio-pill {
+  font-size: 11px;
+  padding: 3px 8px;
+  background: #f1f5f9;
+  color: #475569;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid #e2e8f0;
+  user-select: none;
+  transition: all 0.15s ease;
+}
+
+.leadio-pill:hover,
+.leadio-pill.active {
+  background: #e0e7ff;
+  color: #4338ca;
+  border-color: #c7d2fe;
+}
+
+/* Services checkbox chips */
+.leadio-services-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.leadio-service-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #334155;
+  cursor: pointer;
+  background: #f8fafc;
+  user-select: none;
+  transition: all 0.15s ease;
+}
+
+.leadio-service-chip:hover {
+  background: #f1f5f9;
+}
+
+.leadio-service-chip.selected {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e40af;
+  font-weight: 500;
+}
+
+.leadio-service-chip input {
+  accent-color: #4f46e5;
+  margin: 0;
+}
+
+/* Footer & Actions */
+.leadio-footer {
+  padding: 16px 20px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+
+.leadio-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #4f46e5;
+  color: white;
+  border: none;
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+  transition: all 0.15s ease;
+}
+
+.leadio-btn-primary:hover:not(:disabled) {
+  background: #4338ca;
+  transform: translateY(-1px);
+}
+
+.leadio-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.leadio-btn-secondary {
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.leadio-btn-secondary:hover {
+  background: #f1f5f9;
+}
+
+/* Toast Message inside WhatsApp */
+#leadio-toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  background: #0f172a;
+  color: #ffffff;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  animation: leadioSlideInRight 0.25s ease;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#leadio-toast.success {
+  background: #065f46;
+  border-color: #10b981;
+}
+
+#leadio-toast.error {
+  background: #991b1b;
+  border-color: #ef4444;
+}
+
+@keyframes leadioSlideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+

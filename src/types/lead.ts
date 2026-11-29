@@ -1,0 +1,302 @@
+export type LeadStatus =
+  | "new"
+  | "contacted"
+  | "not_connected"
+  | "in_discussion"
+  | "converted"
+  | "not_interested"
+  | "lapsed"
+  | "low_budget"
+  | "trust_issue";
+
+export type LeadSource =
+  | "website"
+  | "instagram"
+  | "referral"
+  | "cold_call"
+  | "whatsapp"
+  | "field_visit";
+
+export type ServiceType =
+  | "fssai_license"
+  | "swiggy_onboarding"
+  | "zomato_onboarding"
+  | "swiggy_menu_setup"
+  | "zomato_menu_setup"
+  | "account_handling_growth";
+
+export type PaymentStatus = "unpaid" | "partial" | "paid";
+
+export interface AssignedRep {
+  id?: string;
+  name: string;
+  email: string;
+  avatar?: string;
+  initials: string;
+}
+
+export type HistoryActionType =
+  | "created"
+  | "status_change"
+  | "converted"
+  | "re_converted"
+  | "payment_received"
+  | "services_updated"
+  | "not_interested"
+  | "not_connected"
+  | "lapsed"
+  | "low_budget"
+  | "trust_issue"
+  | "note_added";
+
+export interface LeadHistoryItem {
+  id: string;
+  action: HistoryActionType;
+  fromStatus?: LeadStatus;
+  toStatus?: LeadStatus;
+  dealAmount?: number;
+  receivedAmount?: number;
+  pendingAmount?: number;
+  paymentDueDate?: string;
+  paymentStatus?: PaymentStatus;
+  services?: ServiceType[];
+  customerBudget?: number;
+  serviceCharge?: number;
+  trustIssueReason?: string;
+  trustIssueNotes?: string;
+  notes?: string;
+  reason?: string;
+  changedBy?: string;
+  timestamp: string;
+}
+
+export interface Lead {
+  id: string;
+  name: string;
+  restaurantName: string;
+  company?: string;
+  email: string;
+  phone: string;
+  city: string;
+  services: ServiceType[];
+  status: LeadStatus;
+  source: LeadSource;
+  // Converted payment details
+  dealAmount: number;
+  receivedAmount: number;
+  pendingAmount: number;
+  paymentDueDate?: string; // Date on which we need to message for payment
+  paymentStatus: PaymentStatus;
+  // Not interested details
+  notInterestedReason?: string;
+  notInterestedNotes?: string;
+  // Low budget details
+  customerBudget?: number;
+  serviceCharge?: number;
+  // Trust issue details
+  trustIssueReason?: string;
+  trustIssueNotes?: string;
+  notes?: string;
+  // Other details
+  score: number;
+  assignedTo: AssignedRep;
+  history?: LeadHistoryItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateLeadInput {
+  name: string;
+  restaurantName: string;
+  phone: string;
+  email?: string;
+  city: string;
+  services: ServiceType[];
+  status?: LeadStatus;
+  dealAmount?: number;
+  receivedAmount?: number;
+  paymentDueDate?: string;
+  source?: LeadSource;
+  assignedTo?: AssignedRep;
+  customerBudget?: number;
+  serviceCharge?: number;
+  trustIssueReason?: string;
+  trustIssueNotes?: string;
+  notes?: string;
+}
+
+export interface UpdateLeadInput {
+  id: string;
+  status?: LeadStatus;
+  dealAmount?: number;
+  receivedAmount?: number;
+  pendingAmount?: number;
+  paymentDueDate?: string;
+  paymentStatus?: PaymentStatus;
+  services?: ServiceType[];
+  notInterestedReason?: string;
+  notInterestedNotes?: string;
+  customerBudget?: number;
+  serviceCharge?: number;
+  trustIssueReason?: string;
+  trustIssueNotes?: string;
+  name?: string;
+  restaurantName?: string;
+  email?: string;
+  phone?: string;
+  city?: string;
+  assignedTo?: AssignedRep;
+  notes?: string;
+}
+
+export type SortOrder = "asc" | "desc";
+
+export interface TableColumnConfig {
+  id: string;
+  label: string;
+  accessorKey?: keyof Lead;
+  sortable?: boolean;
+  defaultVisible?: boolean;
+  description?: string;
+}
+
+export interface LeadQueryParams {
+  page: number;
+  pageSize: number;
+  search?: string;
+  sortBy?: string;
+  sortOrder?: SortOrder;
+  status?: LeadStatus | "all";
+  service?: ServiceType | "all";
+  source?: LeadSource | "all";
+  selectedDate?: string; // "all", "today", or "YYYY-MM-DD"
+}
+
+export interface PaginationMeta {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface SalesChallengeData {
+  title: string;
+  target: number;
+  startDate: string; // ISO
+  endDate: string; // ISO
+  achieved: number;
+  collected: number;
+  pending: number;
+  remaining: number;
+  progressPct: number;
+  daysTotal: number;
+  currentDay: number;
+  daysRemaining: number;
+  hoursRemaining: number;
+  dailyRunRateNeeded: number;
+  dealsClosedCount: number;
+  status: "upcoming" | "active" | "completed";
+  milestones: {
+    amount: number;
+    label: string;
+    reached: boolean;
+  }[];
+}
+
+export interface LeadSummaryMeta {
+  totalCount: number;
+  totalPipelineValue: number;
+  totalReceived: number;
+  totalPending: number;
+  statusCounts: Record<LeadStatus, number>;
+  availableDates?: string[];
+  challenge?: SalesChallengeData;
+}
+
+export interface LeadApiResponse {
+  leads: Lead[];
+  pagination: PaginationMeta;
+  summary: LeadSummaryMeta;
+}
+
+export interface SalesAnalyticsData {
+  summary: {
+    totalLeads: number;
+    totalConverted: number;
+    conversionRate: number;
+    totalPipelineValue: number;
+    totalReceived: number;
+    totalPending: number;
+    overdueAmount: number;
+    overdueCount: number;
+    avgDealSize: number;
+    totalLapsed: number;
+    totalLowBudget: number;
+    totalTrustIssue: number;
+    totalNotInterested: number;
+    activeDiscussions: number;
+  };
+  funnel: {
+    stage: string;
+    label: string;
+    count: number;
+    pct: number;
+    color: string;
+  }[];
+  servicesBreakdown: {
+    service: ServiceType;
+    label: string;
+    leadsCount: number;
+    convertedCount: number;
+    revenue: number;
+    sharePct: number;
+  }[];
+  sourcesBreakdown: {
+    source: LeadSource;
+    label: string;
+    leadsCount: number;
+    convertedCount: number;
+    revenue: number;
+    conversionRate: number;
+  }[];
+  overdueLeads: {
+    id: string;
+    restaurantName: string;
+    name: string;
+    phone: string;
+    dealAmount: number;
+    receivedAmount: number;
+    pendingAmount: number;
+    paymentDueDate: string;
+    daysOverdue: number;
+  }[];
+  objections: {
+    trustIssues: { reason: string; count: number }[];
+    lowBudgetStats: {
+      count: number;
+      avgBudget: number;
+      avgServiceCharge: number;
+      totalGap: number;
+    };
+    notInterested: { reason: string; count: number }[];
+  };
+  recentTimeline: {
+    date: string;
+    label: string;
+    newLeads: number;
+    convertedLeads: number;
+    revenueCollected: number;
+  }[];
+  teamPerformance: {
+    name: string;
+    initials: string;
+    email: string;
+    assignedCount: number;
+    convertedCount: number;
+    conversionRate: number;
+    revenue: number;
+  }[];
+  challenge: SalesChallengeData;
+}

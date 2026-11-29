@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Leadio CRM WhatsApp Capturer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      width: 360px;
+      background: #f8fafc;
+      color: #0f172a;
+      padding: 16px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: #4f46e5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: #0f172a;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: #64748b;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .status-badge.online {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .status-badge.offline {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .online .status-dot { background: #10b981; }
+    .offline .status-dot { background: #ef4444; }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #475569;
+      margin-bottom: 10px;
+    }
+    .form-group {
+      margin-bottom: 10px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 12px;
+      outline: none;
+      background: #fff;
+    }
+    input:focus, select:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 2px rgba(99,102,241,0.15);
+    }
+    .btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn-primary {
+      background: #4f46e5;
+      color: white;
+      box-shadow: 0 2px 4px rgba(79, 70, 229, 0.3);
+    }
+    .btn-primary:hover {
+      background: #4338ca;
+    }
+    .btn-outline {
+      background: #ffffff;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      margin-top: 6px;
+    }
+    .btn-outline:hover {
+      background: #f1f5f9;
+    }
+    .quick-ports {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .port-chip {
+      font-size: 11px;
+      padding: 3px 8px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      cursor: pointer;
+      color: #475569;
+    }
+    .port-chip:hover {
+      background: #e0e7ff;
+      color: #4338ca;
+    }
+    .tip-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 11px;
+      color: #1e40af;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <div class="logo-badge">L</div>
+      <div>
+        <div class="brand-title">Leadio CRM</div>
+        <div class="brand-sub">WhatsApp Capturer</div>
+      </div>
+    </div>
+    <div id="conn-badge" class="status-badge offline">
+      <span class="status-dot"></span>
+      <span id="conn-text">Checking...</span>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="card">
+    <div class="card-title">CRM Server Configuration</div>
+    <div class="form-group">
+      <label for="crm-url">Leadio CRM URL</label>
+      <input type="text" id="crm-url" placeholder="http://localhost:3002" />
+      <div class="quick-ports">
+        <span class="port-chip" data-url="http://localhost:3002">Port 3002</span>
+        <span class="port-chip" data-url="http://localhost:3000">Port 3000</span>
+        <span class="port-chip" data-url="http://localhost:3001">Port 3001</span>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btn-save-settings">Save & Test Connection</button>
+  </div>
+
+  <!-- Tip Box -->
+  <div class="tip-box">
+    <strong>💡 WhatsApp Web Integration:</strong><br />
+    Open <a href="https://web.whatsapp.com" target="_blank" style="color: #4338ca; font-weight: 600;">web.whatsapp.com</a>. Select any restaurant chat, and click the <strong>⚡ Add to Leadio</strong> button directly in the chat header!
+  </div>
+
+  <button class="btn btn-outline" id="btn-open-crm" style="margin-top: 10px;">
+    🚀 Open Leadio Dashboard
+  </button>
+
+  <script src="popup.js"></script>
+</body>
+</html>
+
