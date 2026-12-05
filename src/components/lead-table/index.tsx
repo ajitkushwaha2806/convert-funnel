@@ -182,6 +182,14 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     } else if (action === "trust_issue") {
       setActiveModalLead(lead);
       setIsTrustIssueModalOpen(true);
+    } else if (action === "toggle_work_done") {
+      const nextWorkDone = !lead.workDone;
+      updateLead(lead.id, { workDone: nextWorkDone }).then((updated) => {
+        if (updated && activeDetailLead?.id === lead.id) {
+          setActiveDetailLead(updated);
+        }
+        onLeadAction?.(action, (updated || { ...lead, workDone: nextWorkDone }) as Lead);
+      });
     } else if (action === "history") {
       setActiveHistoryLead(lead);
       setIsHistoryModalOpen(true);
@@ -342,6 +350,9 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                   type="button"
                   onClick={() => {
                     setStatusFilter(tab.value);
+                    if (tab.value !== "all" && selectedDate === "today") {
+                      setSelectedDate("all");
+                    }
                     setPage(1);
                   }}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
@@ -532,7 +543,10 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                           case "payment":
                             return (
                               <TableCell key="payment">
-                                <LeadPaymentCell lead={lead} />
+                                <LeadPaymentCell
+                                  lead={lead}
+                                  onToggleWorkDone={(l) => handleLeadAction("toggle_work_done", l)}
+                                />
                               </TableCell>
                             );
                           case "paymentDueDate":

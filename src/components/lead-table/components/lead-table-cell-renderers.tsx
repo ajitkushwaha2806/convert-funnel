@@ -39,6 +39,7 @@ import {
   Bell,
   BookOpen,
   Check,
+  CheckCircle2,
   ChefHat,
   ChevronDown,
   Clock,
@@ -626,7 +627,13 @@ export function LeadDealAmountCell({ lead }: { lead: Lead }) {
   );
 }
 
-export function LeadPaymentCell({ lead }: { lead: Lead }) {
+export function LeadPaymentCell({
+  lead,
+  onToggleWorkDone,
+}: {
+  lead: Lead;
+  onToggleWorkDone?: (lead: Lead) => void;
+}) {
   if (lead.status === "low_budget") {
     const gap = Math.max(0, (lead.serviceCharge || 0) - (lead.customerBudget || 0));
     return (
@@ -697,6 +704,33 @@ export function LeadPaymentCell({ lead }: { lead: Lead }) {
         <Badge variant={statusMeta.variant} className="text-[10px] px-1.5 py-0 w-fit">
           {statusMeta.label}
         </Badge>
+      )}
+      {onToggleWorkDone && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleWorkDone(lead);
+          }}
+          title={lead.workDone ? "Click to mark work in progress" : "Click to mark work done"}
+          className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-bold border w-fit transition-colors cursor-pointer ${
+            lead.workDone
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+              : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 dark:bg-slate-800/60 dark:text-slate-400 dark:border-slate-700"
+          }`}
+        >
+          {lead.workDone ? (
+            <>
+              <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+              <span>Work Done</span>
+            </>
+          ) : (
+            <>
+              <Clock className="h-3 w-3 text-slate-400" />
+              <span>Mark Work Done</span>
+            </>
+          )}
+        </button>
       )}
     </div>
   );
@@ -790,7 +824,16 @@ export function LeadActionsCell({
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40 p-1">
+      <DropdownMenuContent align="end" className="w-44 p-1">
+        {(lead.status === "converted" || (lead.dealAmount || 0) > 0) && (
+          <DropdownMenuItem
+            onClick={() => onAction?.("toggle_work_done", lead)}
+            className="cursor-pointer py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 focus:text-emerald-700 focus:bg-emerald-50 dark:focus:bg-emerald-950/40"
+          >
+            <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-600" />
+            {lead.workDone ? "Unmark Work Done" : "Mark Work Done"}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onClick={() => onAction?.("edit", lead)}
           className="cursor-pointer py-1.5 text-xs font-semibold"

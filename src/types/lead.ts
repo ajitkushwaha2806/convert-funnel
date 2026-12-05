@@ -47,6 +47,7 @@ export type HistoryActionType =
   | "lapsed"
   | "low_budget"
   | "trust_issue"
+  | "work_done"
   | "note_added";
 
 export interface LeadHistoryItem {
@@ -59,6 +60,7 @@ export interface LeadHistoryItem {
   pendingAmount?: number;
   paymentDueDate?: string;
   paymentStatus?: PaymentStatus;
+  workDone?: boolean;
   services?: ServiceType[];
   customerBudget?: number;
   serviceCharge?: number;
@@ -87,6 +89,8 @@ export interface Lead {
   pendingAmount: number;
   paymentDueDate?: string; // Date on which we need to message for payment
   paymentStatus: PaymentStatus;
+  workDone?: boolean;
+  workDoneAt?: string;
   // Not interested details
   notInterestedReason?: string;
   notInterestedNotes?: string;
@@ -133,6 +137,7 @@ export interface UpdateLeadInput {
   pendingAmount?: number;
   paymentDueDate?: string;
   paymentStatus?: PaymentStatus;
+  workDone?: boolean;
   services?: ServiceType[];
   notInterestedReason?: string;
   notInterestedNotes?: string;

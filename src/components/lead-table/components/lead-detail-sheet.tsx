@@ -164,6 +164,16 @@ function getStepInfo(item: LeadHistoryItem, stepNumber: number) {
         description: item.notes || `Received ${formatINR(item.receivedAmount)} payment towards outstanding balance.`,
         dotClass: "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20",
       };
+    case "work_done":
+      return {
+        stepBadge: `Step ${stepNumber}`,
+        stepType: "Delivery",
+        title: item.notes?.includes("In Progress") ? "Work Marked as In Progress" : "Work Completed (Marked Done)",
+        tag: item.notes?.includes("In Progress") ? "In Progress" : "✓ Work Done",
+        tagClass: "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
+        description: item.notes || "Service delivery marked as completed.",
+        dotClass: "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20",
+      };
     case "status_change":
     default:
       return {
@@ -376,7 +386,21 @@ export function LeadDetailSheet({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => onUpdateLead(lead.id, { workDone: !lead.workDone })}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold border cursor-pointer shadow-2xs transition-colors ${
+                      lead.workDone
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
+                        : "bg-white text-slate-700 border-slate-300 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
+                    }`}
+                    title={lead.workDone ? "Click to mark work in progress" : "Click to mark work done"}
+                  >
+                    <CheckCircle2 className={`h-3.5 w-3.5 ${lead.workDone ? "text-emerald-600" : "text-slate-400"}`} />
+                    <span>{lead.workDone ? "Work Done" : "Mark Work Done"}</span>
+                  </button>
                   {onOpenConvertModal && (
                     <button
                       type="button"

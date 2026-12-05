@@ -81,6 +81,14 @@ export default function Home() {
           type: "success",
         });
         break;
+      case "toggle_work_done":
+        setNotification({
+          message: lead.workDone
+            ? `✅ Work marked as Done for ${lead.restaurantName || lead.name}!`
+            : `🔄 Work marked as In Progress for ${lead.restaurantName || lead.name}.`,
+          type: lead.workDone ? "success" : "info",
+        });
+        break;
       case "delete":
         setNotification({
           message: `Lead ${lead.restaurantName || lead.name} deleted.`,

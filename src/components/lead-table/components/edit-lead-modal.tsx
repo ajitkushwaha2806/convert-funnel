@@ -71,6 +71,7 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
   const [services, setServices] = useState<ServiceType[]>([]);
   const [dealAmount, setDealAmount] = useState<number>(0);
   const [receivedAmount, setReceivedAmount] = useState<number>(0);
+  const [workDone, setWorkDone] = useState<boolean>(false);
   const [customerBudget, setCustomerBudget] = useState<number>(0);
   const [serviceCharge, setServiceCharge] = useState<number>(0);
   const [trustIssueReason, setTrustIssueReason] = useState("");
@@ -95,6 +96,7 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
       setServices(lead.services || []);
       setDealAmount(lead.dealAmount || 0);
       setReceivedAmount(lead.receivedAmount || 0);
+      setWorkDone(!!lead.workDone);
       setCustomerBudget(lead.customerBudget || 0);
       setServiceCharge(lead.serviceCharge || 0);
       setTrustIssueReason(lead.trustIssueReason || "");
@@ -184,6 +186,7 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
         services,
         dealAmount,
         receivedAmount,
+        workDone,
         customerBudget,
         serviceCharge,
         trustIssueReason: status === "trust_issue" ? trustIssueReason.trim() : (trustIssueReason || undefined),
@@ -578,6 +581,31 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
                 </p>
               </div>
             </div>
+
+            {/* Work Done Toggle */}
+            <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 cursor-pointer hover:bg-slate-50/70 transition-colors">
+              <div className="flex items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={workDone}
+                  onChange={(e) => setWorkDone(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <div>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                    Mark Work Done
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Check this once the promised service work is completed for the client
+                  </span>
+                </div>
+              </div>
+              {workDone && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300">
+                  ✓ Work Done
+                </span>
+              )}
+            </label>
 
             {/* Follow-up / Payment Due Date */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">

@@ -23,6 +23,8 @@ export interface ILeadDocument extends Document {
   pendingAmount: number;
   paymentDueDate?: Date;
   paymentStatus: PaymentStatus;
+  workDone: boolean;
+  workDoneAt?: Date;
   notInterestedReason?: string;
   notInterestedNotes?: string;
   customerBudget?: number;
@@ -54,6 +56,7 @@ const HistoryItemSchema = new Schema(
         "lapsed",
         "low_budget",
         "trust_issue",
+        "work_done",
         "note_added",
       ],
       default: "status_change",
@@ -128,6 +131,8 @@ const LeadSchema = new Schema<ILeadDocument>(
       enum: ["unpaid", "partial", "paid"],
       default: "unpaid",
     },
+    workDone: { type: Boolean, default: false },
+    workDoneAt: { type: Date },
     notInterestedReason: { type: String },
     notInterestedNotes: { type: String },
     customerBudget: { type: Number, default: 0 },

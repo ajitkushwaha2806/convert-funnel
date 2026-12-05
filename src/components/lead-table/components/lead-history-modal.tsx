@@ -87,6 +87,15 @@ function getStepInfo(item: LeadHistoryItem, stepNumber: number) {
         description: item.notes || `Received ${formatINR(item.receivedAmount)} payment towards outstanding balance.`,
         dotClass: "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20",
       };
+    case "work_done":
+      return {
+        stepBadge: `Step ${stepNumber}`,
+        title: item.notes?.includes("In Progress") ? "Work Marked as In Progress" : "Work Completed (Marked Done)",
+        tag: item.notes?.includes("In Progress") ? "In Progress" : "✓ Work Done",
+        tagClass: "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
+        description: item.notes || "Service delivery marked as completed.",
+        dotClass: "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20",
+      };
     case "status_change":
     default:
       return {

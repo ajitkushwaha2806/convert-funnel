@@ -39,6 +39,8 @@ export class LeadService {
       pendingAmount: doc.pendingAmount || 0,
       paymentDueDate: doc.paymentDueDate ? doc.paymentDueDate.toISOString() : undefined,
       paymentStatus: doc.paymentStatus,
+      workDone: !!doc.workDone,
+      workDoneAt: doc.workDoneAt ? doc.workDoneAt.toISOString() : undefined,
       notInterestedReason: doc.notInterestedReason,
       notInterestedNotes: doc.notInterestedNotes,
       customerBudget: doc.customerBudget || 0,
@@ -129,7 +131,9 @@ export class LeadService {
     }
 
     // 5. Filter by Date (all, today, or YYYY-MM-DD)
-    if (selectedDate && selectedDate !== "all") {
+    // When searching globally under the default "today" filter, search across all dates
+    const isSearching = Boolean(search && search.trim());
+    if (selectedDate && selectedDate !== "all" && !(isSearching && selectedDate === "today")) {
       if (selectedDate === "today") {
         const now = new Date();
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
@@ -370,7 +374,19 @@ export class LeadService {
     // Determine transition action
     let action: LeadHistoryItem["action"] = "status_change";
 
-    if (targetStatus === "converted") {
+    if (
+      updates.workDone !== undefined &&
+      updates.workDone !== lead.workDone &&
+      !updates.status
+    ) {
+      action = "work_done";
+    } else if (
+      updates.receivedAmount !== undefined &&
+      updates.receivedAmount !== lead.receivedAmount &&
+      !updates.status
+    ) {
+      action = "payment_received";
+    } else if (targetStatus === "converted") {
       if (previousStatus === "converted") {
         action = "re_converted";
       } else {
@@ -417,7 +433,11 @@ export class LeadService {
       notes:
         updates.notes ||
         updates.notInterestedNotes ||
-        `Status changed from ${previousStatus} to ${targetStatus}`,
+        (action === "work_done"
+          ? updates.workDone
+            ? "Work marked as Done"
+            : "Work marked as In Progress"
+          : `Status changed from ${previousStatus} to ${targetStatus}`),
       reason: updates.notInterestedReason || lead.notInterestedReason,
       changedBy: "Staff",
       timestamp: new Date(),
@@ -438,6 +458,10 @@ export class LeadService {
     if (updates.receivedAmount !== undefined) lead.receivedAmount = receivedAmount;
     lead.pendingAmount = pendingAmount;
     lead.paymentStatus = paymentStatus;
+    if (updates.workDone !== undefined) {
+      lead.workDone = updates.workDone;
+      lead.workDoneAt = updates.workDone ? new Date() : undefined;
+    }
 
     if (updates.customerBudget !== undefined) lead.customerBudget = updates.customerBudget;
     if (updates.serviceCharge !== undefined) lead.serviceCharge = updates.serviceCharge;
