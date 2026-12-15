@@ -1,5 +1,6 @@
 import { connectDB } from "@/lib/db";
 import { LeadModel } from "@/models/Lead.model";
+import { ChallengeModel } from "@/models/Challenge.model";
 import {
   CreateLeadInput,
   Lead,
@@ -15,7 +16,7 @@ import {
 } from "@/types/lead";
 import { calculatePaymentStatus, calculatePendingAmount } from "@/helpers/lead.helper";
 import { SERVICES_CONFIG, SOURCE_LABELS } from "@/constants/lead.constants";
-import { calculateChallengeProgress } from "@/helpers/challenge.helper";
+import { calculateChallengeProgress, CHALLENGE_CONFIG } from "@/helpers/challenge.helper";
 
 export class LeadService {
   /**
@@ -522,6 +523,35 @@ export class LeadService {
     }
 
     const docs = await LeadModel.find(filter).lean();
+    const allConvertedDocs =
+      timeRange === "all"
+        ? docs
+        : await LeadModel.find({ status: "converted" }).lean();
+
+    let challengeDocs = await ChallengeModel.find().sort({ createdAt: -1 }).lean();
+    if (challengeDocs.length === 0) {
+      const created = await ChallengeModel.create({
+        title: CHALLENGE_CONFIG.title,
+        target: CHALLENGE_CONFIG.target,
+        startDate: new Date(CHALLENGE_CONFIG.startDateISO),
+        endDate: new Date(CHALLENGE_CONFIG.endDateISO),
+        isActive: true,
+      });
+      challengeDocs = [created.toObject()];
+    }
+
+    const mappedChallenges = challengeDocs.map((c) =>
+      calculateChallengeProgress(allConvertedDocs, {
+        id: c._id.toString(),
+        title: c.title,
+        target: c.target,
+        startDate: c.startDate,
+        endDate: c.endDate,
+        isActive: c.isActive,
+      })
+    );
+    const activeChallenge =
+      mappedChallenges.find((c) => c.isActive) || mappedChallenges[0];
 
     let totalPipelineValue = 0;
     let totalReceived = 0;
@@ -825,7 +855,8 @@ export class LeadService {
       },
       recentTimeline,
       teamPerformance,
-      challenge: calculateChallengeProgress(docs),
+      challenge: activeChallenge,
+      challenges: mappedChallenges,
     };
   }
 }

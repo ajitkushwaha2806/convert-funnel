@@ -187,10 +187,12 @@ export interface PaginationMeta {
 }
 
 export interface SalesChallengeData {
+  id?: string;
   title: string;
   target: number;
   startDate: string; // ISO
   endDate: string; // ISO
+  isActive?: boolean;
   achieved: number;
   collected: number;
   pending: number;
@@ -304,4 +306,5 @@ export interface SalesAnalyticsData {
     revenue: number;
   }[];
   challenge: SalesChallengeData;
+  challenges?: SalesChallengeData[];
 }

@@ -6,6 +6,7 @@ import { formatINR } from "@/components/lead-table/constants/lead-table.constant
 import { getWhatsAppUrl } from "@/helpers/lead.helper";
 import { Button } from "@/components/ui/button";
 import { SalesChallengeBanner } from "@/components/challenge/sales-challenge-banner";
+import { CreateChallengeModal } from "@/components/challenge/create-challenge-modal";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -48,6 +49,22 @@ export function SalesAnalyticsView({ onNavigateToLeads }: SalesAnalyticsViewProp
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<string>("all");
+  const [isCreateChallengeOpen, setIsCreateChallengeOpen] = useState(false);
+
+  const handleSwitchChallenge = async (id: string) => {
+    try {
+      const res = await fetch("/api/challenges", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        fetchAnalytics();
+      }
+    } catch {
+      // ignore switch error
+    }
+  };
 
   const fetchAnalytics = async () => {
     setIsLoading(true);
@@ -156,77 +173,13 @@ export function SalesAnalyticsView({ onNavigateToLeads }: SalesAnalyticsViewProp
         </div>
       </div>
 
-      {/* 7-Day ₹50K Sprint Challenge Tracker */}
+      {/* Active Sales Challenge Tracker */}
       <SalesChallengeBanner
         challenge={data.challenge}
-        onAddLead={onNavigateToLeads ? () => onNavigateToLeads() : undefined}
+        challenges={data.challenges}
+        onSwitchChallenge={handleSwitchChallenge}
+        onCreateChallenge={() => setIsCreateChallengeOpen(true)}
       />
-
-      {/* Zero-Dashboard Launchpad (Shown when 0 leads in system) */}
-      {summary.totalLeads === 0 && (
-        <div className="rounded-2xl border border-dashed border-indigo-200 bg-gradient-to-br from-indigo-50/50 via-white to-amber-50/40 p-6 sm:p-8 text-center space-y-6 dark:border-indigo-900/50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 to-indigo-600 text-white shadow-lg shadow-indigo-500/20">
-            <Sparkles className="h-7 w-7" />
-          </div>
-
-          <div className="max-w-xl mx-auto space-y-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-3 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-              <Flame className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-              Day 1 Kickoff • 30 Nov – 07 Dec
-            </div>
-            <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Zero Dashboard: Clean Slate for ₹50K
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              All previous leads and sales records have been wiped clean. You are at the starting line of your 7-day challenge.
-              Every lead you pitch and convert from now on will feed this dashboard in real-time.
-            </p>
-          </div>
-
-          {onNavigateToLeads && (
-            <div>
-              <Button
-                onClick={() => onNavigateToLeads()}
-                size="lg"
-                className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-600/25 px-6 cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Go to Leads & Add First Restaurant</span>
-              </Button>
-            </div>
-          )}
-
-          {/* 7-Day Sprint Pace Blueprint */}
-          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 text-left max-w-2xl mx-auto">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-1.5">
-              <Target className="h-4 w-4 text-amber-500" />
-              Daily Sprint Pace Blueprint (₹50,000 Target / 7 Days)
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-800/80">
-                <div className="text-[10px] font-bold text-slate-500 uppercase">Daily Goal</div>
-                <div className="text-base font-black text-indigo-600 dark:text-indigo-400 mt-0.5">₹7,143</div>
-                <div className="text-[10px] text-slate-400">1-2 conversions/day</div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-800/80">
-                <div className="text-[10px] font-bold text-slate-500 uppercase">Day 2 Milestone</div>
-                <div className="text-base font-black text-slate-900 dark:text-white mt-0.5">₹14,286</div>
-                <div className="text-[10px] text-emerald-600 font-semibold">Crosses ₹10K Ignition</div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-800/80">
-                <div className="text-[10px] font-bold text-slate-500 uppercase">Day 4 Halfway</div>
-                <div className="text-base font-black text-slate-900 dark:text-white mt-0.5">₹28,571</div>
-                <div className="text-[10px] text-emerald-600 font-semibold">Crosses ₹25K Halfway</div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-800/80">
-                <div className="text-[10px] font-bold text-slate-500 uppercase">Day 7 Finish</div>
-                <div className="text-base font-black text-amber-600 dark:text-amber-400 mt-0.5">₹50,000</div>
-                <div className="text-[10px] text-amber-600 font-semibold">Goal Conquered! 🏆</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* 1. Core Financial & Sales KPI Grid */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
@@ -722,6 +675,11 @@ export function SalesAnalyticsView({ onNavigateToLeads }: SalesAnalyticsViewProp
           ))}
         </div>
       </div>
+      <CreateChallengeModal
+        isOpen={isCreateChallengeOpen}
+        onClose={() => setIsCreateChallengeOpen(false)}
+        onCreated={fetchAnalytics}
+      />
     </div>
   );
 }
