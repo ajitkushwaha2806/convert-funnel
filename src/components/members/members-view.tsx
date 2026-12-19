@@ -37,6 +37,7 @@ interface MemberItem {
   email: string;
   role: "Admin" | "Member";
   status: "Active" | "Inactive";
+  avatar?: string;
   joinedAt: string;
 }
 
@@ -415,8 +416,17 @@ export function MembersView() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary font-bold text-xs border border-primary/15">
-                        {initials}
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-md overflow-hidden bg-primary/10 text-primary font-bold text-xs border border-primary/15">
+                        {member.avatar ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={member.avatar}
+                            alt={member.name}
+                            className="size-full object-cover"
+                          />
+                        ) : (
+                          initials
+                        )}
                       </div>
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
@@ -724,8 +734,17 @@ export function MembersView() {
                       >
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-3">
-                            <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary font-bold text-xs border border-primary/15">
-                              {initials}
+                            <div className="flex size-9 shrink-0 items-center justify-center rounded-md overflow-hidden bg-primary/10 text-primary font-bold text-xs border border-primary/15">
+                              {member.avatar ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={member.avatar}
+                                  alt={member.name}
+                                  className="size-full object-cover"
+                                />
+                              ) : (
+                                initials
+                              )}
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">

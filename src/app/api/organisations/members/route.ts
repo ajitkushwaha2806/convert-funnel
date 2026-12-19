@@ -53,6 +53,7 @@ export async function GET(request: NextRequest) {
       email: m.email,
       role: m.role,
       status: m.status,
+      avatar: m.avatar || "",
       joinedAt: m.joinedAt ? new Date(m.joinedAt).toISOString() : new Date().toISOString(),
     }));
 
