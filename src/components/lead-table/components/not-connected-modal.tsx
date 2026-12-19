@@ -2,17 +2,15 @@
 
 import { useState } from "react";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FloatingField } from "@/components/ui/floating-field";
 import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
 import { Lead } from "@/types/lead";
-import { Clock, MessageSquare, PhoneOff } from "lucide-react";
+import { Clock, MessageSquare } from "lucide-react";
 
 interface NotConnectedModalProps {
   lead: Lead | null;
@@ -27,6 +25,7 @@ const QUICK_REASONS = [
   "Asked to call back later",
   "Switched Off / Unreachable",
   "Call Disconnected",
+  "Wrong / Invalid Number",
 ];
 
 function NotConnectedForm({
@@ -105,23 +104,9 @@ function NotConnectedForm({
   };
 
   return (
-    <div className="flex flex-col justify-between h-full">
-      <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
-        <SheetHeader className="text-left space-y-1 p-0">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 border border-primary/20 text-primary">
-              <PhoneOff className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <SheetTitle className="text-base font-bold text-slate-900 dark:text-zinc-100 leading-tight">
-                Call Not Connected
-              </SheetTitle>
-              <SheetDescription className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
-                {lead.restaurantName} ({lead.name})
-              </SheetDescription>
-            </div>
-          </div>
-        </SheetHeader>
+    <div className="flex flex-col justify-between h-full sm:h-auto">
+      <div className="flex-1 overflow-y-auto p-5 sm:p-6 pt-7 sm:pt-6 space-y-5">
+        <DialogTitle className="sr-only">Call Not Connected</DialogTitle>
 
         {/* Quick Reason Selector */}
         <div className="space-y-2">
@@ -142,7 +127,7 @@ function NotConnectedForm({
                   } ${
                     isSelected
                       ? "bg-primary/10 text-primary border-primary/40 font-semibold shadow-2xs"
-                      : "bg-white text-slate-700 border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/70 dark:bg-zinc-900 dark:text-slate-300 dark:border-zinc-800"
+                      : "bg-white text-slate-700 border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/70 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-800"
                   }`}
                 >
                   <span className="truncate">{r}</span>
@@ -231,7 +216,7 @@ function NotConnectedForm({
         />
       </div>
 
-      <div className="border-t border-slate-200/70 dark:border-zinc-800 p-4 sm:px-6 bg-white dark:bg-zinc-900 grid grid-cols-2 gap-3 shrink-0">
+      <div className="border-t border-slate-200/70 dark:border-zinc-800 p-4 sm:px-6 bg-white dark:bg-zinc-900 grid grid-cols-2 gap-3 shrink-0 sm:rounded-b-md">
         <Button
           type="button"
           variant="outline"
@@ -261,18 +246,15 @@ export function NotConnectedModal({
   if (!lead) return null;
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        side="right"
-        className="w-full sm:max-w-[440px] p-0 flex flex-col justify-between bg-white dark:bg-zinc-900"
-      >
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="p-0 gap-0 flex flex-col justify-between bg-white dark:bg-zinc-900 inset-0 translate-x-0 translate-y-0 h-dvh w-full max-w-none rounded-none border-0 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:h-auto sm:max-h-[90vh] sm:w-full sm:max-w-[480px] sm:rounded-md sm:border sm:border-slate-200/80 sm:dark:border-zinc-800 sm:shadow-xl">
         <NotConnectedForm
           key={lead.id}
           lead={lead}
           onClose={onClose}
           onConfirm={onConfirm}
         />
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

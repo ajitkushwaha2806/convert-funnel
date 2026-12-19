@@ -379,10 +379,16 @@ export function TimePicker({
       </PopoverTrigger>
       <PopoverContent
         align={align}
-        className="w-[272px] p-3 shadow-xl rounded-md border border-slate-200/90 dark:border-slate-800 z-50 bg-white dark:bg-slate-900"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="w-[296px] p-3.5 shadow-xl rounded-md border border-slate-200/90 dark:border-slate-800 z-50 bg-white dark:bg-slate-900"
       >
-        <div className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-          Quick Preset Times
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">
+            Quick Preset Times
+          </span>
+          <span className="text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md tabular-nums">
+            {formatTimeDisplay(value || "17:00")}
+          </span>
         </div>
         <div className="grid grid-cols-3 gap-1.5 mb-3">
           {COMMON_TIME_PRESETS.map((p) => {
@@ -396,7 +402,7 @@ export function TimePicker({
                   setIsOpen(false);
                 }}
                 className={cn(
-                  "px-2 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer text-center border",
+                  "px-2 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer text-center border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
                   isSelected
                     ? "bg-primary text-primary-foreground border-primary shadow-2xs"
                     : "bg-slate-50 text-slate-700 border-slate-200/70 hover:bg-primary/10 hover:text-primary hover:border-primary/30 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
@@ -409,60 +415,45 @@ export function TimePicker({
         </div>
 
         {/* Custom Hour / Minute stepper & AM/PM */}
-        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+          <div className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">
+            Custom Time
+          </div>
+
           <div className="flex items-center justify-between gap-2">
             {/* Hour Stepper */}
-            <div className="flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 p-0.5">
+            <div className="flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 p-0.5 flex-1 justify-between">
               <button
                 type="button"
                 onClick={() => handleHourChange(hour12 === 1 ? 12 : hour12 - 1)}
-                className="h-6 w-6 rounded text-xs font-bold text-slate-600 hover:bg-white hover:text-primary cursor-pointer"
+                className="h-7 w-8 rounded-md text-xs font-bold text-slate-600 hover:bg-white hover:text-primary hover:shadow-2xs transition-all cursor-pointer focus:outline-none"
                 aria-label="Decrease hour"
               >
                 −
               </button>
-              <span className="w-6 text-center text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                {hour12}
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                {hour12} hr
               </span>
               <button
                 type="button"
                 onClick={() => handleHourChange(hour12 === 12 ? 1 : hour12 + 1)}
-                className="h-6 w-6 rounded text-xs font-bold text-slate-600 hover:bg-white hover:text-primary cursor-pointer"
+                className="h-7 w-8 rounded-md text-xs font-bold text-slate-600 hover:bg-white hover:text-primary hover:shadow-2xs transition-all cursor-pointer focus:outline-none"
                 aria-label="Increase hour"
               >
                 +
               </button>
             </div>
 
-            {/* Minute Pills */}
-            <div className="flex rounded-md border border-slate-200 overflow-hidden dark:border-slate-700">
-              {[0, 15, 30, 45].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => updateTime(hours, m)}
-                  className={cn(
-                    "px-1.5 py-1 text-[10.5px] font-bold cursor-pointer transition-colors tabular-nums",
-                    minutes === m
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300"
-                  )}
-                >
-                  {String(m).padStart(2, "0")}
-                </button>
-              ))}
-            </div>
-
             {/* AM / PM */}
-            <div className="flex rounded-md border border-slate-200 overflow-hidden dark:border-slate-700">
+            <div className="grid grid-cols-2 rounded-md border border-slate-200 overflow-hidden dark:border-slate-700 shrink-0 bg-slate-50/70 dark:bg-slate-800 p-0.5 gap-0.5">
               <button
                 type="button"
                 onClick={() => handlePeriodToggle("AM")}
                 className={cn(
-                  "px-2 py-1 text-[10px] font-bold cursor-pointer transition-colors",
+                  "px-3 py-1.5 rounded-md text-[11px] font-bold cursor-pointer transition-all focus:outline-none",
                   period === "AM"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300"
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
                 )}
               >
                 AM
@@ -471,15 +462,34 @@ export function TimePicker({
                 type="button"
                 onClick={() => handlePeriodToggle("PM")}
                 className={cn(
-                  "px-2 py-1 text-[10px] font-bold cursor-pointer transition-colors",
+                  "px-3 py-1.5 rounded-md text-[11px] font-bold cursor-pointer transition-all focus:outline-none",
                   period === "PM"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300"
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
                 )}
               >
                 PM
               </button>
             </div>
+          </div>
+
+          {/* Minute Pills */}
+          <div className="grid grid-cols-4 gap-1.5">
+            {[0, 15, 30, 45].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => updateTime(hours, m)}
+                className={cn(
+                  "py-1.5 rounded-md text-[11px] font-bold cursor-pointer transition-all tabular-nums border focus:outline-none",
+                  minutes === m
+                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                    : "bg-slate-50 text-slate-600 border-slate-200/70 hover:bg-primary/10 hover:text-primary hover:border-primary/30 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                )}
+              >
+                :{String(m).padStart(2, "0")}
+              </button>
+            ))}
           </div>
         </div>
       </PopoverContent>

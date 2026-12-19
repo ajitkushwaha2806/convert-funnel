@@ -178,6 +178,32 @@ export class OrganisationService {
     return member.role === "Admin" ? "Admin" : "Member";
   }
 
+  /**
+   * Returns false if the user belongs to organisation(s) but ALL memberships are Inactive
+   * (and they do not own any organisation).
+   */
+  static async canUserLogin(email: string, userId?: string): Promise<boolean> {
+    await connectDB();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (userId) {
+      const ownsOrg = await OrganisationModel.exists({ ownerId: userId });
+      if (ownsOrg) return true;
+    }
+
+    const memberships = await OrganizationMemberModel.find({
+      $or: [
+        ...(userId ? [{ userId }] : []),
+        { email: cleanEmail },
+      ],
+    })
+      .select("status")
+      .lean();
+
+    if (memberships.length === 0) return true;
+    return memberships.some((m) => m.status === "Active");
+  }
+
   static async getOrganisationById(id: string): Promise<Organisation | null> {
     await connectDB();
     const doc = await OrganisationModel.findById(id).lean();

@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Ban,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -22,6 +23,7 @@ import {
   Clock,
   Copy,
   Mail,
+  MoreHorizontal,
   RefreshCw,
   Search,
   Shield,
@@ -78,6 +80,133 @@ export function MembersView() {
   const [currentUserEmail, setCurrentUserEmail] = useState<string>("");
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const isAdmin =
+    activeOrg?.role === "Admin" ||
+    members.some(
+      (m) =>
+        Boolean(currentUserEmail) &&
+        m.email.toLowerCase() === currentUserEmail &&
+        m.role === "Admin"
+    );
+
+  const renderRoleControl = (member: MemberItem, isSelf: boolean) => {
+    const badgeClass =
+      member.role === "Admin"
+        ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
+        : "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800";
+
+    if (!isAdmin || isSelf) {
+      return (
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold border ${badgeClass}`}
+        >
+          {member.role === "Admin" ? <Shield className="size-3" /> : <User className="size-3" />}
+          <span>{member.role}</span>
+        </span>
+      );
+    }
+
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer ${badgeClass} ${
+              member.role === "Admin"
+                ? "hover:bg-purple-100/80 dark:hover:bg-purple-900/50"
+                : "hover:bg-sky-100/80 dark:hover:bg-sky-900/50"
+            }`}
+          >
+            {member.role === "Admin" ? <Shield className="size-3" /> : <User className="size-3" />}
+            <span>{member.role}</span>
+            <ChevronDown className="size-3 opacity-60" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-32 p-1 rounded-md shadow-lg border-slate-200/80">
+          <DropdownMenuItem
+            onClick={() => handleRoleChange(member.id, "Admin")}
+            className="flex items-center justify-between text-xs font-medium text-purple-700 focus:text-purple-700 focus:bg-purple-50 rounded-md px-2.5 py-1.5 cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <Shield className="size-3.5" />
+              <span>Admin</span>
+            </span>
+            {member.role === "Admin" && <Check className="size-3.5 text-purple-700" />}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => handleRoleChange(member.id, "Member")}
+            className="flex items-center justify-between text-xs font-medium text-sky-700 focus:text-sky-700 focus:bg-sky-50 rounded-md px-2.5 py-1.5 cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <User className="size-3.5" />
+              <span>Member</span>
+            </span>
+            {member.role === "Member" && <Check className="size-3.5 text-sky-700" />}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
+
+  const renderStatusControl = (member: MemberItem, isSelf: boolean) => {
+    const isActive = member.status === "Active";
+    const badgeClass = isActive
+      ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+      : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800";
+
+    if (!isAdmin || isSelf) {
+      return (
+        <span
+          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold border shrink-0 ${badgeClass}`}
+        >
+          {isActive ? <CheckCircle2 className="size-3" /> : <Ban className="size-3" />}
+          <span>{member.status}</span>
+        </span>
+      );
+    }
+
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer shrink-0 ${badgeClass} ${
+              isActive
+                ? "hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50"
+                : "hover:bg-rose-100/80 dark:hover:bg-rose-900/50"
+            }`}
+          >
+            {isActive ? <CheckCircle2 className="size-3" /> : <Ban className="size-3" />}
+            <span>{member.status}</span>
+            <ChevronDown className="size-3 opacity-60" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-32 p-1 rounded-md shadow-lg border-slate-200/80">
+          <DropdownMenuItem
+            onClick={() => handleStatusChange(member.id, "Active")}
+            className="flex items-center justify-between text-xs font-medium text-emerald-700 focus:text-emerald-700 focus:bg-emerald-50 rounded-md px-2.5 py-1.5 cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="size-3.5" />
+              <span>Active</span>
+            </span>
+            {isActive && <Check className="size-3.5 text-emerald-700" />}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => handleStatusChange(member.id, "Inactive")}
+            className="flex items-center justify-between text-xs font-medium text-rose-700 focus:text-rose-700 focus:bg-rose-50 rounded-md px-2.5 py-1.5 cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <Ban className="size-3.5" />
+              <span>Inactive</span>
+            </span>
+            {!isActive && <Check className="size-3.5 text-rose-700" />}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -139,7 +268,28 @@ export function MembersView() {
     }
   };
 
-  const handleRemoveMember = async (memberId: string) => {
+  const handleStatusChange = async (memberId: string, nextStatus: "Active" | "Inactive") => {
+    const res = await fetch("/api/organisations/members", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: memberId, status: nextStatus }),
+    });
+    if (res.ok) {
+      showToast(`Member marked ${nextStatus}`);
+      fetchMembers();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      showToast(err.error || "Could not update member status");
+    }
+  };
+
+  const handleRemoveMember = async (memberId: string, memberName?: string) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Remove ${memberName || "this member"} from the organisation?`)
+    ) {
+      return;
+    }
     const res = await fetch(`/api/organisations/members?id=${encodeURIComponent(memberId)}`, {
       method: "DELETE",
     });
@@ -402,6 +552,10 @@ export function MembersView() {
             </div>
           ) : (
             paginatedMembers.map((member) => {
+              const isSelf =
+                Boolean(currentUserEmail) &&
+                member.email.toLowerCase() === currentUserEmail;
+              const isActive = member.status === "Active";
               const initials = member.name
                 .split(" ")
                 .map((n) => n[0])
@@ -437,72 +591,24 @@ export function MembersView() {
                         </div>
                       </div>
                     </div>
-                    <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                      <CheckCircle2 className="size-3" />
-                      <span>{member.status}</span>
-                    </span>
+                    {renderStatusControl(member, isSelf)}
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
-                        member.role === "Admin"
-                          ? "bg-purple-50 text-purple-700 border-purple-200"
-                          : "bg-sky-50 text-sky-700 border-sky-200"
-                      }`}
-                    >
-                      {member.role === "Admin" ? (
-                        <Shield className="size-3" />
-                      ) : (
-                        <User className="size-3" />
-                      )}
-                      <span>{member.role}</span>
-                    </span>
+                    {renderRoleControl(member, isSelf)}
 
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className={`h-8 gap-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-                            member.role === "Admin"
-                              ? "border-primary/25 bg-primary/10 text-primary hover:bg-primary/15"
-                              : "border-blue-200 bg-blue-50/80 text-blue-600 hover:bg-blue-100/70"
-                          }`}
-                        >
-                          {member.role === "Admin" ? (
-                            <Shield className="size-3.5" />
-                          ) : (
-                            <User className="size-3.5" />
-                          )}
-                          <span>{member.role}</span>
-                          <ChevronDown className="size-3 opacity-60" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-32 p-1 rounded-md shadow-lg border-slate-200/80">
-                        <DropdownMenuItem
-                          onClick={() => handleRoleChange(member.id, "Admin")}
-                          className="flex items-center justify-between text-xs font-medium text-primary focus:text-primary focus:bg-primary/10 rounded-md px-2.5 py-2 cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2">
-                            <Shield className="size-3.5" />
-                            <span>Admin</span>
-                          </span>
-                          {member.role === "Admin" && <Check className="size-3.5 text-primary" />}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleRoleChange(member.id, "Member")}
-                          className="flex items-center justify-between text-xs font-medium text-blue-600 focus:text-blue-600 focus:bg-blue-50 rounded-md px-2.5 py-2 cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2">
-                            <User className="size-3.5" />
-                            <span>Member</span>
-                          </span>
-                          {member.role === "Member" && <Check className="size-3.5 text-primary" />}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    {isAdmin && !isSelf && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleRemoveMember(member.id, member.name)}
+                        className="h-7 gap-1 px-2.5 text-[11px] font-semibold rounded-md border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 hover:text-rose-700 cursor-pointer"
+                      >
+                        <Trash2 className="size-3" />
+                        <span>Delete</span>
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -764,82 +870,28 @@ export function MembersView() {
                           </div>
                         </td>
                         <td className="py-3 px-4">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
-                              member.role === "Admin"
-                                ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
-                                : "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800"
-                            }`}
-                          >
-                            {member.role === "Admin" ? (
-                              <Shield className="size-3" />
-                            ) : (
-                              <User className="size-3" />
-                            )}
-                            <span>{member.role}</span>
-                          </span>
+                          {renderRoleControl(member, isSelf)}
                         </td>
                         <td className="py-3 px-4">
-                          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
-                            <CheckCircle2 className="size-3" />
-                            <span>{member.status}</span>
-                          </span>
+                          {renderStatusControl(member, isSelf)}
                         </td>
                         <td className="py-3 px-4 text-slate-600 dark:text-zinc-300 whitespace-nowrap">
                           {joinedLabel}
                         </td>
                         <td className="py-3 px-4 text-right">
-                          {isSelf ? (
+                          {!isAdmin || isSelf ? (
                             <span className="text-slate-400 font-medium px-2">—</span>
                           ) : (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className={`h-8 gap-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-                                  member.role === "Admin"
-                                    ? "border-primary/25 bg-primary/10 text-primary hover:bg-primary/15"
-                                    : "border-blue-200 bg-blue-50/80 text-blue-600 hover:bg-blue-100/70"
-                                }`}
-                              >
-                                {member.role === "Admin" ? (
-                                  <Shield className="size-3.5" />
-                                ) : (
-                                  <User className="size-3.5" />
-                                )}
-                                <span>{member.role}</span>
-                                <ChevronDown className="size-3 opacity-60" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-32 p-1 rounded-md shadow-lg border-slate-200/80">
-                              <DropdownMenuItem
-                                onClick={() => handleRoleChange(member.id, "Admin")}
-                                className="flex items-center justify-between text-xs font-medium text-primary focus:text-primary focus:bg-primary/10 rounded-md px-2.5 py-2 cursor-pointer"
-                              >
-                                <span className="flex items-center gap-2">
-                                  <Shield className="size-3.5" />
-                                  <span>Admin</span>
-                                </span>
-                                {member.role === "Admin" && (
-                                  <Check className="size-3.5 text-primary" />
-                                )}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => handleRoleChange(member.id, "Member")}
-                                className="flex items-center justify-between text-xs font-medium text-blue-600 focus:text-blue-600 focus:bg-blue-50 rounded-md px-2.5 py-2 cursor-pointer"
-                              >
-                                <span className="flex items-center gap-2">
-                                  <User className="size-3.5" />
-                                  <span>Member</span>
-                                </span>
-                                {member.role === "Member" && (
-                                  <Check className="size-3.5 text-primary" />
-                                )}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleRemoveMember(member.id, member.name)}
+                              className="h-7 gap-1.5 px-2.5 text-[11px] font-semibold rounded-md border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 hover:text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-400 dark:hover:bg-rose-950/60 cursor-pointer"
+                            >
+                              <Trash2 className="size-3" />
+                              <span>Delete</span>
+                            </Button>
                           )}
                         </td>
                       </tr>

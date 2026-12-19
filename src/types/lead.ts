@@ -3,9 +3,7 @@ export type LeadStatus =
   | "not_connected"
   | "in_discussion"
   | "converted"
-  | "not_interested"
-  | "low_budget"
-  | "trust_issue";
+  | "not_interested";
 
 export type LeadSource =
   | "whatsapp"
@@ -40,8 +38,6 @@ export type HistoryActionType =
   | "services_updated"
   | "not_interested"
   | "not_connected"
-  | "low_budget"
-  | "trust_issue"
   | "work_done"
   | "assigned"
   | "note_added";
@@ -303,6 +299,7 @@ export interface SalesAnalyticsData {
     name: string;
     initials: string;
     email: string;
+    avatar?: string;
     assignedCount: number;
     convertedCount: number;
     conversionRate: number;

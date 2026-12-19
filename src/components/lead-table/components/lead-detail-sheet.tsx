@@ -27,7 +27,12 @@ import {
   SOURCE_LABELS,
   STATUS_CONFIG,
 } from "@/constants/lead.constants";
-import { ServiceSolidIcon, StatusSolidIcon } from "./lead-table-cell-renderers";
+import {
+  AssignableMember,
+  MemberAvatar,
+  ServiceSolidIcon,
+  StatusSolidIcon,
+} from "./lead-table-cell-renderers";
 import {
   ArrowDownUp,
   Building2,
@@ -58,11 +63,11 @@ interface LeadDetailSheetProps {
   lead: Lead | null;
   isOpen: boolean;
   onClose: () => void;
+  members?: AssignableMember[];
   onUpdateLead: (id: string, updates: Partial<Lead>) => Promise<void>;
   onOpenConvertModal?: (lead: Lead) => void;
   onOpenNotConnectedModal?: (lead: Lead) => void;
-  onOpenLowBudgetModal?: (lead: Lead) => void;
-  onOpenTrustIssueModal?: (lead: Lead) => void;
+  onOpenInDiscussionModal?: (lead: Lead) => void;
   onOpenEditModal?: (lead: Lead) => void;
 }
 
@@ -126,26 +131,6 @@ function getStepInfo(item: LeadHistoryItem, stepNumber: number) {
         description: item.notes || "Call was unanswered or busy. Follow-up callback scheduled.",
         dotClass: "border-purple-500 bg-purple-50 ring-2 ring-purple-500/20",
       };
-    case "low_budget":
-      return {
-        stepBadge: `Step ${stepNumber}`,
-        stepType: "Low Budget",
-        title: `Low Budget Lead (Cust: ${formatINR(item.customerBudget || 0)} vs Std: ${formatINR(item.serviceCharge || 0)})`,
-        tag: "🏷️ Low Budget",
-        tagClass: "bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700",
-        description: item.notes || `Customer budget is ${formatINR(item.customerBudget || 0)}. Standard service charge is ${formatINR(item.serviceCharge || 0)}. Keep for offer campaigns.`,
-        dotClass: "border-amber-500 bg-amber-50 ring-2 ring-amber-500/20",
-      };
-    case "trust_issue":
-      return {
-        stepBadge: `Step ${stepNumber}`,
-        stepType: "Trust Issue",
-        title: `Trust Issue & Advance Refused: ${item.trustIssueReason || "Customer refused advance"}`,
-        tag: "🛡️ Trust Issue",
-        tagClass: "bg-rose-50 text-rose-900 border-rose-300 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-700",
-        description: item.notes || item.trustIssueNotes || "Customer doubtful about agency/scam and refused advance payment.",
-        dotClass: "border-rose-500 bg-rose-50 ring-2 ring-rose-500/20",
-      };
     case "payment_received":
       return {
         stepBadge: `Step ${stepNumber}`,
@@ -194,11 +179,11 @@ export function LeadDetailSheet({
   lead,
   isOpen,
   onClose,
+  members = [],
   onUpdateLead,
   onOpenConvertModal,
   onOpenNotConnectedModal,
-  onOpenLowBudgetModal,
-  onOpenTrustIssueModal,
+  onOpenInDiscussionModal,
   onOpenEditModal,
 }: LeadDetailSheetProps) {
   const { activeOrg } = useOrganisation();
@@ -228,10 +213,8 @@ export function LeadDetailSheet({
       onOpenConvertModal(lead);
     } else if (newStatus === "not_connected" && onOpenNotConnectedModal) {
       onOpenNotConnectedModal(lead);
-    } else if (newStatus === "low_budget" && onOpenLowBudgetModal) {
-      onOpenLowBudgetModal(lead);
-    } else if (newStatus === "trust_issue" && onOpenTrustIssueModal) {
-      onOpenTrustIssueModal(lead);
+    } else if (newStatus === "in_discussion" && onOpenInDiscussionModal) {
+      onOpenInDiscussionModal(lead);
     } else {
       onUpdateLead(lead.id, { status: newStatus });
     }
@@ -241,17 +224,18 @@ export function LeadDetailSheet({
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-xl md:max-w-2xl overflow-y-auto p-0 flex flex-col bg-white dark:bg-slate-950"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="w-full sm:max-w-xl md:max-w-2xl overflow-y-auto p-0 flex flex-col bg-white dark:bg-zinc-950"
       >
         {/* Sticky Sheet Header */}
-        <div className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/95 px-6 py-4.5 backdrop-blur dark:bg-slate-900/95 dark:border-slate-800">
-          <SheetHeader className="space-y-1 text-left">
-            <div className="flex items-center justify-between gap-3 pr-6">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-600 dark:bg-indigo-950 dark:border-indigo-800">
+        <div className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/95 px-5 sm:px-6 py-4 backdrop-blur dark:bg-zinc-900/95 dark:border-zinc-800">
+          <SheetHeader className="space-y-1.5 text-left">
+            <div className="flex items-center justify-between gap-3 pr-7">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 border border-primary/20 text-primary">
                   <Building2 className="h-4 w-4" />
                 </span>
-                <SheetTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
+                <SheetTitle className="text-base sm:text-lg font-bold text-slate-900 dark:text-zinc-100 truncate">
                   {lead.restaurantName || lead.company}
                 </SheetTitle>
               </div>
@@ -264,7 +248,7 @@ export function LeadDetailSheet({
                     variant="outline"
                     size="sm"
                     onClick={() => onOpenEditModal(lead)}
-                    className="h-8 gap-1.5 text-xs font-semibold rounded-md border shadow-2xs cursor-pointer text-slate-700 hover:text-primary hover:border-primary/40 dark:text-slate-200"
+                    className="h-8 gap-1.5 text-xs font-semibold rounded-md border shadow-2xs cursor-pointer text-slate-700 hover:text-primary hover:border-primary/40 dark:text-zinc-200"
                   >
                     <Pencil className="h-3 w-3" />
                     <span>Edit</span>
@@ -291,7 +275,7 @@ export function LeadDetailSheet({
           </div>
 
             <SheetDescription className="text-xs text-slate-500 font-medium flex flex-wrap items-center gap-2 pt-0.5">
-              <span className="flex items-center gap-1 text-slate-800 dark:text-slate-200 font-semibold">
+              <span className="flex items-center gap-1 text-slate-800 dark:text-zinc-200 font-semibold">
                 <User className="h-3 w-3 text-slate-400" />
                 {lead.name}
               </span>
@@ -303,7 +287,7 @@ export function LeadDetailSheet({
               {isAdmin && (
                 <>
                   <span>•</span>
-                  <span className="text-slate-600 dark:text-slate-400 font-medium">
+                  <span className="text-slate-600 dark:text-zinc-400 font-medium">
                     {SOURCE_LABELS[lead.source] || lead.source}
                   </span>
                   {lead.adSource && (
@@ -320,7 +304,7 @@ export function LeadDetailSheet({
         {/* Scrollable Body Content */}
         <div className="flex-1 space-y-5 px-6 py-4">
           {/* Quick Contact & Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-slate-50 border border-slate-200/80 dark:bg-slate-900/50 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-md bg-slate-50/70 border border-slate-200/80 dark:bg-zinc-900/60 dark:border-zinc-800">
             <div className="flex flex-wrap items-center gap-2.5 text-xs">
               <a
                 href={getWhatsAppUrl(lead.phone)}
@@ -336,7 +320,7 @@ export function LeadDetailSheet({
               {lead.email && (
                 <a
                   href={`mailto:${lead.email}`}
-                  className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900 px-2 py-1 rounded-md border border-slate-200 bg-white transition-colors dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
+                  className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900 px-2 py-1 rounded-md border border-slate-200 bg-white transition-colors dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300"
                 >
                   <Mail className="h-3 w-3 text-slate-400" />
                   <span className="truncate max-w-[170px]">{lead.email}</span>
@@ -351,9 +335,9 @@ export function LeadDetailSheet({
 
           {/* Deal & Financials Overview Card OR Clean Pipeline Stage Card */}
           {lead.status === "converted" || Boolean(lead.dealAmount && lead.dealAmount > 0) ? (
-            <div className="rounded-xl border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/80 p-4 shadow-xs dark:from-slate-900 dark:to-slate-900/60 dark:border-slate-800">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+            <div className="rounded-xl border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/80 p-4 shadow-xs dark:from-zinc-900 dark:to-zinc-900/60 dark:border-zinc-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-3 border-b border-slate-100 dark:border-zinc-800">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-zinc-200">
                   <IndianRupee className="h-4 w-4 text-emerald-600" />
                   <span>Deal & Payment Summary</span>
                   {rawHistory.filter((h) => h.action === "converted" || h.action === "re_converted").length > 1 && (
@@ -371,7 +355,7 @@ export function LeadDetailSheet({
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold border cursor-pointer shadow-2xs transition-colors ${
                       lead.workDone
                         ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
-                        : "bg-white text-slate-700 border-slate-300 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
+                        : "bg-white text-slate-700 border-slate-300 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700"
                     }`}
                     title={lead.workDone ? "Click to mark work in progress" : "Click to mark work done"}
                   >
@@ -412,9 +396,9 @@ export function LeadDetailSheet({
               </div>
 
               <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="rounded-lg bg-white p-2.5 border border-slate-100 shadow-2xs dark:bg-slate-800/60 dark:border-slate-700">
+                <div className="rounded-lg bg-white p-2.5 border border-slate-100 shadow-2xs dark:bg-zinc-800/60 dark:border-zinc-700">
                   <span className="text-[11px] font-medium text-slate-500 block">Total Agreed</span>
-                  <span className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  <span className="text-base font-bold text-slate-900 dark:text-zinc-100">
                     {formatINR(lead.dealAmount)}
                   </span>
                 </div>
@@ -435,8 +419,8 @@ export function LeadDetailSheet({
               </div>
 
               {/* Payment Follow-up Due Date Info */}
-              <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs dark:border-slate-800">
-                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+              <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs dark:border-zinc-800">
+                <div className="flex items-center gap-1.5 text-slate-600 dark:text-zinc-400">
                   <Calendar className="h-3.5 w-3.5 text-amber-600" />
                   <span>
                     {(lead.receivedAmount || 0) === 0 && (lead.dealAmount || 0) > 0
@@ -452,7 +436,7 @@ export function LeadDetailSheet({
                       ? "text-emerald-700 dark:text-emerald-400"
                       : dueDateInfo.isUrgent
                       ? "text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200"
-                      : "text-slate-800 dark:text-slate-200"
+                      : "text-slate-800 dark:text-zinc-200"
                   }`}
                 >
                   {(lead.pendingAmount || 0) <= 0 ? "Settled • No Dues Pending" : dueDateInfo.text}
@@ -462,90 +446,10 @@ export function LeadDetailSheet({
           ) : (
             /* Clean Pipeline Stage Banner for un-converted leads (No Payment Box) */
             <div className="space-y-3">
-              {/* If low budget or custom budget entered, show the campaign readiness card */}
-              {(lead.status === "low_budget" || Boolean(lead.customerBudget && lead.customerBudget > 0)) && (
-                <div className="rounded-xl border border-amber-300 bg-gradient-to-br from-amber-50/90 to-orange-50/50 p-4 shadow-xs dark:from-amber-950/40 dark:to-orange-950/20 dark:border-amber-800">
-                  <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-amber-200/80 dark:border-amber-800">
-                    <div className="flex items-center gap-2 text-xs font-bold text-amber-950 dark:text-amber-200">
-                      <Tag className="h-4 w-4 text-amber-600" />
-                      <span>Low Budget & Offer Campaign Details</span>
-                    </div>
-                    {onOpenLowBudgetModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenLowBudgetModal(lead)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs cursor-pointer dark:bg-slate-800 dark:border-amber-700 dark:text-amber-200"
-                      >
-                        <Pencil className="h-3 w-3" />
-                        <span>Edit Budget</span>
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-3 gap-3 text-center">
-                    <div className="rounded-lg bg-white p-2.5 border border-amber-200/80 shadow-2xs dark:bg-slate-800 dark:border-slate-700">
-                      <span className="text-[11px] font-medium text-slate-500 block">Customer Budget</span>
-                      <span className="text-base font-bold text-amber-700 dark:text-amber-300">
-                        {formatINR(lead.customerBudget || 0)}
-                      </span>
-                    </div>
-                    <div className="rounded-lg bg-white p-2.5 border border-indigo-200/80 shadow-2xs dark:bg-slate-800 dark:border-slate-700">
-                      <span className="text-[11px] font-medium text-slate-500 block">Service Charge</span>
-                      <span className="text-base font-bold text-indigo-700 dark:text-indigo-300">
-                        {formatINR(lead.serviceCharge || 0)}
-                      </span>
-                    </div>
-                    <div className="rounded-lg bg-white p-2.5 border border-rose-200/80 shadow-2xs dark:bg-slate-800 dark:border-slate-700">
-                      <span className="text-[11px] font-medium text-slate-500 block">Discount Margin</span>
-                      <span className="text-base font-bold text-rose-600 dark:text-rose-400">
-                        {formatINR(Math.max(0, (lead.serviceCharge || 0) - (lead.customerBudget || 0)))}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="mt-2.5 text-[11px] text-amber-900/80 dark:text-amber-300/80 font-medium">
-                    📞 Call directly when running promotional discount offers near {formatINR(lead.customerBudget || 0)}.
-                  </p>
-                </div>
-              )}
-
-              {/* If trust issue recorded, show the credibility & resolution card */}
-              {(lead.status === "trust_issue" || lead.trustIssueReason) && (
-                <div className="rounded-xl border border-rose-300 bg-gradient-to-br from-rose-50/90 to-red-50/50 p-4 shadow-xs dark:from-rose-950/40 dark:to-red-950/20 dark:border-rose-800">
-                  <div className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-rose-200/80 dark:border-rose-800">
-                    <div className="flex items-center gap-2 text-xs font-bold text-rose-950 dark:text-rose-200">
-                      <ShieldAlert className="h-4 w-4 text-rose-600" />
-                      <span>Trust Issue & Refused Advance</span>
-                    </div>
-                    {onOpenTrustIssueModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenTrustIssueModal(lead)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-white hover:bg-rose-100 text-rose-800 border border-rose-300 shadow-2xs cursor-pointer dark:bg-slate-800 dark:border-rose-700 dark:text-rose-200"
-                      >
-                        <Pencil className="h-3 w-3" />
-                        <span>Update Notes</span>
-                      </button>
-                    )}
-                  </div>
-                  <div className="space-y-1.5 text-xs text-rose-950 dark:text-rose-200">
-                    <div className="font-semibold flex items-center gap-1.5 text-rose-800 dark:text-rose-300">
-                      <span className="text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded bg-rose-200/70 text-rose-900 border border-rose-300 dark:bg-rose-900 dark:text-rose-200">
-                        Primary Reason
-                      </span>
-                      <span>{lead.trustIssueReason || "Refused advance payment (demands work done first)"}</span>
-                    </div>
-                    {lead.trustIssueNotes && (
-                      <p className="text-[11px] text-rose-900/80 dark:text-rose-300/80 bg-white/70 dark:bg-slate-900/60 p-2 rounded-md border border-rose-200">
-                        {lead.trustIssueNotes}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
-
               {/* Scheduled Callback indicator for non-converted leads */}
               {lead.paymentDueDate && (
                 <div className="flex items-center justify-between p-3 rounded-md border border-slate-200/80 bg-slate-50/70 text-xs dark:bg-zinc-900/60 dark:border-zinc-800">
-                  <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+                  <div className="flex items-center gap-1.5 text-slate-600 dark:text-zinc-400">
                     <Clock className="h-3.5 w-3.5 text-primary" />
                     <span className="font-medium">Scheduled Follow-up Callback:</span>
                   </div>
@@ -553,7 +457,7 @@ export function LeadDetailSheet({
                     className={`font-semibold ${
                       dueDateInfo.isUrgent
                         ? "text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 dark:bg-rose-950/60 dark:border-rose-800"
-                        : "text-slate-800 dark:text-slate-200"
+                        : "text-slate-800 dark:text-zinc-200"
                     }`}
                   >
                     {formatDateTime(lead.paymentDueDate)} ({dueDateInfo.text})
@@ -564,37 +468,39 @@ export function LeadDetailSheet({
           )}
 
           {/* Enrolled Food-Tech Services */}
-          <div className="space-y-2">
-            <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 text-primary" />
-              Services Enrolled ({lead.services.length})
-            </span>
+          {lead.services.length > 0 && (
+            <div className="space-y-2">
+              <span className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+                <Layers className="h-3.5 w-3.5 text-primary" />
+                Services Enrolled ({lead.services.length})
+              </span>
 
-            <div className="flex flex-wrap gap-1.5">
-              {lead.services.map((serviceKey: ServiceType) => {
-                const config = SERVICES_CONFIG[serviceKey];
-                if (!config) return null;
-                return (
-                  <span
-                    key={serviceKey}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shadow-2xs ${config.color}`}
-                  >
-                    <ServiceSolidIcon service={serviceKey} className="h-3.5 w-3.5 shrink-0" />
-                    <span>{config.label}</span>
-                  </span>
-                );
-              })}
+              <div className="flex flex-wrap gap-1.5">
+                {lead.services.map((serviceKey: ServiceType) => {
+                  const config = SERVICES_CONFIG[serviceKey];
+                  if (!config) return null;
+                  return (
+                    <span
+                      key={serviceKey}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shadow-2xs ${config.color}`}
+                    >
+                      <ServiceSolidIcon service={serviceKey} className="h-3.5 w-3.5 shrink-0" />
+                      <span>{config.label}</span>
+                    </span>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Conversation & Step-by-Step History Timeline */}
           <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
               <div className="flex items-center gap-2">
                 <span className="flex h-5 w-5 rounded-md bg-primary/10 text-primary border border-primary/20 text-[11px] font-bold items-center justify-center tabular-nums">
                   {rawHistory.length}
                 </span>
-                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                <span className="text-xs font-bold text-slate-900 dark:text-zinc-100">
                   Lead Journey & Activity
                 </span>
               </div>
@@ -652,6 +558,12 @@ export function LeadDetailSheet({
                     .join("")
                     .toUpperCase()
                     .slice(0, 2) || "S";
+                  const matchedActor = members.find(
+                    (m) =>
+                      m.name.toLowerCase() === actorName.trim().toLowerCase() ||
+                      (m.email &&
+                        m.email.toLowerCase() === actorName.trim().toLowerCase())
+                  );
 
                   return (
                     <div key={item.id || stepNumber} className="relative">
@@ -694,7 +606,7 @@ export function LeadDetailSheet({
                               <span className={`px-2 py-0.5 rounded text-[11px] font-bold border shrink-0 ${step.tagClass}`}>
                                 {step.tag}
                               </span>
-                              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                              <span className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate">
                                 {step.title}
                               </span>
                             </div>
@@ -708,7 +620,7 @@ export function LeadDetailSheet({
 
                         {/* Notes (only when meaningful) */}
                         {noteText && (
-                          <div className="flex items-start gap-2 rounded-md bg-slate-50/80 dark:bg-zinc-800/50 px-2.5 py-2 border border-slate-100 dark:border-zinc-800 text-xs text-slate-700 dark:text-slate-300">
+                          <div className="flex items-start gap-2 rounded-md bg-slate-50/80 dark:bg-zinc-800/50 px-2.5 py-2 border border-slate-100 dark:border-zinc-800 text-xs text-slate-700 dark:text-zinc-300">
                             <MessageSquare className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
                             <p className="leading-relaxed">{noteText}</p>
                           </div>
@@ -719,7 +631,7 @@ export function LeadDetailSheet({
                           <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium bg-emerald-50/60 dark:bg-emerald-950/30 px-2.5 py-1.5 rounded-md border border-emerald-200/60 dark:border-emerald-800">
                             <span>
                               <span className="text-emerald-800 dark:text-emerald-300 font-semibold">Deal: </span>
-                              <strong className="text-slate-900 dark:text-slate-100 font-bold">{formatINR(item.dealAmount)}</strong>
+                              <strong className="text-slate-900 dark:text-zinc-100 font-bold">{formatINR(item.dealAmount)}</strong>
                             </span>
                             <span className="text-emerald-300">•</span>
                             <span>
@@ -737,11 +649,14 @@ export function LeadDetailSheet({
                         {/* Single clean attribution footer with user profile avatar */}
                         <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-100/80 dark:border-zinc-800/80">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary border border-primary/20 text-[9px] font-bold">
-                              {actorInitials}
-                            </span>
+                            <MemberAvatar
+                              name={actorName}
+                              initials={actorInitials}
+                              avatar={matchedActor?.avatar}
+                              size="sm"
+                            />
                             <span className="truncate">
-                              <strong className="text-slate-700 dark:text-slate-200 font-semibold">
+                              <strong className="text-slate-700 dark:text-zinc-200 font-semibold">
                                 {actorName}
                               </strong>
                             </span>

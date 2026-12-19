@@ -259,8 +259,6 @@ export class LeadService {
       in_discussion: 0,
       converted: 0,
       not_interested: 0,
-      low_budget: 0,
-      trust_issue: 0,
     };
     const dateSet = new Set<string>();
 
@@ -449,10 +447,6 @@ export class LeadService {
       }
     } else if (targetStatus === "not_interested") {
       action = "not_interested";
-    } else if (targetStatus === "low_budget") {
-      action = "low_budget";
-    } else if (targetStatus === "trust_issue") {
-      action = "trust_issue";
     } else if (
       updates.receivedAmount !== undefined &&
       updates.receivedAmount !== lead.receivedAmount
@@ -678,6 +672,7 @@ export class LeadService {
       name: string;
       initials: string;
       email: string;
+      avatar?: string;
       assignedCount: number;
       convertedCount: number;
       revenue: number;
@@ -690,7 +685,7 @@ export class LeadService {
         organisationId,
         status: "Active",
       })
-        .select("name email")
+        .select("name email avatar")
         .lean();
 
       for (const m of orgMembers) {
@@ -704,6 +699,7 @@ export class LeadService {
             .toUpperCase()
             .slice(0, 2) || "M",
           email: m.email || "",
+          avatar: m.avatar || "",
           assignedCount: 0,
           convertedCount: 0,
           revenue: 0,
@@ -733,8 +729,6 @@ export class LeadService {
       const isConverted = doc.status === "converted";
       if (isConverted) totalConverted++;
       if (doc.status === "in_discussion") activeDiscussions++;
-      if (doc.status === "low_budget") totalLowBudget++;
-      if (doc.status === "trust_issue") totalTrustIssue++;
       if (doc.status === "not_interested") totalNotInterested++;
 
       // Check overdue payments
@@ -781,14 +775,14 @@ export class LeadService {
       }
 
       // Low budget tracking
-      if (doc.status === "low_budget" || (doc.customerBudget && doc.customerBudget > 0)) {
+      if (doc.customerBudget && doc.customerBudget > 0) {
         totalBudgetSum += doc.customerBudget || 0;
         totalServiceChargeSum += doc.serviceCharge || 0;
         lowBudgetLeadCount++;
       }
 
       // Trust objections tracking
-      if (doc.status === "trust_issue" || doc.trustIssueReason) {
+      if (doc.trustIssueReason) {
         const reason = doc.trustIssueReason || "Refused advance payment";
         trustObjectionsMap.set(reason, (trustObjectionsMap.get(reason) || 0) + 1);
       }
@@ -831,6 +825,7 @@ export class LeadService {
                 .toUpperCase()
                 .slice(0, 2),
           email: isUnassigned ? "" : rep.email || "",
+          avatar: "",
           assignedCount: 0,
           convertedCount: 0,
           revenue: 0,
@@ -857,7 +852,7 @@ export class LeadService {
 
     // Funnel calculation
     const engagedCount = docs.filter((d) =>
-      ["in_discussion", "converted", "low_budget", "trust_issue"].includes(d.status)
+      ["in_discussion", "converted"].includes(d.status)
     ).length;
     const inDiscussionCount = activeDiscussions + totalConverted;
 

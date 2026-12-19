@@ -185,24 +185,6 @@ export const STATUS_CONFIG: Record<LeadStatus, StatusMeta> = {
     iconBgClass: "bg-emerald-600 text-white",
     description: "Deal closed & payment terms agreed",
   },
-  low_budget: {
-    label: "Low Budget",
-    value: "low_budget",
-    variant: "warning",
-    dotClass: "bg-amber-500",
-    buttonClass: "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100 hover:border-amber-400 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-700",
-    iconBgClass: "bg-amber-600 text-white",
-    description: "Interested but customer budget is lower than our service charge",
-  },
-  trust_issue: {
-    label: "Trust Issues",
-    value: "trust_issue",
-    variant: "destructive",
-    dotClass: "bg-rose-500",
-    buttonClass: "bg-rose-50 text-rose-900 border-rose-300 hover:bg-rose-100 hover:border-rose-400 dark:bg-rose-950/40 dark:text-rose-200 dark:border-rose-700",
-    iconBgClass: "bg-rose-600 text-white",
-    description: "Customer doubtful about fraud/legitimacy & refused advance payment",
-  },
   not_interested: {
     label: "Not Interested",
     value: "not_interested",
@@ -222,16 +204,6 @@ export const NOT_INTERESTED_REASONS = [
   "Opted for a competitor agency",
   "Not responding / Invalid contact",
   "Other",
-] as const;
-
-export const TRUST_ISSUE_REASONS = [
-  "Refused advance payment (wants 100% post-work payment)",
-  "Fears online fraud / fake agency scam",
-  "Demands physical office visit / meeting before paying",
-  "Demands GST, company registration certificate & agreement first",
-  "Had bad past experience with another agency",
-  "Doubts service timeline / deliverable quality",
-  "Other trust / credibility hesitation",
 ] as const;
 
 export const SOURCE_LABELS: Record<LeadSource, string> = {
@@ -281,8 +253,6 @@ export const QUICK_STATUS_TABS: { label: string; value: LeadStatus | "all" }[] =
   { label: "Not Connected", value: "not_connected" },
   { label: "In Discussion", value: "in_discussion" },
   { label: "Converted", value: "converted" },
-  { label: "Low Budget", value: "low_budget" },
-  { label: "Trust Issues", value: "trust_issue" },
   { label: "Not Interested", value: "not_interested" },
 ];
 

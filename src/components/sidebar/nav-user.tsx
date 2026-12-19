@@ -24,6 +24,7 @@ interface AuthUser {
   id: string;
   name: string;
   email: string;
+  avatar?: string;
 }
 
 export function NavUser() {
@@ -87,8 +88,17 @@ export function NavUser() {
               tooltip={name}
               className="group h-auto w-full items-center gap-3 overflow-hidden rounded-md border border-slate-200/70 dark:border-zinc-800 hover:border-slate-300 bg-slate-50/70 hover:bg-slate-100/80 dark:bg-zinc-900/50 dark:hover:bg-zinc-800/70 p-2 shadow-2xs transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent"
             >
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground text-xs font-bold shadow-2xs ring-1 ring-primary/20 transition-transform duration-200 group-hover:scale-105">
-                {initials}
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-md overflow-hidden bg-primary text-primary-foreground text-xs font-bold shadow-2xs ring-1 ring-primary/20 transition-transform duration-200 group-hover:scale-105">
+                {user.avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.avatar}
+                    alt={name}
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
               </div>
 
               <div className="grid flex-1 min-w-0 text-left leading-tight group-data-[collapsible=icon]:hidden">
@@ -128,17 +138,34 @@ export function NavUser() {
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-3 p-2.5 text-left">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground text-sm font-bold shadow-xs">
-                    {initials}
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-md overflow-hidden bg-primary text-primary-foreground text-sm font-bold shadow-xs">
+                    {user.avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={user.avatar}
+                        alt={name}
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      initials
+                    )}
                   </div>
                   <div className="grid flex-1 min-w-0 text-left leading-tight">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="truncate text-xs font-semibold text-slate-900 dark:text-zinc-100">
                         {name}
                       </span>
-                      <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold border bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20">
-                        Admin
-                      </span>
+                      {role && (
+                        <span
+                          className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                            role === "Admin"
+                              ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                              : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
+                          }`}
+                        >
+                          {role}
+                        </span>
+                      )}
                     </div>
                     {email && (
                       <span className="truncate text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">

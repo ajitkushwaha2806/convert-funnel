@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DEFAULT_COLUMNS, QUICK_STATUS_TABS, formatINR } from "./constants/lead-table.constants";
-import { MapPin, PhoneCall } from "lucide-react";
+import { CheckCircle2, MapPin, MessagesSquare, PhoneCall, Users } from "lucide-react";
 import { useLeadTable } from "./hooks/use-lead-table";
 import { LeadTableHeaderCell } from "./components/lead-table-header-cell";
 import {
@@ -35,8 +35,7 @@ import { LeadTableLoading } from "./components/lead-table-loading";
 import { ConvertedModal } from "./components/converted-modal";
 import { NotInterestedModal } from "./components/not-interested-modal";
 import { NotConnectedModal } from "./components/not-connected-modal";
-import { LowBudgetModal } from "./components/low-budget-modal";
-import { TrustIssueModal } from "./components/trust-issue-modal";
+import { InDiscussionModal } from "./components/in-discussion-modal";
 import { convertLeadsToCSV, downloadFile } from "@/helpers/export.helper";
 import { LeadHistoryModal } from "./components/lead-history-modal";
 import { EditLeadModal } from "./components/edit-lead-modal";
@@ -95,8 +94,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const [isConvertedModalOpen, setIsConvertedModalOpen] = useState(false);
   const [isNotInterestedModalOpen, setIsNotInterestedModalOpen] = useState(false);
   const [isNotConnectedModalOpen, setIsNotConnectedModalOpen] = useState(false);
-  const [isLowBudgetModalOpen, setIsLowBudgetModalOpen] = useState(false);
-  const [isTrustIssueModalOpen, setIsTrustIssueModalOpen] = useState(false);
+  const [isInDiscussionModalOpen, setIsInDiscussionModalOpen] = useState(false);
   const [activeHistoryLead, setActiveHistoryLead] = useState<Lead | null>(null);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [activeEditLead, setActiveEditLead] = useState<Lead | null>(null);
@@ -146,7 +144,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const [assignableMembers, setAssignableMembers] = useState<AssignableMember[]>([]);
 
   useEffect(() => {
-    if (!activeOrgId || !isAdmin) {
+    if (!activeOrgId) {
       setAssignableMembers([]);
       return;
     }
@@ -155,12 +153,13 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (cancelled || !json?.members) return;
-        const active = (json.members as Array<{ id: string; name: string; email: string; status: string }>)
+        const active = (json.members as Array<{ id: string; name: string; email: string; avatar?: string; status: string }>)
           .filter((m) => m.status === "Active")
           .map((m) => ({
             id: m.id,
             name: m.name,
             email: m.email,
+            avatar: m.avatar || "",
             initials: m.name
               .split(" ")
               .map((p) => p[0])
@@ -210,12 +209,9 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     } else if (newStatus === "not_connected") {
       setActiveModalLead(lead);
       setIsNotConnectedModalOpen(true);
-    } else if (newStatus === "low_budget") {
+    } else if (newStatus === "in_discussion") {
       setActiveModalLead(lead);
-      setIsLowBudgetModalOpen(true);
-    } else if (newStatus === "trust_issue") {
-      setActiveModalLead(lead);
-      setIsTrustIssueModalOpen(true);
+      setIsInDiscussionModalOpen(true);
     } else {
       updateLead(lead.id, { status: newStatus });
       onLeadAction?.("status_change", { ...lead, status: newStatus });
@@ -243,12 +239,9 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     } else if (action === "not_connected") {
       setActiveModalLead(lead);
       setIsNotConnectedModalOpen(true);
-    } else if (action === "low_budget") {
+    } else if (action === "in_discussion") {
       setActiveModalLead(lead);
-      setIsLowBudgetModalOpen(true);
-    } else if (action === "trust_issue") {
-      setActiveModalLead(lead);
-      setIsTrustIssueModalOpen(true);
+      setIsInDiscussionModalOpen(true);
     } else if (action === "toggle_work_done") {
       const nextWorkDone = !lead.workDone;
       updateLead(lead.id, { workDone: nextWorkDone }).then((updated) => {
@@ -296,17 +289,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     }
   };
 
-  const handleConfirmLowBudget = async (updates: Partial<Lead>) => {
-    if (activeModalLead) {
-      const updated = await updateLead(activeModalLead.id, updates);
-      if (updated && activeDetailLead?.id === activeModalLead.id) {
-        setActiveDetailLead(updated);
-      }
-      onLeadAction?.("status_change", (updated || { ...activeModalLead, ...updates }) as Lead);
-    }
-  };
-
-  const handleConfirmTrustIssue = async (updates: Partial<Lead>) => {
+  const handleConfirmInDiscussion = async (updates: Partial<Lead>) => {
     if (activeModalLead) {
       const updated = await updateLead(activeModalLead.id, updates);
       if (updated && activeDetailLead?.id === activeModalLead.id) {
@@ -381,9 +364,94 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     }
   };
 
+  const totalLeadsCount = summary?.totalCount ?? 0;
+  const newLeadsCount = summary?.statusCounts?.new ?? 0;
+  const notConnectedCount = summary?.statusCounts?.not_connected ?? 0;
+  const inDiscussionCount = summary?.statusCounts?.in_discussion ?? 0;
+  const convertedCount = summary?.statusCounts?.converted ?? 0;
+  const notInterestedCount = summary?.statusCounts?.not_interested ?? 0;
+  const callsDoneCount = Math.max(0, totalLeadsCount - newLeadsCount);
+  const connectedCount = inDiscussionCount + convertedCount + notInterestedCount;
+  const showCardSkeleton = isLoading && !summary;
+
   return (
     <>
-      <div className="flex flex-col w-full rounded-md border border-slate-200/80 bg-white text-slate-900 shadow-xs overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+      {/* Summary KPI Cards (matching Members page style, scoped to active date/range) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+        <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 flex items-start justify-between">
+          <div>
+            <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+              Total Leads
+            </span>
+            <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
+              {showCardSkeleton ? (
+                <div className="h-7 w-10 rounded bg-slate-200/80 dark:bg-zinc-800 animate-pulse" />
+              ) : (
+                totalLeadsCount
+              )}
+            </div>
+          </div>
+          <div className="flex size-8 items-center justify-center rounded-md border border-slate-200/80 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400">
+            <Users className="size-4" />
+          </div>
+        </div>
+
+        <div className="rounded-md border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/40 dark:bg-sky-950/20 p-4 flex items-start justify-between">
+          <div>
+            <span className="text-xs font-medium text-slate-600 dark:text-zinc-300">
+              Calls Done
+            </span>
+            <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
+              {showCardSkeleton ? (
+                <div className="h-7 w-10 rounded bg-sky-200/60 dark:bg-sky-900/40 animate-pulse" />
+              ) : (
+                callsDoneCount
+              )}
+            </div>
+          </div>
+          <div className="flex size-8 items-center justify-center rounded-md border border-sky-200/80 dark:border-sky-800/60 bg-white/80 dark:bg-zinc-900 text-sky-600 dark:text-sky-400">
+            <PhoneCall className="size-4" />
+          </div>
+        </div>
+
+        <div className="rounded-md border border-purple-200/70 dark:border-purple-900/50 bg-purple-50/40 dark:bg-purple-950/20 p-4 flex items-start justify-between">
+          <div>
+            <span className="text-xs font-medium text-slate-600 dark:text-zinc-300">
+              Connected
+            </span>
+            <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
+              {showCardSkeleton ? (
+                <div className="h-7 w-10 rounded bg-purple-200/60 dark:bg-purple-900/40 animate-pulse" />
+              ) : (
+                connectedCount
+              )}
+            </div>
+          </div>
+          <div className="flex size-8 items-center justify-center rounded-md border border-purple-200/70 dark:border-purple-800/60 bg-white/80 dark:bg-zinc-900 text-purple-600 dark:text-purple-400">
+            <MessagesSquare className="size-4" />
+          </div>
+        </div>
+
+        <div className="rounded-md border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 p-4 flex items-start justify-between">
+          <div>
+            <span className="text-xs font-medium text-slate-600 dark:text-zinc-300">
+              Converted
+            </span>
+            <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
+              {showCardSkeleton ? (
+                <div className="h-7 w-10 rounded bg-emerald-200/60 dark:bg-emerald-900/40 animate-pulse" />
+              ) : (
+                convertedCount
+              )}
+            </div>
+          </div>
+          <div className="flex size-8 items-center justify-center rounded-md border border-emerald-200/80 dark:border-emerald-800/60 bg-white/80 dark:bg-zinc-900 text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="size-4" />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col w-full rounded-md border border-slate-200/80 bg-white text-slate-900 shadow-xs overflow-hidden dark:bg-zinc-900 dark:border-zinc-800">
         {/* Toolbar (Search & Primary Filters) on top */}
         <LeadTableToolbar
           searchInput={searchInput}
@@ -404,7 +472,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         />
 
         {/* Combined Single Row Below Search: Status Tabs + Date Filters */}
-        <div className="flex items-center gap-2 overflow-x-auto p-2 sm:p-2.5 border-b border-slate-200/80 bg-slate-50/50 dark:bg-slate-900/40 text-xs scrollbar-none touch-pan-x overscroll-x-contain">
+        <div className="flex items-center gap-2 overflow-x-auto p-2 sm:p-2.5 border-b border-slate-200/80 bg-slate-50/50 dark:bg-zinc-900/40 text-xs scrollbar-none touch-pan-x overscroll-x-contain">
           {/* Quick Status Tabs */}
           <div className="flex items-center gap-1.5 shrink-0">
             {QUICK_STATUS_TABS.map((tab) => {
@@ -428,7 +496,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
                     isActive
                       ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-                      : "bg-white text-slate-700 border-slate-200/90 hover:text-primary hover:border-slate-300 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300"
+                      : "bg-white text-slate-700 border-slate-200/90 hover:text-primary hover:border-slate-300 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-300"
                   }`}
                 >
                   {tab.value !== "all" && (
@@ -440,7 +508,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                       className={`text-[11px] px-1.5 py-0.5 rounded-md font-bold tabular-nums ${
                         isActive
                           ? "bg-white/20 text-white"
-                          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                          : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
                       }`}
                     >
                       {count}
@@ -875,26 +943,15 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         onConfirm={handleConfirmNotConnected}
       />
 
-      {/* Low Budget Lead Modal */}
-      <LowBudgetModal
+      {/* In Discussion Modal */}
+      <InDiscussionModal
         lead={activeModalLead}
-        isOpen={isLowBudgetModalOpen}
+        isOpen={isInDiscussionModalOpen}
         onClose={() => {
-          setIsLowBudgetModalOpen(false);
+          setIsInDiscussionModalOpen(false);
           setActiveModalLead(null);
         }}
-        onConfirm={handleConfirmLowBudget}
-      />
-
-      {/* Trust Issue / Advance Refusal Modal */}
-      <TrustIssueModal
-        lead={activeModalLead}
-        isOpen={isTrustIssueModalOpen}
-        onClose={() => {
-          setIsTrustIssueModalOpen(false);
-          setActiveModalLead(null);
-        }}
-        onConfirm={handleConfirmTrustIssue}
+        onConfirm={handleConfirmInDiscussion}
       />
 
       {/* Lead Transaction & Transition History Modal */}
@@ -911,6 +968,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
       <LeadDetailSheet
         lead={activeDetailLead}
         isOpen={isDetailSheetOpen}
+        members={assignableMembers}
         onClose={() => {
           setIsDetailSheetOpen(false);
           setActiveDetailLead(null);
@@ -924,12 +982,8 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           setIsNotConnectedModalOpen(true);
           setActiveModalLead(l);
         }}
-        onOpenLowBudgetModal={(l) => {
-          setIsLowBudgetModalOpen(true);
-          setActiveModalLead(l);
-        }}
-        onOpenTrustIssueModal={(l) => {
-          setIsTrustIssueModalOpen(true);
+        onOpenInDiscussionModal={(l) => {
+          setIsInDiscussionModalOpen(true);
           setActiveModalLead(l);
         }}
         onOpenEditModal={(l) => {

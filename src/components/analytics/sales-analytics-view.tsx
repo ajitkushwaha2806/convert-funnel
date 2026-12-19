@@ -296,13 +296,22 @@ export function SalesAnalyticsView({ onNavigateToLeads }: SalesAnalyticsViewProp
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <div
-                            className={`h-8 w-8 rounded-md font-bold flex items-center justify-center text-xs shrink-0 ${
+                            className={`h-8 w-8 rounded-md overflow-hidden font-bold flex items-center justify-center text-xs shrink-0 ${
                               rep.name === "Unassigned"
                                 ? "bg-slate-100 text-slate-500 border border-slate-200"
                                 : "bg-primary/10 text-primary border border-primary/20"
                             }`}
                           >
-                            {rep.initials}
+                            {rep.avatar ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={rep.avatar}
+                                alt={rep.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              rep.initials
+                            )}
                           </div>
                           <div className="min-w-0">
                             <div className="font-semibold text-slate-900 dark:text-zinc-100 truncate">
@@ -349,13 +358,22 @@ export function SalesAnalyticsView({ onNavigateToLeads }: SalesAnalyticsViewProp
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className={`h-8 w-8 rounded-md font-bold flex items-center justify-center text-xs shrink-0 ${
+                        className={`h-8 w-8 rounded-md overflow-hidden font-bold flex items-center justify-center text-xs shrink-0 ${
                           rep.name === "Unassigned"
                             ? "bg-slate-100 text-slate-500 border border-slate-200"
                             : "bg-primary/10 text-primary border border-primary/20"
                         }`}
                       >
-                        {rep.initials}
+                        {rep.avatar ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={rep.avatar}
+                            alt={rep.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          rep.initials
+                        )}
                       </div>
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">

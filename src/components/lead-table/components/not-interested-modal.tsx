@@ -4,22 +4,12 @@ import { useState } from "react";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Lead } from "@/types/lead";
 import { NOT_INTERESTED_REASONS } from "../constants/lead-table.constants";
-import { AlertCircle, HelpCircle } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 
 interface NotInterestedModalProps {
   lead: Lead | null;
@@ -46,72 +36,90 @@ function NotInterestedForm({
     onConfirm({
       status: "not_interested",
       notInterestedReason: reason,
-      notInterestedNotes: notes,
+      notInterestedNotes: notes.trim(),
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
     });
     onClose();
   };
 
   return (
-    <>
-      <DialogHeader>
-        <div className="flex items-center gap-2 text-rose-600">
-          <AlertCircle className="h-5 w-5" />
-          <DialogTitle>Mark as Not Interested</DialogTitle>
-        </div>
-        <DialogDescription>
-          Specify why <span className="font-semibold text-foreground">{lead.name}</span>{" "}
-          ({lead.restaurantName || lead.company}) declined or dropped out of the funnel.
-        </DialogDescription>
-      </DialogHeader>
+    <div className="flex flex-col justify-between h-full sm:h-auto">
+      <div className="flex-1 overflow-y-auto p-5 sm:p-6 pt-7 sm:pt-6 space-y-4">
+        <DialogTitle className="sr-only">Mark as Not Interested</DialogTitle>
 
-      <div className="space-y-4 py-2">
-        {/* Reason Select */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-            <HelpCircle className="h-3.5 w-3.5 text-muted-foreground" />
+        {/* Primary Reason Radio Buttons */}
+        <div className="space-y-2 pr-6">
+          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Primary Reason
           </label>
-          <Select value={reason} onValueChange={setReason}>
-            <SelectTrigger className="h-9 text-xs">
-              <SelectValue placeholder="Select reason" />
-            </SelectTrigger>
-            <SelectContent>
-              {NOT_INTERESTED_REASONS.map((r) => (
-                <SelectItem key={r} value={r} className="text-xs">
-                  {r}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="grid grid-cols-1 gap-1.5" role="radiogroup" aria-label="Primary Reason">
+            {NOT_INTERESTED_REASONS.map((r) => {
+              const isSelected = reason === r;
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => setReason(r)}
+                  className={`flex items-center justify-between gap-2.5 text-left text-xs px-3 py-2.5 rounded-md border font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                    isSelected
+                      ? "bg-primary/10 border-primary/50 text-primary font-semibold shadow-2xs"
+                      : "bg-white dark:bg-zinc-900 border-slate-200/90 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800/60"
+                  }`}
+                >
+                  <span className="leading-snug">{r}</span>
+                  <span
+                    className={`h-3.5 w-3.5 rounded-full border shrink-0 flex items-center justify-center transition-colors ${
+                      isSelected
+                        ? "border-primary bg-primary"
+                        : "border-slate-300 dark:border-zinc-600"
+                    }`}
+                  >
+                    {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Optional Notes */}
+        {/* Detailed Answer */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-foreground">
-            Additional Feedback / Notes (Optional)
+          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Detailed Answer
           </label>
-          <textarea
-            className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            placeholder="e.g. Client mentioned they will reconsider after 3 months when new branch opens..."
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
+          <div className="relative">
+            <MessageSquare className="absolute left-3 top-3 h-3.5 w-3.5 text-slate-400" />
+            <textarea
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Write detailed answer or client feedback..."
+              className="w-full rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 pl-9 pr-3 py-2.5 text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none"
+            />
+          </div>
         </div>
       </div>
 
-      <DialogFooter className="gap-2 sm:gap-0">
-        <Button variant="outline" onClick={onClose} size="sm">
+      <div className="border-t border-slate-200/70 dark:border-zinc-800 p-4 sm:px-6 bg-white dark:bg-zinc-900 grid grid-cols-2 gap-3 shrink-0 sm:rounded-b-md">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onClose}
+          className="h-10 text-xs font-semibold cursor-pointer rounded-md"
+        >
           Cancel
         </Button>
         <Button
+          type="button"
           onClick={handleSave}
-          size="sm"
-          variant="destructive"
+          className="h-10 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer rounded-md"
         >
-          Mark as Not Interested
+          Save
         </Button>
-      </DialogFooter>
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -125,7 +133,7 @@ export function NotInterestedModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="p-0 gap-0 flex flex-col justify-between bg-white dark:bg-zinc-900 inset-0 translate-x-0 translate-y-0 h-dvh w-full max-w-none rounded-none border-0 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:h-auto sm:max-h-[90vh] sm:w-full sm:max-w-[460px] sm:rounded-md sm:border sm:border-slate-200/80 sm:dark:border-zinc-800 sm:shadow-xl">
         <NotInterestedForm
           key={`${lead.id}-${isOpen}`}
           lead={lead}

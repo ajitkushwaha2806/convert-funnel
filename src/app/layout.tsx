@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
 import { OrganisationProvider } from "@/contexts/organisation-context";
+import { ThemeProvider } from "@/components/theme/theme-provider";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -79,8 +80,17 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={poppins.variable} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('leadio_theme');if(t==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className={`${poppins.className} font-sans antialiased`} suppressHydrationWarning>
-        <OrganisationProvider>{children}</OrganisationProvider>
+        <ThemeProvider>
+          <OrganisationProvider>{children}</OrganisationProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

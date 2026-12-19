@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db";
 import { UserModel } from "@/models/User.model";
 import { verifyPassword } from "@/lib/auth-password";
 import { setSessionCookie, signSessionToken } from "@/lib/auth-session";
+import { OrganisationService } from "@/services/organisation.service";
 
 /**
  * POST /api/auth/login
@@ -27,6 +28,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, message: "Invalid email or password" },
         { status: 401 }
+      );
+    }
+
+    const canLogin = await OrganisationService.canUserLogin(
+      email,
+      user._id.toString()
+    );
+    if (!canLogin) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Your account is inactive. Please contact your organisation Admin.",
+        },
+        { status: 403 }
       );
     }
 

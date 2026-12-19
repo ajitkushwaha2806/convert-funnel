@@ -180,7 +180,7 @@ export function DateStripBar({
       className={cn(
         embedded
           ? "flex items-center gap-1.5 shrink-0"
-          : "flex items-center gap-2 overflow-x-auto px-4 py-2.5 border-b border-slate-200/80 bg-white dark:bg-slate-900 scrollbar-none"
+          : "flex items-center gap-2 overflow-x-auto px-4 py-2.5 border-b border-slate-200/80 bg-white dark:bg-zinc-900 scrollbar-none"
       )}
     >
       {/* Today Pill */}
@@ -192,7 +192,7 @@ export function DateStripBar({
           "px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 border flex items-center gap-1.5",
           isToday
             ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-            : "bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800"
+            : "bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-800"
         )}
       >
         {isToday && (
@@ -211,7 +211,7 @@ export function DateStripBar({
                 "px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border flex items-center gap-1.5",
                 isCustomActive
                   ? "bg-primary text-primary-foreground border-primary shadow-2xs hover:bg-primary/90"
-                  : "bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800"
+                  : "bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-800"
               )}
             >
               <Calendar

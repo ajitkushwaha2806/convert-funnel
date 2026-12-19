@@ -19,7 +19,7 @@ export function LeadTableHeaderCell({
   onSort,
 }: LeadTableHeaderCellProps) {
   if (!column.sortable) {
-    return <span className="font-bold text-[11px] tracking-wider uppercase text-slate-500 dark:text-slate-400">{column.label}</span>;
+    return <span className="font-bold text-[11px] tracking-wider uppercase text-slate-500 dark:text-zinc-400">{column.label}</span>;
   }
 
   const isSorted = currentSortBy === column.accessorKey;
@@ -30,7 +30,7 @@ export function LeadTableHeaderCell({
       onClick={() => onSort(column.accessorKey as string)}
       className={cn(
         "flex items-center gap-1.5 py-1 text-[11px] font-bold tracking-wider uppercase transition-colors cursor-pointer group select-none",
-        isSorted ? "text-indigo-600 dark:text-indigo-400" : "text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-300"
+        isSorted ? "text-indigo-600 dark:text-indigo-400" : "text-slate-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-300"
       )}
       title={`Sort by ${column.label}`}
     >

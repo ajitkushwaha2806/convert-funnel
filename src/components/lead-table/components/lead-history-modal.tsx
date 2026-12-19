@@ -139,13 +139,13 @@ export function LeadHistoryModal({ lead, isOpen, onClose }: LeadHistoryModalProp
         <DialogHeader>
           <div className="flex items-center gap-2 text-indigo-600">
             <History className="h-5 w-5" />
-            <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-zinc-100">
               Lead Step-by-Step Transaction History
             </DialogTitle>
           </div>
           <DialogDescription className="text-xs text-slate-500">
             Complete journey for{" "}
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
+            <span className="font-semibold text-slate-800 dark:text-zinc-200">
               {lead.restaurantName || lead.company}
             </span>{" "}
             ({lead.name})
@@ -153,7 +153,7 @@ export function LeadHistoryModal({ lead, isOpen, onClose }: LeadHistoryModalProp
         </DialogHeader>
 
         {/* Current Overview Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-slate-200/80 bg-slate-50 dark:bg-slate-900 dark:border-slate-800 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-slate-200/80 bg-slate-50 dark:bg-zinc-900 dark:border-zinc-800 text-xs">
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground font-medium">Current Status:</span>
             <div className="flex items-center gap-1.5 font-bold">
@@ -164,7 +164,7 @@ export function LeadHistoryModal({ lead, isOpen, onClose }: LeadHistoryModalProp
           <div className="flex items-center gap-3">
             <div>
               <span className="text-muted-foreground">Deal: </span>
-              <span className="font-bold text-slate-900 dark:text-slate-100">
+              <span className="font-bold text-slate-900 dark:text-zinc-100">
                 {formatINR(lead.dealAmount)}
               </span>
             </div>
@@ -184,8 +184,8 @@ export function LeadHistoryModal({ lead, isOpen, onClose }: LeadHistoryModalProp
         </div>
 
         {/* Order toggle header */}
-        <div className="flex items-center justify-between pt-2 pb-1 border-b border-slate-100 dark:border-slate-800">
-          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+        <div className="flex items-center justify-between pt-2 pb-1 border-b border-slate-100 dark:border-zinc-800">
+          <span className="text-xs font-bold text-slate-900 dark:text-zinc-100">
             Chronological Lead Story ({rawHistory.length} steps)
           </span>
           <button
@@ -225,9 +225,9 @@ export function LeadHistoryModal({ lead, isOpen, onClose }: LeadHistoryModalProp
                       {stepNumber}
                     </div>
 
-                    <div className="rounded-xl border border-slate-200/90 p-3.5 bg-white hover:border-indigo-300 transition-colors shadow-2xs dark:bg-slate-900 dark:border-slate-800">
+                    <div className="rounded-xl border border-slate-200/90 p-3.5 bg-white hover:border-indigo-300 transition-colors shadow-2xs dark:bg-zinc-900 dark:border-zinc-800">
                       {/* Step header */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-100 dark:border-zinc-800">
                         <div className="flex items-center gap-2">
                           <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                             {step.stepBadge}
@@ -237,7 +237,7 @@ export function LeadHistoryModal({ lead, isOpen, onClose }: LeadHistoryModalProp
                           >
                             {step.tag}
                           </span>
-                          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                          <span className="text-xs font-bold text-slate-900 dark:text-zinc-100">
                             {step.title}
                           </span>
                         </div>
@@ -250,21 +250,21 @@ export function LeadHistoryModal({ lead, isOpen, onClose }: LeadHistoryModalProp
 
                       {/* Status jump breadcrumb */}
                       {fromLabel && toLabel && fromLabel !== toLabel && (
-                        <div className="mb-2 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40 px-2.5 py-1 rounded-md font-medium">
+                        <div className="mb-2 flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-800/40 px-2.5 py-1 rounded-md font-medium">
                           <span className="text-slate-400">Pipeline Shift:</span>
                           <span className="font-semibold">{fromLabel}</span>
                           <span>→</span>
-                          <strong className="text-slate-900 dark:text-slate-100 font-bold">{toLabel}</strong>
+                          <strong className="text-slate-900 dark:text-zinc-100 font-bold">{toLabel}</strong>
                         </div>
                       )}
 
                       {/* What talk was done on this step */}
-                      <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100 text-xs text-slate-800 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-200 space-y-1">
+                      <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100 text-xs text-slate-800 dark:bg-zinc-800/50 dark:border-zinc-700 dark:text-zinc-200 space-y-1">
                         <div className="flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-400">
                           <MessageSquare className="h-3 w-3" />
                           <span>Talk Done / Step Notes:</span>
                         </div>
-                        <p className="leading-relaxed pl-4 font-normal text-slate-700 dark:text-slate-300">
+                        <p className="leading-relaxed pl-4 font-normal text-slate-700 dark:text-zinc-300">
                           {item.notes || step.description}
                         </p>
                       </div>
@@ -274,7 +274,7 @@ export function LeadHistoryModal({ lead, isOpen, onClose }: LeadHistoryModalProp
                         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium bg-emerald-50/60 dark:bg-emerald-950/30 p-2 rounded-lg border border-emerald-200/60 dark:border-emerald-800">
                           <div className="flex items-center gap-1">
                             <span className="text-emerald-800 dark:text-emerald-300 font-semibold">Deal Value:</span>
-                            <strong className="text-slate-900 dark:text-slate-100 font-bold">{formatINR(item.dealAmount)}</strong>
+                            <strong className="text-slate-900 dark:text-zinc-100 font-bold">{formatINR(item.dealAmount)}</strong>
                           </div>
                           <span>•</span>
                           <div className="flex items-center gap-1">
@@ -290,7 +290,7 @@ export function LeadHistoryModal({ lead, isOpen, onClose }: LeadHistoryModalProp
                       )}
 
                       <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                        <span>Updated by: <strong className="text-slate-600 dark:text-slate-400 font-semibold">{item.changedBy || "Staff"}</strong></span>
+                        <span>Updated by: <strong className="text-slate-600 dark:text-zinc-400 font-semibold">{item.changedBy || "Staff"}</strong></span>
                       </div>
                     </div>
                   </div>

@@ -1,7 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -21,7 +27,7 @@ import {
   DEFAULT_COLUMNS,
   SERVICES_CONFIG,
 } from "../constants/lead-table.constants";
-import { AssignableMember, ServiceSolidIcon } from "./lead-table-cell-renderers";
+import { AssignableMember, MemberAvatar, ServiceSolidIcon } from "./lead-table-cell-renderers";
 import { ServiceType } from "@/types/lead";
 import {
   Check,
@@ -73,8 +79,16 @@ export function LeadTableToolbar({
   assignableMembers = [],
   onBulkAssign,
 }: LeadTableToolbarProps) {
+  const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
+  const [bulkAssignQuery, setBulkAssignQuery] = useState("");
+  const bq = bulkAssignQuery.trim().toLowerCase();
+  const filteredBulkMembers = bq
+    ? assignableMembers.filter(
+        (m) => m.name.toLowerCase().includes(bq) || m.email.toLowerCase().includes(bq)
+      )
+    : assignableMembers;
   return (
-    <div className="flex flex-col gap-3 p-3 sm:p-4 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800">
+    <div className="flex flex-col gap-3 p-3 sm:p-4 bg-white dark:bg-zinc-900 border-b border-slate-200/80 dark:border-zinc-800">
       {/* Top row: search & primary filters */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div className="flex flex-1 flex-wrap items-center gap-2 w-full sm:w-auto sm:min-w-[260px]">
@@ -85,7 +99,7 @@ export function LeadTableToolbar({
               placeholder="Search restaurant, owner, phone, city..."
               value={searchInput}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="pl-9 pr-8 h-9 text-xs border-slate-200/90 rounded-md focus-visible:ring-indigo-500/20 focus-visible:border-indigo-500 bg-white dark:bg-slate-900"
+              className="pl-9 pr-8 h-9 text-xs border-slate-200/90 rounded-md focus-visible:ring-indigo-500/20 focus-visible:border-indigo-500 bg-white dark:bg-zinc-900"
             />
             {searchInput && (
               <button
@@ -107,7 +121,7 @@ export function LeadTableToolbar({
               <SelectTrigger
                 className={`h-9 text-xs rounded-md font-semibold transition-all cursor-pointer shadow-2xs ${
                   serviceFilter === "all"
-                    ? "border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
+                    ? "border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-200"
                     : `${SERVICES_CONFIG[serviceFilter]?.color} border font-bold shadow-xs`
                 }`}
               >
@@ -116,7 +130,7 @@ export function LeadTableToolbar({
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20">
                       <Layers className="h-3 w-3" />
                     </span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    <span className="font-semibold text-slate-700 dark:text-zinc-200">
                       All Services
                     </span>
                   </div>
@@ -131,7 +145,7 @@ export function LeadTableToolbar({
               </SelectTrigger>
               <SelectContent
                 align="start"
-                className="w-[260px] p-1.5 shadow-xl rounded-md border-slate-200 dark:border-slate-800"
+                className="w-[260px] p-1.5 shadow-xl rounded-md border-slate-200 dark:border-zinc-800"
               >
                 <SelectItem
                   value="all"
@@ -146,7 +160,7 @@ export function LeadTableToolbar({
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20 shadow-2xs">
                         <Layers className="h-3.5 w-3.5" />
                       </span>
-                      <span className="text-slate-900 dark:text-slate-100 font-bold whitespace-nowrap">
+                      <span className="text-slate-900 dark:text-zinc-100 font-bold whitespace-nowrap">
                         All Services
                       </span>
                     </div>
@@ -155,7 +169,7 @@ export function LeadTableToolbar({
                     )}
                   </div>
                 </SelectItem>
-                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                <div className="my-1 border-t border-slate-100 dark:border-zinc-800" />
                 {Object.entries(SERVICES_CONFIG).map(([key, config]) => {
                   const isSelected = serviceFilter === key;
                   return (
@@ -178,7 +192,7 @@ export function LeadTableToolbar({
                               className="h-3.5 w-3.5 shrink-0"
                             />
                           </span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                          <span className="font-semibold text-slate-800 dark:text-zinc-200 whitespace-nowrap">
                             {config.label}
                           </span>
                         </div>
@@ -229,7 +243,7 @@ export function LeadTableToolbar({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 text-xs gap-1.5 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold shadow-2xs dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200 cursor-pointer"
+                className="h-9 text-xs gap-1.5 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold shadow-2xs dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-200 cursor-pointer"
                 title="Download / Export leads data"
               >
                 <Download className="h-3.5 w-3.5 text-primary" />
@@ -334,8 +348,14 @@ export function LeadTableToolbar({
           </div>
           <div className="flex items-center gap-2">
             {onBulkAssign && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+              <Popover
+                open={bulkAssignOpen}
+                onOpenChange={(next) => {
+                  setBulkAssignOpen(next);
+                  if (!next) setBulkAssignQuery("");
+                }}
+              >
+                <PopoverTrigger asChild>
                   <Button
                     size="sm"
                     className="h-7 text-xs gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold cursor-pointer rounded-md"
@@ -344,41 +364,76 @@ export function LeadTableToolbar({
                     <span>Assign</span>
                     <ChevronDown className="h-3 w-3 opacity-80" />
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 p-1">
-                  <DropdownMenuLabel className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-2 py-1">
-                    Assign {selectedCount} selected to
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() =>
-                      onBulkAssign({
-                        id: "",
-                        name: "Unassigned",
-                        email: "",
-                        initials: "--",
-                      })
-                    }
-                    className="text-xs py-1.5 px-2 text-slate-500 cursor-pointer"
-                  >
-                    Unassigned
-                  </DropdownMenuItem>
-                  {assignableMembers.map((m) => (
-                    <DropdownMenuItem
-                      key={m.id}
-                      onClick={() => onBulkAssign(m)}
-                      className="text-xs py-1.5 px-2 cursor-pointer flex items-center gap-2"
-                    >
-                      <span className="flex size-5 shrink-0 items-center justify-center rounded bg-primary/10 text-[10px] font-bold text-primary">
-                        {m.initials}
-                      </span>
-                      <span className="font-medium text-slate-800 dark:text-zinc-200 truncate">
-                        {m.name}
-                      </span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="w-60 p-0 rounded-md shadow-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+                >
+                  <div className="px-2.5 py-2 border-b border-slate-100 dark:border-zinc-800 space-y-1.5">
+                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                      Assign {selectedCount} selected to
+                    </div>
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                      <input
+                        type="text"
+                        value={bulkAssignQuery}
+                        onChange={(e) => setBulkAssignQuery(e.target.value)}
+                        placeholder="Search member..."
+                        autoFocus
+                        className="w-full h-7 pl-8 pr-2 text-xs rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-800/60 text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:border-primary/50 focus:bg-white dark:focus:bg-zinc-900"
+                      />
+                    </div>
+                  </div>
+                  <div className="max-h-60 overflow-y-auto p-1 space-y-0.5">
+                    {!bq && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onBulkAssign({
+                            id: "",
+                            name: "Unassigned",
+                            email: "",
+                            avatar: "",
+                            initials: "--",
+                          });
+                          setBulkAssignOpen(false);
+                        }}
+                        className="w-full text-left text-xs py-1.5 px-2 rounded-md text-slate-500 hover:bg-slate-50 dark:hover:bg-zinc-800/60 cursor-pointer"
+                      >
+                        Unassigned
+                      </button>
+                    )}
+                    {filteredBulkMembers.length === 0 ? (
+                      <div className="py-4 text-center text-[11px] text-slate-400">
+                        No members found
+                      </div>
+                    ) : (
+                      filteredBulkMembers.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            onBulkAssign(m);
+                            setBulkAssignOpen(false);
+                          }}
+                          className="w-full text-left text-xs py-1.5 px-2 rounded-md hover:bg-slate-50 dark:hover:bg-zinc-800/60 cursor-pointer flex items-center gap-2"
+                        >
+                          <MemberAvatar
+                            name={m.name}
+                            initials={m.initials}
+                            avatar={m.avatar}
+                            size="sm"
+                          />
+                          <span className="font-medium text-slate-800 dark:text-zinc-200 truncate">
+                            {m.name}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
             )}
             <Button
               variant="outline"

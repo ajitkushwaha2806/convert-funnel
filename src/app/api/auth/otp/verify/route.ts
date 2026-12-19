@@ -4,6 +4,7 @@ import { UserModel } from "@/models/User.model";
 import { OtpModel } from "@/models/Otp.model";
 import { hashOtpCode, hashPassword } from "@/lib/auth-password";
 import { setSessionCookie, signSessionToken } from "@/lib/auth-session";
+import { OrganisationService } from "@/services/organisation.service";
 
 export async function POST(request: NextRequest) {
   try {
@@ -78,6 +79,20 @@ export async function POST(request: NextRequest) {
     await otpRecord.save();
 
     let user = await UserModel.findOne({ email });
+    const canLogin = await OrganisationService.canUserLogin(
+      email,
+      user?._id?.toString()
+    );
+    if (!canLogin) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Your account is inactive. Please contact your organisation Admin.",
+        },
+        { status: 403 }
+      );
+    }
 
     if (purpose === "RESET_PASSWORD") {
       const newPassword = String(body?.newPassword || "");

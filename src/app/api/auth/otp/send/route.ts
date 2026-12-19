@@ -4,6 +4,7 @@ import { UserModel } from "@/models/User.model";
 import { OtpModel } from "@/models/Otp.model";
 import { generateOtpCode, hashOtpCode } from "@/lib/auth-password";
 import { sendOtpEmail } from "@/lib/mailer";
+import { OrganisationService } from "@/services/organisation.service";
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,13 +25,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const existingUser = await UserModel.findOne({ email }).select("passwordHash name").lean();
+    const existingUser = await UserModel.findOne({ email }).select("_id passwordHash name").lean();
 
     if (purpose === "RESET_PASSWORD" && !existingUser) {
       return NextResponse.json(
         { success: false, message: "No account found with this email address" },
         { status: 404 }
       );
+    }
+
+    if (purpose === "LOGIN" || purpose === "RESET_PASSWORD") {
+      const canLogin = await OrganisationService.canUserLogin(
+        email,
+        existingUser?._id?.toString()
+      );
+      if (!canLogin) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Your account is inactive. Please contact your organisation Admin.",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     if (purpose === "REGISTER" && existingUser?.passwordHash) {

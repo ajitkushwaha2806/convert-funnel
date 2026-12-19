@@ -48,6 +48,7 @@ import {
   Mail,
   MapPin,
   Megaphone,
+  MessageSquare,
   MessageSquarePlus,
   MessagesSquare,
   MoreHorizontal,
@@ -57,6 +58,7 @@ import {
   PhoneOff,
   Plus,
   PlusCircle,
+  Search,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -97,7 +99,7 @@ export function ServiceSolidIcon({
 export function LeadContactCell({ lead }: { lead: Lead }) {
   return (
     <div className="flex flex-col min-w-[200px]">
-      <span className="font-bold text-slate-900 dark:text-slate-100 text-sm hover:text-indigo-600 transition-colors cursor-pointer">
+      <span className="font-bold text-slate-900 dark:text-zinc-100 text-sm hover:text-indigo-600 transition-colors cursor-pointer">
         {lead.restaurantName || lead.company}
       </span>
       <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
@@ -119,7 +121,7 @@ export function LeadContactCell({ lead }: { lead: Lead }) {
             target="_blank"
             rel="noopener noreferrer"
             title={`Open WhatsApp chat with ${lead.phone}`}
-            className="flex items-center gap-1 hover:text-emerald-600 font-semibold text-indigo-600 transition-colors"
+            className="flex items-center gap-1 hover:text-emerald-600 font-semibold text-primary transition-colors"
             onClick={(e) => e.stopPropagation()}
           >
             <Phone className="h-3 w-3" />
@@ -135,12 +137,6 @@ export function LeadContactCell({ lead }: { lead: Lead }) {
             <Mail className="h-3 w-3" />
             <span className="truncate max-w-[120px]">{lead.email}</span>
           </a>
-        )}
-        {lead.status === "trust_issue" && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800">
-            <ShieldAlert className="h-3 w-3 text-rose-600 shrink-0" />
-            <span>Trust Issues • Refused Advance</span>
-          </span>
         )}
       </div>
     </div>
@@ -184,8 +180,8 @@ export function LeadServicesCell({ services }: { services: ServiceType[] }) {
               </button>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-72 p-3 shadow-xl">
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-zinc-800">
+                <span className="text-xs font-bold text-slate-900 dark:text-zinc-100">
                   Enrolled Services ({services.length})
                 </span>
                 <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded dark:bg-indigo-950/50 border border-indigo-200/60 dark:border-indigo-800">
@@ -199,7 +195,7 @@ export function LeadServicesCell({ services }: { services: ServiceType[] }) {
                   return (
                     <div
                       key={serviceKey}
-                      className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-md bg-slate-50 border border-slate-100 dark:bg-slate-800/50 dark:border-slate-700"
+                      className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-md bg-slate-50 border border-slate-100 dark:bg-zinc-800/50 dark:border-zinc-700"
                     >
                       <div className="flex items-center gap-2 truncate mr-2">
                         <span
@@ -207,7 +203,7 @@ export function LeadServicesCell({ services }: { services: ServiceType[] }) {
                         >
                           <ServiceSolidIcon service={serviceKey} className="h-3 w-3 shrink-0" />
                         </span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                        <span className="font-semibold text-slate-800 dark:text-zinc-200 truncate">
                           {config.label}
                         </span>
                       </div>
@@ -252,18 +248,6 @@ export function StatusSolidIcon({ status }: { status: LeadStatus }) {
       return (
         <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-emerald-600 text-white shadow-xs">
           <Check className="h-2.5 w-2.5 stroke-[3]" />
-        </span>
-      );
-    case "low_budget":
-      return (
-        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-amber-500 text-white shadow-xs">
-          <Wallet className="h-2.5 w-2.5 stroke-[2.5]" />
-        </span>
-      );
-    case "trust_issue":
-      return (
-        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-rose-600 text-white shadow-xs">
-          <ShieldAlert className="h-2.5 w-2.5 stroke-[2.5]" />
         </span>
       );
     case "not_interested":
@@ -345,7 +329,7 @@ export function QuickLogTalkPopover({
           onClick={(e) => {
             e.stopPropagation();
           }}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-500 hover:text-indigo-600 transition-colors shadow-2xs cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:text-indigo-400"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-500 hover:text-indigo-600 transition-colors shadow-2xs cursor-pointer dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-indigo-400"
           title="Log client talk / add step update"
         >
           <Plus className="h-3.5 w-3.5" />
@@ -353,12 +337,12 @@ export function QuickLogTalkPopover({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[330px] sm:w-[360px] p-3.5 shadow-xl border-slate-200 dark:border-slate-800"
+        className="w-[330px] sm:w-[360px] p-3.5 shadow-xl border-slate-200 dark:border-zinc-800"
         onClick={(e) => e.stopPropagation()}
       >
         <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+          <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-zinc-800">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-zinc-100">
               <MessageSquarePlus className="h-4 w-4 text-indigo-600" />
               <span className="truncate max-w-[240px]">
                 Log Talk • {lead.restaurantName || lead.name}
@@ -368,7 +352,7 @@ export function QuickLogTalkPopover({
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300 flex items-center justify-between">
               <span>What was discussed today?</span>
               <span className="text-[10px] text-slate-400 font-normal">Optional</span>
             </label>
@@ -377,13 +361,13 @@ export function QuickLogTalkPopover({
               placeholder="e.g. Talked with owner on WhatsApp, explained Swiggy menu setup... (optional)"
               value={talkNotes}
               onChange={(e) => setTalkNotes(e.target.value)}
-              className="w-full rounded-md border border-slate-200 p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-none dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100"
+              className="w-full rounded-md border border-slate-200 p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-none dark:bg-zinc-900 dark:border-zinc-700 dark:text-zinc-100"
             />
           </div>
 
           {/* Next Follow-up / Callback */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300 flex items-center justify-between">
               <span className="flex items-center gap-1">
                 <Clock className="h-3 w-3 text-amber-600" />
                 What to talk next / Next callback
@@ -433,14 +417,14 @@ export function QuickLogTalkPopover({
 
           {/* Move status */}
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+            <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300">
               Advance Status (Optional)
             </label>
             <Select
               value={nextStepStatus}
               onValueChange={(val) => setNextStepStatus(val as LeadStatus)}
             >
-              <SelectTrigger className="h-8 text-xs bg-white dark:bg-slate-900">
+              <SelectTrigger className="h-8 text-xs bg-white dark:bg-zinc-900">
                 <SelectValue placeholder="Keep current status" />
               </SelectTrigger>
               <SelectContent className="w-48 p-1">
@@ -457,7 +441,7 @@ export function QuickLogTalkPopover({
           </div>
 
           {/* Submit footer */}
-          <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-zinc-800">
             <Button
               type="button"
               variant="outline"
@@ -488,6 +472,33 @@ export function QuickLogTalkPopover({
   );
 }
 
+const STATUS_PROGRESS: Record<LeadStatus, { pct: number; color: string }> = {
+  new: { pct: 20, color: "bg-sky-500" },
+  not_connected: { pct: 35, color: "bg-purple-500" },
+  in_discussion: { pct: 75, color: "bg-primary" },
+  converted: { pct: 100, color: "bg-emerald-500" },
+  not_interested: { pct: 0, color: "bg-rose-400" },
+};
+
+function getLatestRemark(lead: Lead): string {
+  if (lead.notes && lead.notes.trim()) return lead.notes.trim();
+  if (lead.notInterestedReason && lead.notInterestedReason.trim()) {
+    return lead.notInterestedReason.trim();
+  }
+  if (lead.trustIssueReason && lead.trustIssueReason.trim()) {
+    return lead.trustIssueReason.trim();
+  }
+  if (Array.isArray(lead.history)) {
+    for (let i = lead.history.length - 1; i >= 0; i--) {
+      const n = lead.history[i]?.notes;
+      if (n && n.trim() && !/^Status changed from .+ to .+$/.test(n.trim())) {
+        return n.trim();
+      }
+    }
+  }
+  return "";
+}
+
 export function LeadStatusCell({
   lead,
   onChangeStatus,
@@ -498,76 +509,104 @@ export function LeadStatusCell({
   onLogTalk?: (id: string, updates: Partial<Lead>) => Promise<void> | void;
 }) {
   const currentConfig = STATUS_CONFIG[lead.status] || STATUS_CONFIG.new;
+  const progress = STATUS_PROGRESS[lead.status] || STATUS_PROGRESS.new;
+  const latestRemark = getLatestRemark(lead);
 
   const conversionCount = (lead.history || []).filter(
     (h) => h.action === "converted" || h.action === "re_converted"
   ).length;
 
   return (
-    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0 min-w-max ${currentConfig.buttonClass}`}
-          >
-            <StatusSolidIcon status={lead.status} />
-            <span className="whitespace-nowrap">
-              {lead.status === "converted" && conversionCount > 1
-                ? `Converted (${conversionCount}x)`
-                : currentConfig.label}
-            </span>
-            <ChevronDown className="h-3 w-3 opacity-60 ml-0.5 shrink-0" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-56 shadow-lg border-slate-200">
-          <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">
-            Update Pipeline Status
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {(Object.keys(STATUS_CONFIG) as LeadStatus[]).map((statusKey) => {
-            const config = STATUS_CONFIG[statusKey];
-            const isSelected = lead.status === statusKey;
-            return (
-              <DropdownMenuItem
-                key={statusKey}
-                onClick={() => onChangeStatus(statusKey, lead)}
-                className={`flex items-center justify-between text-xs py-2 cursor-pointer ${
-                  isSelected ? "bg-indigo-50 text-indigo-900 font-bold" : "hover:bg-slate-50"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <StatusSolidIcon status={statusKey} />
-                  <span>{config.label}</span>
-                </div>
-                {isSelected && <Check className="h-3.5 w-3.5 text-indigo-600 stroke-[2.5]" />}
-              </DropdownMenuItem>
-            );
-          })}
+    <div className="flex flex-col gap-1.5 min-w-[165px] max-w-[205px]" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-1.5">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 h-6 rounded-md text-[11px] font-semibold border shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 min-w-max ${currentConfig.buttonClass}`}
+            >
+              <StatusSolidIcon status={lead.status} />
+              <span className="whitespace-nowrap">
+                {lead.status === "converted" && conversionCount > 1
+                  ? `Converted (${conversionCount}x)`
+                  : currentConfig.label}
+              </span>
+              <ChevronDown className="h-3 w-3 opacity-60 ml-0.5 shrink-0" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-56 shadow-lg border-slate-200">
+            <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+              Update Pipeline Status
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {(Object.keys(STATUS_CONFIG) as LeadStatus[]).map((statusKey) => {
+              const config = STATUS_CONFIG[statusKey];
+              const isSelected = lead.status === statusKey;
+              return (
+                <DropdownMenuItem
+                  key={statusKey}
+                  onClick={() => onChangeStatus(statusKey, lead)}
+                  className={`flex items-center justify-between text-xs py-2 cursor-pointer ${
+                    isSelected ? "bg-primary/10 text-primary font-bold" : "hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <StatusSolidIcon status={statusKey} />
+                    <span>{config.label}</span>
+                  </div>
+                  {isSelected && <Check className="h-3.5 w-3.5 text-primary stroke-[2.5]" />}
+                </DropdownMenuItem>
+              );
+            })}
 
-          {lead.status === "converted" && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => onChangeStatus("converted", lead)}
-                className="flex items-center gap-2 text-xs py-2 text-emerald-700 font-bold bg-emerald-50/70 hover:bg-emerald-100 cursor-pointer"
-              >
-                <PlusCircle className="h-3.5 w-3.5 text-emerald-600" />
-                <span>+ Add Repeat Deal / Upsell</span>
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            {lead.status === "converted" && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => onChangeStatus("converted", lead)}
+                  className="flex items-center gap-2 text-xs py-2 text-emerald-700 font-bold bg-emerald-50/70 hover:bg-emerald-100 cursor-pointer"
+                >
+                  <PlusCircle className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>+ Add Repeat Deal / Upsell</span>
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-      {/* Quick Plus button to log talks */}
-      {onLogTalk && <QuickLogTalkPopover lead={lead} onLogTalk={onLogTalk} />}
+        {/* Quick Plus button to log talks */}
+        {onLogTalk && <QuickLogTalkPopover lead={lead} onLogTalk={onLogTalk} />}
+      </div>
+
+      {/* Compact Pipeline Progress Bar */}
+      <div className="flex items-center gap-1.5 w-full">
+        <div className="flex-1 h-1 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${progress.color}`}
+            style={{ width: `${progress.pct}%` }}
+          />
+        </div>
+        <span className="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0 leading-none">
+          {lead.status === "not_interested" ? "Closed" : `${progress.pct}%`}
+        </span>
+      </div>
+
+      {/* Compact 1-line Remark */}
+      {latestRemark && (
+        <p
+          title={latestRemark}
+          className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400 leading-tight min-w-0"
+        >
+          <MessageSquare className="h-2.5 w-2.5 text-primary/70 shrink-0" />
+          <span className="truncate">{latestRemark}</span>
+        </p>
+      )}
     </div>
   );
 }
 
 export function LeadDealAmountCell({ lead }: { lead: Lead }) {
-  if (lead.status === "low_budget" || (lead.customerBudget && lead.customerBudget > 0)) {
+  if (lead.customerBudget && lead.customerBudget > 0) {
     return (
       <div className="flex flex-col gap-1.5 min-w-[155px]">
         {/* Badge 1: Customer Budget */}
@@ -579,20 +618,6 @@ export function LeadDealAmountCell({ lead }: { lead: Lead }) {
         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-900 border border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-200 dark:border-indigo-800 w-fit shadow-2xs">
           <Tag className="h-3 w-3 text-indigo-600 shrink-0" />
           <span>Service Charge: {formatINR(lead.serviceCharge || 0)}</span>
-        </span>
-      </div>
-    );
-  }
-
-  if (lead.status === "trust_issue") {
-    return (
-      <div className="flex flex-col gap-1">
-        <span className="font-bold text-sm text-foreground tabular-nums flex items-center">
-          {lead.dealAmount ? formatINR(lead.dealAmount) : "Quotation Sent"}
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 w-fit dark:bg-rose-950/40 dark:text-rose-300">
-          <ShieldAlert className="h-3 w-3 text-rose-600 shrink-0" />
-          <span>Trust Issues: Advance Refused</span>
         </span>
       </div>
     );
@@ -625,37 +650,6 @@ export function LeadPaymentCell({
   lead: Lead;
   onToggleWorkDone?: (lead: Lead) => void;
 }) {
-  if (lead.status === "low_budget") {
-    const gap = Math.max(0, (lead.serviceCharge || 0) - (lead.customerBudget || 0));
-    return (
-      <div className="flex flex-col gap-1 min-w-[130px]">
-        <span className="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded font-bold bg-amber-100 text-amber-900 border border-amber-300 w-fit dark:bg-amber-950/60 dark:text-amber-300">
-          Discount Gap: {formatINR(gap)}
-        </span>
-        <span className="text-[10px] text-amber-700 font-semibold dark:text-amber-400">
-          Eligible for offer campaign
-        </span>
-      </div>
-    );
-  }
-
-  if (lead.status === "trust_issue") {
-    return (
-      <div className="flex flex-col gap-1 min-w-[150px]">
-        <span className="inline-flex items-center gap-1.5 text-[10px] px-2 py-0.5 rounded-md font-bold bg-rose-50 text-rose-900 border border-rose-300 w-fit shadow-2xs dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800">
-          <ShieldAlert className="h-3 w-3 text-rose-600 shrink-0" />
-          <span>Trust Issues • Refused Advance</span>
-        </span>
-        <span
-          className="text-[10px] text-rose-700/90 font-medium truncate max-w-[160px] dark:text-rose-300/90"
-          title={lead.trustIssueReason || "Customer refused advance payment"}
-        >
-          {lead.trustIssueReason || "Demands work done first"}
-        </span>
-      </div>
-    );
-  }
-
   if (lead.status === "not_interested") {
     return (
       <div className="flex flex-col text-xs text-muted-foreground">
@@ -707,7 +701,7 @@ export function LeadPaymentCell({
           className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-bold border w-fit transition-colors cursor-pointer ${
             lead.workDone
               ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-              : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 dark:bg-slate-800/60 dark:text-slate-400 dark:border-slate-700"
+              : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 dark:bg-zinc-800/60 dark:text-zinc-400 dark:border-zinc-700"
           }`}
         >
           {lead.workDone ? (
@@ -849,7 +843,44 @@ export interface AssignableMember {
   id: string;
   name: string;
   email: string;
+  avatar?: string;
   initials: string;
+}
+
+export function MemberAvatar({
+  name,
+  initials,
+  avatar,
+  size = "sm",
+}: {
+  name?: string;
+  initials?: string;
+  avatar?: string;
+  size?: "xs" | "sm";
+}) {
+  const sizeClass = size === "xs" ? "size-4 text-[9px]" : "size-5 text-[10px]";
+  const fallback =
+    initials ||
+    name
+      ?.split(" ")
+      .map((p) => p[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) ||
+    "M";
+
+  return (
+    <span
+      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded overflow-hidden bg-primary/10 font-bold text-primary border border-primary/15`}
+    >
+      {avatar ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={avatar} alt={name || "Member"} className="size-full object-cover" />
+      ) : (
+        fallback
+      )}
+    </span>
+  );
 }
 
 export function LeadSourceCell({
@@ -898,66 +929,150 @@ export function LeadAssignCell({
   members: AssignableMember[];
   onAssign: (lead: Lead, member: AssignableMember) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+
   const currentId = lead.assignedTo?.id || "";
   const isUnassigned = !currentId || lead.assignedTo?.name === "Unassigned";
 
+  const matchedMember = !isUnassigned
+    ? members.find(
+        (m) =>
+          m.id === currentId ||
+          (lead.assignedTo?.email &&
+            m.email.toLowerCase() === lead.assignedTo.email.toLowerCase())
+      )
+    : undefined;
+
+  const q = query.trim().toLowerCase();
+  const filteredMembers = q
+    ? members.filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q)
+      )
+    : members;
+
   return (
     <div onClick={(e) => e.stopPropagation()}>
-      <Select
-        value={isUnassigned ? "unassigned" : currentId}
-        onValueChange={(val) => {
-          if (val === "unassigned") {
-            onAssign(lead, {
-              id: "",
-              name: "Unassigned",
-              email: "",
-              initials: "--",
-            });
-            return;
-          }
-          const picked = members.find((m) => m.id === val);
-          if (picked) onAssign(lead, picked);
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setQuery("");
         }}
       >
-        <SelectTrigger className="h-7 min-w-[138px] max-w-[165px] px-2 text-xs rounded-md border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900">
-          <div className="flex items-center gap-1.5 truncate">
-            {isUnassigned ? (
-              <>
-                <UserPlus className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                <span className="text-slate-400 font-medium truncate">Unassigned</span>
-              </>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="flex items-center justify-between gap-1.5 h-7 min-w-[138px] max-w-[165px] w-full px-2 text-xs rounded-md border border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              {isUnassigned ? (
+                <>
+                  <UserPlus className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                  <span className="text-slate-400 font-medium truncate">Unassigned</span>
+                </>
+              ) : (
+                <>
+                  <MemberAvatar
+                    name={matchedMember?.name || lead.assignedTo?.name}
+                    initials={matchedMember?.initials || lead.assignedTo?.initials}
+                    avatar={matchedMember?.avatar}
+                    size="xs"
+                  />
+                  <span className="text-slate-800 dark:text-zinc-200 font-medium truncate">
+                    {lead.assignedTo?.name}
+                  </span>
+                </>
+              )}
+            </div>
+            <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          className="w-60 p-0 rounded-md shadow-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+        >
+          <div className="p-2 border-b border-slate-100 dark:border-zinc-800">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search member..."
+                autoFocus
+                className="w-full h-7 pl-8 pr-2 text-xs rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-800/60 text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:border-primary/50 focus:bg-white dark:focus:bg-zinc-900"
+              />
+            </div>
+          </div>
+
+          <div className="max-h-60 overflow-y-auto p-1 space-y-0.5">
+            {!q && (
+              <button
+                type="button"
+                onClick={() => {
+                  onAssign(lead, {
+                    id: "",
+                    name: "Unassigned",
+                    email: "",
+                    avatar: "",
+                    initials: "--",
+                  });
+                  setOpen(false);
+                }}
+                className={`w-full flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs transition-colors cursor-pointer ${
+                  isUnassigned
+                    ? "bg-slate-100 dark:bg-zinc-800 font-semibold text-slate-700 dark:text-zinc-200"
+                    : "text-slate-500 hover:bg-slate-50 dark:hover:bg-zinc-800/60"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <UserPlus className="h-3.5 w-3.5 text-slate-400" />
+                  <span>Unassigned</span>
+                </span>
+                {isUnassigned && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+              </button>
+            )}
+
+            {filteredMembers.length === 0 ? (
+              <div className="py-4 text-center text-[11px] text-slate-400">
+                No members found
+              </div>
             ) : (
-              <>
-                <span className="flex size-4 shrink-0 items-center justify-center rounded bg-primary/10 text-[9px] font-bold text-primary">
-                  {lead.assignedTo?.initials || lead.assignedTo?.name?.slice(0, 2).toUpperCase()}
-                </span>
-                <span className="text-slate-800 dark:text-zinc-200 font-medium truncate">
-                  {lead.assignedTo?.name}
-                </span>
-              </>
+              filteredMembers.map((m) => {
+                const isSelected = !isUnassigned && m.id === currentId;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      onAssign(lead, m);
+                      setOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs transition-colors cursor-pointer text-left ${
+                      isSelected
+                        ? "bg-primary/10 text-primary font-semibold"
+                        : "text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800/60"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <MemberAvatar
+                        name={m.name}
+                        initials={m.initials}
+                        avatar={m.avatar}
+                        size="sm"
+                      />
+                      <span className="truncate font-medium">{m.name}</span>
+                    </div>
+                    {isSelected && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                  </button>
+                );
+              })
             )}
           </div>
-        </SelectTrigger>
-        <SelectContent className="w-52 p-1">
-          <SelectItem value="unassigned" className="text-xs py-1.5 px-2 text-slate-500">
-            Unassigned
-          </SelectItem>
-          {members.map((m) => (
-            <SelectItem key={m.id} value={m.id} className="text-xs py-1.5 px-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded bg-primary/10 text-[10px] font-bold text-primary">
-                  {m.initials}
-                </span>
-                <div className="min-w-0">
-                  <div className="font-medium text-slate-800 dark:text-zinc-200 truncate">
-                    {m.name}
-                  </div>
-                </div>
-              </div>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

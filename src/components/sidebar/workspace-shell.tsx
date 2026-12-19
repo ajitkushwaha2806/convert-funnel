@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useOrganisation } from "@/contexts/organisation-context";
 import { AddLeadModal } from "@/components/lead-table/components/add-lead-modal";
 import { OrgSwitcher } from "@/components/organisation/org-switcher";
+import { ThemeToggle } from "@/components/theme/theme-provider";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { MobileNav } from "@/components/sidebar/mobile-nav";
 import {
@@ -114,6 +115,7 @@ export function WorkspaceShell({
                 <span>Add Lead</span>
               </Button>
             )}
+            <ThemeToggle />
             <OrgSwitcher />
           </div>
         </header>

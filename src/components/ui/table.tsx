@@ -19,7 +19,7 @@ const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn("[&_tr]:border-b [&_tr]:border-slate-200/80 bg-slate-50/75 dark:bg-slate-900/50 dark:[&_tr]:border-slate-800", className)} {...props} />
+  <thead ref={ref} className={cn("[&_tr]:border-b [&_tr]:border-slate-200/80 bg-slate-50/75 dark:bg-zinc-900/50 dark:[&_tr]:border-zinc-800", className)} {...props} />
 ));
 TableHeader.displayName = "TableHeader";
 
@@ -42,7 +42,7 @@ const TableFooter = React.forwardRef<
   <tfoot
     ref={ref}
     className={cn(
-      "border-t border-slate-200/80 bg-slate-50/50 font-medium [&>tr]:last:border-b-0 dark:border-slate-800",
+      "border-t border-slate-200/80 bg-slate-50/50 font-medium [&>tr]:last:border-b-0 dark:border-zinc-800",
       className
     )}
     {...props}
@@ -57,7 +57,7 @@ const TableRow = React.forwardRef<
   <tr
     ref={ref}
     className={cn(
-      "border-b border-slate-100 dark:border-slate-800/60 transition-colors hover:bg-indigo-50/20 data-[state=selected]:bg-indigo-50/40",
+      "border-b border-slate-100 dark:border-zinc-800/70 transition-colors hover:bg-primary/5 dark:hover:bg-zinc-800/40 data-[state=selected]:bg-primary/10",
       className
     )}
     {...props}
@@ -87,7 +87,7 @@ const TableCell = React.forwardRef<
   <td
     ref={ref}
     className={cn(
-      "p-3.5 align-top [&:has([role=checkbox])]:pr-0",
+      "px-3 py-2.5 align-top [&:has([role=checkbox])]:pr-0",
       className
     )}
     {...props}
