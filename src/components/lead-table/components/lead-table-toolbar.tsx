@@ -21,7 +21,7 @@ import {
   DEFAULT_COLUMNS,
   SERVICES_CONFIG,
 } from "../constants/lead-table.constants";
-import { ServiceSolidIcon } from "./lead-table-cell-renderers";
+import { AssignableMember, ServiceSolidIcon } from "./lead-table-cell-renderers";
 import { ServiceType } from "@/types/lead";
 import {
   Check,
@@ -34,6 +34,7 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  UserCheck,
   X,
 } from "lucide-react";
 
@@ -51,6 +52,8 @@ interface LeadTableToolbarProps {
   selectedCount: number;
   onClearSelection: () => void;
   onExport?: (target: "selected" | "current" | "all", format: "csv" | "json") => void;
+  assignableMembers?: AssignableMember[];
+  onBulkAssign?: (member: AssignableMember) => void;
 }
 
 export function LeadTableToolbar({
@@ -67,20 +70,22 @@ export function LeadTableToolbar({
   selectedCount,
   onClearSelection,
   onExport,
+  assignableMembers = [],
+  onBulkAssign,
 }: LeadTableToolbarProps) {
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800">
       {/* Top row: search & primary filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-[280px]">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+        <div className="flex flex-1 flex-wrap items-center gap-2 w-full sm:w-auto sm:min-w-[260px]">
           {/* Search Input */}
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search restaurant, owner, phone, city..."
               value={searchInput}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="pl-9 pr-8 h-9 text-xs border-slate-200/90 rounded-lg focus-visible:ring-indigo-500/20 focus-visible:border-indigo-500 bg-white dark:bg-slate-900"
+              className="pl-9 pr-8 h-9 text-xs border-slate-200/90 rounded-md focus-visible:ring-indigo-500/20 focus-visible:border-indigo-500 bg-white dark:bg-slate-900"
             />
             {searchInput && (
               <button
@@ -108,7 +113,7 @@ export function LeadTableToolbar({
               >
                 {serviceFilter === "all" ? (
                   <div className="flex items-center gap-2 truncate">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-indigo-50 text-indigo-600 border border-indigo-200/80 dark:bg-indigo-950/50 dark:border-indigo-800 dark:text-indigo-300">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20">
                       <Layers className="h-3 w-3" />
                     </span>
                     <span className="font-semibold text-slate-700 dark:text-slate-200">
@@ -138,7 +143,7 @@ export function LeadTableToolbar({
                 >
                   <div className="flex items-center justify-between w-full">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-50 text-indigo-600 border border-indigo-200/80 shadow-2xs dark:bg-indigo-950/50 dark:border-indigo-800 dark:text-indigo-300">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20 shadow-2xs">
                         <Layers className="h-3.5 w-3.5" />
                       </span>
                       <span className="text-slate-900 dark:text-slate-100 font-bold whitespace-nowrap">
@@ -146,7 +151,7 @@ export function LeadTableToolbar({
                       </span>
                     </div>
                     {serviceFilter === "all" && (
-                      <Check className="h-3.5 w-3.5 text-indigo-600 stroke-[2.5]" />
+                      <Check className="h-3.5 w-3.5 text-primary stroke-[2.5]" />
                     )}
                   </div>
                 </SelectItem>
@@ -178,7 +183,7 @@ export function LeadTableToolbar({
                           </span>
                         </div>
                         {isSelected && (
-                          <Check className="h-3.5 w-3.5 text-indigo-600 stroke-[2.5]" />
+                          <Check className="h-3.5 w-3.5 text-primary stroke-[2.5]" />
                         )}
                       </div>
                     </SelectItem>
@@ -227,7 +232,7 @@ export function LeadTableToolbar({
                 className="h-9 text-xs gap-1.5 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold shadow-2xs dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200 cursor-pointer"
                 title="Download / Export leads data"
               >
-                <Download className="h-3.5 w-3.5 text-indigo-600" />
+                <Download className="h-3.5 w-3.5 text-primary" />
                 <span>Export</span>
                 <ChevronDown className="h-3 w-3 opacity-60 ml-0.5" />
               </Button>
@@ -243,7 +248,7 @@ export function LeadTableToolbar({
                     onClick={() => onExport?.("selected", "csv")}
                     className="flex items-center gap-2.5 text-xs py-2 px-2.5 font-semibold text-indigo-900 bg-indigo-50/70 hover:bg-indigo-100 cursor-pointer rounded-md dark:bg-indigo-950/40 dark:text-indigo-200"
                   >
-                    <FileSpreadsheet className="h-4 w-4 text-indigo-600" />
+                    <FileSpreadsheet className="h-4 w-4 text-primary" />
                     <span>Export Selected ({selectedCount}) to CSV</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
@@ -267,7 +272,7 @@ export function LeadTableToolbar({
                 onClick={() => onExport?.("all", "csv")}
                 className="flex items-center gap-2.5 text-xs py-2 px-2.5 font-semibold cursor-pointer rounded-md"
               >
-                <Download className="h-4 w-4 text-indigo-600" />
+                <Download className="h-4 w-4 text-primary" />
                 <span>Export All Filtered Leads (CSV)</span>
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -313,26 +318,73 @@ export function LeadTableToolbar({
 
       {/* Bulk action bar (visible when rows selected) */}
       {selectedCount > 0 && (
-        <div className="flex items-center justify-between bg-indigo-50/70 border border-indigo-200/80 px-3.5 py-2 rounded-xl transition-all">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-primary/5 border border-primary/20 px-3.5 py-2 rounded-md transition-all">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
+            <span className="text-xs font-bold text-slate-900 dark:text-zinc-100">
               {selectedCount} restaurant lead{selectedCount > 1 ? "s" : ""} selected
             </span>
             <Button
               variant="ghost"
               size="sm"
               onClick={onClearSelection}
-              className="h-6 px-2 text-[11px] text-indigo-700 hover:text-indigo-900 hover:bg-indigo-100 cursor-pointer"
+              className="h-6 px-2 text-[11px] text-primary hover:text-primary hover:bg-primary/10 cursor-pointer"
             >
               Deselect All
             </Button>
           </div>
           <div className="flex items-center gap-2">
+            {onBulkAssign && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="sm"
+                    className="h-7 text-xs gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold cursor-pointer rounded-md"
+                  >
+                    <UserCheck className="h-3.5 w-3.5" />
+                    <span>Assign</span>
+                    <ChevronDown className="h-3 w-3 opacity-80" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56 p-1">
+                  <DropdownMenuLabel className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-2 py-1">
+                    Assign {selectedCount} selected to
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() =>
+                      onBulkAssign({
+                        id: "",
+                        name: "Unassigned",
+                        email: "",
+                        initials: "--",
+                      })
+                    }
+                    className="text-xs py-1.5 px-2 text-slate-500 cursor-pointer"
+                  >
+                    Unassigned
+                  </DropdownMenuItem>
+                  {assignableMembers.map((m) => (
+                    <DropdownMenuItem
+                      key={m.id}
+                      onClick={() => onBulkAssign(m)}
+                      className="text-xs py-1.5 px-2 cursor-pointer flex items-center gap-2"
+                    >
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded bg-primary/10 text-[10px] font-bold text-primary">
+                        {m.initials}
+                      </span>
+                      <span className="font-medium text-slate-800 dark:text-zinc-200 truncate">
+                        {m.name}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             <Button
               variant="outline"
               size="sm"
               onClick={() => onExport?.("selected", "csv")}
-              className="h-7 text-xs gap-1.5 border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+              className="h-7 text-xs gap-1.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer rounded-md"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               Export Selected (CSV)

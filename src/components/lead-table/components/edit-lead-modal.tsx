@@ -653,24 +653,31 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
                 <span>Past Activity & Transactions ({lead.history.length})</span>
               </span>
               <div className="max-h-32 overflow-y-auto space-y-1.5 pr-1">
-                {lead.history.slice(-4).reverse().map((h, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between text-[11px] p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800"
-                  >
-                    <div>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">
-                        {h.action.replace("_", " ")}
+                {lead.history.slice(-4).reverse().map((h, idx) => {
+                  const rawAction =
+                    (h as { action?: string; actionType?: string } | undefined)?.action ||
+                    (h as { actionType?: string } | undefined)?.actionType ||
+                    "activity";
+                  const actionLabel = String(rawAction).replace(/_/g, " ");
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between text-[11px] p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800"
+                    >
+                      <div>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">
+                          {actionLabel}
+                        </span>
+                        {h?.notes && (
+                          <p className="text-slate-500 truncate max-w-sm mt-0.5">{h.notes}</p>
+                        )}
+                      </div>
+                      <span className="text-slate-400 shrink-0 ml-2">
+                        {formatDateTime(h?.timestamp)}
                       </span>
-                      {h.notes && (
-                        <p className="text-slate-500 truncate max-w-sm mt-0.5">{h.notes}</p>
-                      )}
                     </div>
-                    <span className="text-slate-400 shrink-0 ml-2">
-                      {formatDateTime(h.timestamp)}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

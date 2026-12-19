@@ -59,20 +59,20 @@ export function LeadTablePagination({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 p-4 border-t border-slate-200/80 bg-slate-50/50 text-xs dark:bg-slate-900/40 dark:border-slate-800">
-      {/* Left: Record summary */}
-      <div className="text-xs text-muted-foreground">
-        Showing{" "}
-        <span className="font-semibold text-foreground">{startRecord}</span> to{" "}
-        <span className="font-semibold text-foreground">{endRecord}</span> of{" "}
-        <span className="font-semibold text-foreground">{totalCount}</span> leads
-      </div>
+    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-4 sm:py-3 border-t border-slate-200/80 bg-slate-50/50 text-xs dark:bg-slate-900/40 dark:border-slate-800 overflow-x-auto scrollbar-none">
+      {/* Left: Record summary & Per page */}
+      <div className="flex items-center gap-3 shrink-0">
+        <div className="text-xs text-muted-foreground whitespace-nowrap">
+          Showing{" "}
+          <span className="font-semibold text-foreground">{startRecord}</span>–
+          <span className="font-semibold text-foreground">{endRecord}</span> of{" "}
+          <span className="font-semibold text-foreground">{totalCount}</span>
+        </div>
 
-      {/* Right: Page size selector and navigation */}
-      <div className="flex flex-wrap items-center gap-6">
-        {/* Rows per page */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground whitespace-nowrap">
+        <div className="h-3.5 w-px bg-slate-200 dark:bg-zinc-700" />
+
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline">
             Rows per page
           </span>
           <Select
@@ -80,7 +80,7 @@ export function LeadTablePagination({
             onValueChange={(val) => onPageSizeChange(Number(val))}
             disabled={isLoading}
           >
-            <SelectTrigger className="h-8 w-16 text-xs">
+            <SelectTrigger className="h-7 sm:h-8 w-16 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="end">
@@ -92,88 +92,53 @@ export function LeadTablePagination({
             </SelectContent>
           </Select>
         </div>
+      </div>
 
-        {/* Page indicator */}
-        <div className="text-xs text-muted-foreground">
-          Page <span className="font-medium text-foreground">{page}</span> of{" "}
-          <span className="font-medium text-foreground">{totalPages}</span>
-        </div>
+      {/* Right: < 1 2 3 4 5 > */}
+      <div className="flex items-center gap-1 shrink-0">
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => onPageChange(page - 1)}
+          disabled={!hasPreviousPage || isLoading}
+          className="h-7 w-7 sm:h-8 sm:w-8 cursor-pointer"
+          title="Previous page"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
 
-        {/* Page buttons */}
-        <div className="flex items-center gap-1">
-          {/* First page */}
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => onPageChange(1)}
-            disabled={!hasPreviousPage || isLoading}
-            className="h-8 w-8"
-            title="First page"
-          >
-            <ChevronsLeft className="h-4 w-4" />
-          </Button>
+        {getPageNumbers().map((p, idx) =>
+          p === "ellipsis" ? (
+            <span
+              key={`ellipsis-${idx}`}
+              className="px-1.5 text-xs text-muted-foreground select-none"
+            >
+              ...
+            </span>
+          ) : (
+            <Button
+              key={`page-${p}`}
+              variant={p === page ? "default" : "outline"}
+              size="icon"
+              onClick={() => onPageChange(p)}
+              disabled={isLoading}
+              className="h-7 w-7 sm:h-8 sm:w-8 text-xs cursor-pointer"
+            >
+              {p}
+            </Button>
+          )
+        )}
 
-          {/* Previous page */}
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => onPageChange(page - 1)}
-            disabled={!hasPreviousPage || isLoading}
-            className="h-8 w-8"
-            title="Previous page"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-
-          {/* Page numbers */}
-          <div className="hidden sm:flex items-center gap-1">
-            {getPageNumbers().map((p, idx) =>
-              p === "ellipsis" ? (
-                <span
-                  key={`ellipsis-${idx}`}
-                  className="px-2 text-xs text-muted-foreground select-none"
-                >
-                  ...
-                </span>
-              ) : (
-                <Button
-                  key={`page-${p}`}
-                  variant={p === page ? "default" : "outline"}
-                  size="icon"
-                  onClick={() => onPageChange(p)}
-                  disabled={isLoading}
-                  className="h-8 w-8 text-xs"
-                >
-                  {p}
-                </Button>
-              )
-            )}
-          </div>
-
-          {/* Next page */}
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => onPageChange(page + 1)}
-            disabled={!hasNextPage || isLoading}
-            className="h-8 w-8"
-            title="Next page"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-
-          {/* Last page */}
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => onPageChange(totalPages)}
-            disabled={!hasNextPage || isLoading}
-            className="h-8 w-8"
-            title="Last page"
-          >
-            <ChevronsRight className="h-4 w-4" />
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => onPageChange(page + 1)}
+          disabled={!hasNextPage || isLoading}
+          className="h-7 w-7 sm:h-8 sm:w-8 cursor-pointer"
+          title="Next page"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </Button>
       </div>
     </div>
   );

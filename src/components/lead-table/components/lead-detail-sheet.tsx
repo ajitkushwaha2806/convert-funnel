@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useOrganisation } from "@/contexts/organisation-context";
 import {
   Sheet,
   SheetContent,
@@ -23,6 +24,7 @@ import { formatDateTime, getDueDateStatus } from "@/helpers/date.helper";
 import { getWhatsAppUrl } from "@/helpers/lead.helper";
 import {
   SERVICES_CONFIG,
+  SOURCE_LABELS,
   STATUS_CONFIG,
 } from "@/constants/lead.constants";
 import { ServiceSolidIcon, StatusSolidIcon } from "./lead-table-cell-renderers";
@@ -124,16 +126,6 @@ function getStepInfo(item: LeadHistoryItem, stepNumber: number) {
         description: item.notes || "Call was unanswered or busy. Follow-up callback scheduled.",
         dotClass: "border-purple-500 bg-purple-50 ring-2 ring-purple-500/20",
       };
-    case "lapsed":
-      return {
-        stepBadge: `Step ${stepNumber}`,
-        stepType: "Lapsed Out",
-        title: "Customer Lapsed / Hesitant / Unresponsive",
-        tag: "⏸ Lapsed",
-        tagClass: "bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700",
-        description: item.notes || "Client was interested earlier but doubtful, confused or not responding.",
-        dotClass: "border-slate-500 bg-slate-50 ring-2 ring-slate-500/20",
-      };
     case "low_budget":
       return {
         stepBadge: `Step ${stepNumber}`,
@@ -174,6 +166,16 @@ function getStepInfo(item: LeadHistoryItem, stepNumber: number) {
         description: item.notes || "Service delivery marked as completed.",
         dotClass: "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20",
       };
+    case "assigned":
+      return {
+        stepBadge: `Step ${stepNumber}`,
+        stepType: "Assignment",
+        title: item.notes || "Lead Assignment Updated",
+        tag: "Assigned",
+        tagClass: "bg-primary/10 text-primary border-primary/25",
+        description: item.notes || "Lead assignment updated.",
+        dotClass: "border-primary bg-primary/10 ring-2 ring-primary/20",
+      };
     case "status_change":
     default:
       return {
@@ -199,10 +201,8 @@ export function LeadDetailSheet({
   onOpenTrustIssueModal,
   onOpenEditModal,
 }: LeadDetailSheetProps) {
-  const [talkNote, setTalkNote] = useState("");
-  const [nextStepStatus, setNextStepStatus] = useState<LeadStatus | "">("");
-  const [followUpDate, setFollowUpDate] = useState("");
-  const [followUpTime, setFollowUpTime] = useState("");
+  const { activeOrg } = useOrganisation();
+  const isAdmin = activeOrg?.role !== "Member";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLatestFirst, setIsLatestFirst] = useState(false);
 
@@ -222,38 +222,6 @@ export function LeadDetailSheet({
   const dueDateInfo = lead.paymentDueDate
     ? getDueDateStatus(lead.paymentDueDate)
     : { text: "No follow-up set", isUrgent: false };
-
-  const handleAddStepTalk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!talkNote.trim()) return;
-
-    setIsSubmitting(true);
-    try {
-      const updates: Partial<Lead> = {
-        notes: talkNote.trim(),
-      };
-
-      if (nextStepStatus && nextStepStatus !== lead.status) {
-        updates.status = nextStepStatus;
-      }
-
-      if (followUpDate) {
-        const [year, month, day] = followUpDate.split("-").map(Number);
-        const [hours, minutes] = (followUpTime || "17:00").split(":").map(Number);
-        updates.paymentDueDate = new Date(year, month - 1, day, hours || 17, minutes || 0, 0, 0).toISOString();
-      }
-
-      await onUpdateLead(lead.id, updates);
-      setTalkNote("");
-      setNextStepStatus("");
-      setFollowUpDate("");
-      setFollowUpTime("");
-    } catch (err) {
-      console.error("Failed to add step update:", err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   const handleStatusSelect = (newStatus: LeadStatus) => {
     if (newStatus === "converted" && onOpenConvertModal) {
@@ -296,7 +264,7 @@ export function LeadDetailSheet({
                     variant="outline"
                     size="sm"
                     onClick={() => onOpenEditModal(lead)}
-                    className="h-8 gap-1.5 text-xs font-semibold rounded-md border shadow-2xs cursor-pointer text-slate-700 hover:text-indigo-600 hover:border-indigo-300 dark:text-slate-200"
+                    className="h-8 gap-1.5 text-xs font-semibold rounded-md border shadow-2xs cursor-pointer text-slate-700 hover:text-primary hover:border-primary/40 dark:text-slate-200"
                   >
                     <Pencil className="h-3 w-3" />
                     <span>Edit</span>
@@ -332,10 +300,19 @@ export function LeadDetailSheet({
                 <MapPin className="h-3 w-3 text-slate-400" />
                 {lead.city}
               </span>
-              <span>•</span>
-              <span className="capitalize text-slate-600 dark:text-slate-400 font-medium">
-                {lead.source} inquiry
-              </span>
+              {isAdmin && (
+                <>
+                  <span>•</span>
+                  <span className="text-slate-600 dark:text-slate-400 font-medium">
+                    {SOURCE_LABELS[lead.source] || lead.source}
+                  </span>
+                  {lead.adSource && (
+                    <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 text-[10.5px] font-semibold">
+                      {lead.adSource}
+                    </span>
+                  )}
+                </>
+              )}
             </SheetDescription>
           </SheetHeader>
         </div>
@@ -373,7 +350,7 @@ export function LeadDetailSheet({
           </div>
 
           {/* Deal & Financials Overview Card OR Clean Pipeline Stage Card */}
-          {lead.status === "converted" || (lead.dealAmount && lead.dealAmount > 0) ? (
+          {lead.status === "converted" || Boolean(lead.dealAmount && lead.dealAmount > 0) ? (
             <div className="rounded-xl border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/80 p-4 shadow-xs dark:from-slate-900 dark:to-slate-900/60 dark:border-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-3 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -486,7 +463,7 @@ export function LeadDetailSheet({
             /* Clean Pipeline Stage Banner for un-converted leads (No Payment Box) */
             <div className="space-y-3">
               {/* If low budget or custom budget entered, show the campaign readiness card */}
-              {(lead.status === "low_budget" || (lead.customerBudget && lead.customerBudget > 0)) && (
+              {(lead.status === "low_budget" || Boolean(lead.customerBudget && lead.customerBudget > 0)) && (
                 <div className="rounded-xl border border-amber-300 bg-gradient-to-br from-amber-50/90 to-orange-50/50 p-4 shadow-xs dark:from-amber-950/40 dark:to-orange-950/20 dark:border-amber-800">
                   <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-amber-200/80 dark:border-amber-800">
                     <div className="flex items-center gap-2 text-xs font-bold text-amber-950 dark:text-amber-200">
@@ -565,311 +542,11 @@ export function LeadDetailSheet({
                 </div>
               )}
 
-              <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 space-y-3 dark:bg-slate-900/60 dark:border-slate-800">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <StatusSolidIcon status={lead.status} />
-                  <div>
-                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
-                      {lead.status === "new" && "New Lead Intake"}
-                      {lead.status === "contacted" && "Lead Contacted"}
-                      {lead.status === "in_discussion" && "Pitch & Discussion in Progress"}
-                      {lead.status === "not_connected" && "Call Not Connected"}
-                      {lead.status === "low_budget" && "Low Budget Opportunity"}
-                      {lead.status === "trust_issue" && "Trust Issue / Refused Advance"}
-                      {lead.status === "lapsed" && "Lapsed Out / Doubtful"}
-                      {lead.status === "not_interested" && "Lead Dropped / Not Interested"}
-                    </span>
-                    <span className="text-[11px] text-slate-500 font-medium">
-                      {lead.status === "new" && "Lead registered. Prospect has not been reached out to yet."}
-                      {lead.status === "contacted" && "Initial outreach made. Discuss services, menu setup & pricing."}
-                      {lead.status === "in_discussion" && "Negotiating service scope and package charges with owner."}
-                      {lead.status === "not_connected" && "Call was unanswered or busy. Follow-up callback scheduled."}
-                      {lead.status === "low_budget" &&
-                        `Customer budget is ${formatINR(lead.customerBudget || 0)} vs service charge ${formatINR(lead.serviceCharge || 0)}. Tagged for offer campaigns.`}
-                      {lead.status === "trust_issue" &&
-                        "Customer doubtful about agency credibility/scam & refused advance payment. Share GST certificate & client references."}
-                      {lead.status === "lapsed" && "Client was interested earlier, but doubtful, confused or not responding."}
-                      {lead.status === "not_interested" &&
-                        (lead.notInterestedReason
-                          ? `Reason: "${lead.notInterestedReason}"`
-                          : "Client declined services at this time.")}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Quick Pipeline Actions */}
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
-                <span className="text-[11px] font-semibold text-slate-400">Quick Actions:</span>
-
-                {lead.status === "new" && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateLead(lead.id, {
-                          status: "contacted",
-                          notes: "Outreach initiated with restaurant owner.",
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white transition-colors cursor-pointer shadow-2xs"
-                    >
-                      <PhoneCall className="h-3 w-3" />
-                      <span>Mark Contacted</span>
-                    </button>
-                    {onOpenConvertModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenConvertModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shadow-2xs"
-                      >
-                        <CheckCircle2 className="h-3 w-3" />
-                        <span>Convert Deal</span>
-                      </button>
-                    )}
-                    {onOpenNotConnectedModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenNotConnectedModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-purple-100 hover:bg-purple-200 text-purple-800 border border-purple-200 transition-colors cursor-pointer dark:bg-purple-950/60 dark:border-purple-800 dark:text-purple-300"
-                      >
-                        <PhoneOff className="h-3 w-3" />
-                        <span>Not Connected</span>
-                      </button>
-                    )}
-                  </>
-                )}
-
-                {lead.status === "contacted" && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateLead(lead.id, {
-                          status: "in_discussion",
-                          notes: "Services discussed; quotation review started.",
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer shadow-2xs"
-                    >
-                      <MessagesSquare className="h-3 w-3" />
-                      <span>In Discussion</span>
-                    </button>
-                    {onOpenLowBudgetModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenLowBudgetModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 transition-colors cursor-pointer dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300"
-                      >
-                        <Tag className="h-3 w-3 text-amber-600" />
-                        <span>Low Budget</span>
-                      </button>
-                    )}
-                    {onOpenTrustIssueModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenTrustIssueModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 transition-colors cursor-pointer dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-300"
-                      >
-                        <ShieldAlert className="h-3 w-3 text-rose-600" />
-                        <span>Trust Issues</span>
-                      </button>
-                    )}
-                    {onOpenConvertModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenConvertModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shadow-2xs"
-                      >
-                        <CheckCircle2 className="h-3 w-3" />
-                        <span>Convert Deal</span>
-                      </button>
-                    )}
-                    {onOpenNotConnectedModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenNotConnectedModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-purple-100 hover:bg-purple-200 text-purple-800 border border-purple-200 transition-colors cursor-pointer dark:bg-purple-950/60 dark:border-purple-800 dark:text-purple-300"
-                      >
-                        <PhoneOff className="h-3 w-3" />
-                        <span>Not Connected</span>
-                      </button>
-                    )}
-                  </>
-                )}
-
-                {lead.status === "in_discussion" && (
-                  <>
-                    {onOpenConvertModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenConvertModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shadow-2xs"
-                      >
-                        <CheckCircle2 className="h-3 w-3" />
-                        <span>Convert Deal & Set Pricing</span>
-                      </button>
-                    )}
-                    {onOpenLowBudgetModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenLowBudgetModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 transition-colors cursor-pointer dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300"
-                      >
-                        <Tag className="h-3 w-3 text-amber-600" />
-                        <span>Low Budget</span>
-                      </button>
-                    )}
-                    {onOpenTrustIssueModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenTrustIssueModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 transition-colors cursor-pointer dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-300"
-                      >
-                        <ShieldAlert className="h-3 w-3 text-rose-600" />
-                        <span>Trust Issues</span>
-                      </button>
-                    )}
-                    {onOpenNotConnectedModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenNotConnectedModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-purple-100 hover:bg-purple-200 text-purple-800 border border-purple-200 transition-colors cursor-pointer dark:bg-purple-950/60 dark:border-purple-800 dark:text-purple-300"
-                      >
-                        <PhoneOff className="h-3 w-3" />
-                        <span>Not Connected</span>
-                      </button>
-                    )}
-                  </>
-                )}
-
-                {lead.status === "low_budget" && (
-                  <>
-                    {onOpenLowBudgetModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenLowBudgetModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 transition-colors cursor-pointer dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300"
-                      >
-                        <Tag className="h-3 w-3 text-amber-600" />
-                        <span>Update Budget</span>
-                      </button>
-                    )}
-                    {onOpenConvertModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenConvertModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shadow-2xs"
-                      >
-                        <CheckCircle2 className="h-3 w-3" />
-                        <span>Close Discount Offer</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateLead(lead.id, {
-                          status: "contacted",
-                          notes: "Called customer regarding promotional offer.",
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition-colors cursor-pointer dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
-                    >
-                      <PhoneCall className="h-3 w-3" />
-                      <span>Re-call Prospect</span>
-                    </button>
-                  </>
-                )}
-
-                {lead.status === "trust_issue" && (
-                  <>
-                    {onOpenTrustIssueModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenTrustIssueModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 transition-colors cursor-pointer dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-300"
-                      >
-                        <ShieldAlert className="h-3 w-3 text-rose-600" />
-                        <span>Update Trust Objections</span>
-                      </button>
-                    )}
-                    {onOpenConvertModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenConvertModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer shadow-2xs"
-                      >
-                        <CheckCircle2 className="h-3 w-3" />
-                        <span>Close Milestone / Post-Work Deal</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateLead(lead.id, {
-                          status: "contacted",
-                          notes: "Re-engaged customer with credibility proof / GST verification.",
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition-colors cursor-pointer dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
-                    >
-                      <PhoneCall className="h-3 w-3" />
-                      <span>Re-call Prospect</span>
-                    </button>
-                  </>
-                )}
-
-                {lead.status === "not_connected" && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateLead(lead.id, {
-                          status: "contacted",
-                          notes: "Connected on follow-up call with restaurant owner.",
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white transition-colors cursor-pointer shadow-2xs"
-                    >
-                      <PhoneCall className="h-3 w-3" />
-                      <span>Call Connected</span>
-                    </button>
-                    {onOpenNotConnectedModal && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenNotConnectedModal(lead)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-purple-100 hover:bg-purple-200 text-purple-800 border border-purple-200 transition-colors cursor-pointer dark:bg-purple-950/60 dark:border-purple-800 dark:text-purple-300"
-                      >
-                        <Clock className="h-3 w-3" />
-                        <span>Reschedule Callback</span>
-                      </button>
-                    )}
-                  </>
-                )}
-
-                {lead.status === "not_interested" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateLead(lead.id, {
-                        status: "contacted",
-                        notes: "Reopened lead for outreach.",
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors cursor-pointer dark:bg-indigo-950/60 dark:border-indigo-800 dark:text-indigo-300"
-                  >
-                    <PhoneCall className="h-3 w-3" />
-                    <span>Re-engage Lead</span>
-                  </button>
-                )}
-              </div>
-
               {/* Scheduled Callback indicator for non-converted leads */}
               {lead.paymentDueDate && (
-                <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 text-xs dark:border-slate-800">
+                <div className="flex items-center justify-between p-3 rounded-md border border-slate-200/80 bg-slate-50/70 text-xs dark:bg-zinc-900/60 dark:border-zinc-800">
                   <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-                    <Clock className="h-3.5 w-3.5 text-indigo-600" />
+                    <Clock className="h-3.5 w-3.5 text-primary" />
                     <span className="font-medium">Scheduled Follow-up Callback:</span>
                   </div>
                   <span
@@ -884,13 +561,12 @@ export function LeadDetailSheet({
                 </div>
               )}
             </div>
-            </div>
           )}
 
           {/* Enrolled Food-Tech Services */}
           <div className="space-y-2">
             <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 text-indigo-600" />
+              <Layers className="h-3.5 w-3.5 text-primary" />
               Services Enrolled ({lead.services.length})
             </span>
 
@@ -911,117 +587,15 @@ export function LeadDetailSheet({
             </div>
           </div>
 
-          {/* Log Talk / Next Step Form */}
-          <form
-            onSubmit={handleAddStepTalk}
-            className="rounded-xl border border-indigo-200/90 bg-indigo-50/40 p-4 space-y-3 dark:bg-indigo-950/20 dark:border-indigo-800"
-          >
-            <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-900 dark:text-indigo-200">
-              <MessageSquarePlus className="h-4 w-4 text-indigo-600" />
-              <span>Log Client Talk / Add Step Update</span>
-            </div>
-
-            <textarea
-              placeholder="What talk was done with the restaurant owner on this step? (e.g. Talked with owner on WhatsApp, explained Swiggy onboarding docs, agreed for ₹15,000 deal...)"
-              value={talkNote}
-              onChange={(e) => setTalkNote(e.target.value)}
-              className="w-full min-h-[75px] rounded-lg border border-indigo-200 bg-white p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100"
-              required
-            />
-
-            {/* Optional Callback / Follow-up Schedule */}
-            <div className="space-y-1 pt-1 border-t border-indigo-100 dark:border-indigo-900/50">
-              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                <Clock className="h-3 w-3 text-indigo-600" />
-                Next Follow-up / Callback (Optional)
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <DatePicker
-                  value={followUpDate}
-                  onChange={setFollowUpDate}
-                  placeholder="Set callback date"
-                />
-                <TimePicker
-                  value={followUpTime}
-                  onChange={setFollowUpTime}
-                />
-              </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const now = new Date();
-                      const dStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-                        now.getDate()
-                      ).padStart(2, "0")}`;
-                      setFollowUpDate(dStr);
-                      setFollowUpTime("17:00");
-                    }}
-                    className="text-[10px] px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium cursor-pointer"
-                  >
-                    Today 5 PM
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const tom = new Date();
-                      tom.setDate(tom.getDate() + 1);
-                      const dStr = `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, "0")}-${String(
-                        tom.getDate()
-                      ).padStart(2, "0")}`;
-                      setFollowUpDate(dStr);
-                      setFollowUpTime("11:00");
-                    }}
-                    className="text-[10px] px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium cursor-pointer"
-                  >
-                    Tom 11 AM
-                  </button>
-                </div>
-              </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <div className="w-[180px]">
-                <Select
-                  value={nextStepStatus}
-                  onValueChange={(val) => setNextStepStatus(val as LeadStatus)}
-                >
-                  <SelectTrigger className="h-8 text-xs bg-white dark:bg-slate-900">
-                    <SelectValue placeholder="Advance status to..." />
-                  </SelectTrigger>
-                  <SelectContent className="w-[180px] p-1.5">
-                    {Object.values(STATUS_CONFIG).map((s) => (
-                      <SelectItem key={s.value} value={s.value} className="py-1.5 px-2.5">
-                        <div className="flex items-center gap-2">
-                          <StatusSolidIcon status={s.value} />
-                          <span>{s.label}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <Button
-                type="submit"
-                size="sm"
-                disabled={isSubmitting || !talkNote.trim()}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer shadow-sm shadow-indigo-600/25 h-8 gap-1.5"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>{isSubmitting ? "Logging..." : "Log Step Update"}</span>
-              </Button>
-            </div>
-          </form>
-
           {/* Conversation & Step-by-Step History Timeline */}
           <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <span className="flex h-5 w-5 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-bold items-center justify-center dark:bg-indigo-950 dark:text-indigo-300">
+                <span className="flex h-5 w-5 rounded-md bg-primary/10 text-primary border border-primary/20 text-[11px] font-bold items-center justify-center tabular-nums">
                   {rawHistory.length}
                 </span>
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  Step-by-Step Lead Journey & Talk Done
+                  Lead Journey & Activity
                 </span>
               </div>
 
@@ -1029,19 +603,19 @@ export function LeadDetailSheet({
               <button
                 type="button"
                 onClick={() => setIsLatestFirst((v) => !v)}
-                className="flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer bg-indigo-50/60 hover:bg-indigo-100 px-2 py-0.5 rounded transition-colors dark:bg-indigo-950/40 dark:text-indigo-300"
+                className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:bg-primary/15 cursor-pointer bg-primary/10 px-2.5 py-1 rounded-md transition-colors"
               >
                 <ArrowDownUp className="h-3 w-3" />
-                <span>{isLatestFirst ? "Showing Latest First" : "Showing Step 1 → End"}</span>
+                <span>{isLatestFirst ? "Latest First" : "Step 1 → End"}</span>
               </button>
             </div>
 
             {displayHistory.length === 0 ? (
               <div className="text-center py-6 text-xs text-muted-foreground">
-                No conversation notes recorded yet.
+                No activity recorded yet.
               </div>
             ) : (
-              <div className="relative pl-7 space-y-4 before:absolute before:left-3 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800">
+              <div className="relative pl-7 space-y-3 before:absolute before:left-[11px] before:top-3 before:bottom-3 before:w-px before:bg-slate-200 dark:before:bg-slate-800">
                 {displayHistory.map(({ item, stepNumber }) => {
                   const step = getStepInfo(item, stepNumber);
                   const isDealEvent =
@@ -1049,84 +623,132 @@ export function LeadDetailSheet({
                     item.action === "re_converted" ||
                     item.action === "payment_received";
 
-                  const fromLabel = item.fromStatus ? STATUS_CONFIG[item.fromStatus]?.label || item.fromStatus : null;
-                  const toLabel = item.toStatus ? STATUS_CONFIG[item.toStatus]?.label || item.toStatus : null;
+                  const fromLabel = item.fromStatus
+                    ? STATUS_CONFIG[item.fromStatus]?.label || item.fromStatus
+                    : null;
+                  const toLabel = item.toStatus
+                    ? STATUS_CONFIG[item.toStatus]?.label || item.toStatus
+                    : null;
+                  const hasTransition = Boolean(fromLabel && toLabel);
+                  const isBoilerplateStatusNote =
+                    typeof item.notes === "string" &&
+                    /^Status changed from .+ to .+$/.test(item.notes.trim());
+                  const rawNoteText =
+                    hasTransition && isBoilerplateStatusNote
+                      ? ""
+                      : item.notes || (!hasTransition ? step.description : "");
+                  const noteText =
+                    rawNoteText &&
+                    !hasTransition &&
+                    rawNoteText.trim().toLowerCase() === step.title.trim().toLowerCase()
+                      ? ""
+                      : rawNoteText;
+
+                  const actorName = item.changedBy || "Staff";
+                  const actorInitials = actorName
+                    .split(" ")
+                    .filter(Boolean)
+                    .map((p) => p[0])
+                    .join("")
+                    .toUpperCase()
+                    .slice(0, 2) || "S";
 
                   return (
-                    <div key={item.id || stepNumber} className="relative group">
+                    <div key={item.id || stepNumber} className="relative">
                       {/* Numbered step circle */}
                       <div
-                        className={`absolute -left-7 top-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 text-[10px] font-bold shadow-2xs ${step.dotClass}`}
+                        className={`absolute -left-7 top-3 flex h-6 w-6 items-center justify-center rounded-full border-2 text-[10px] font-bold bg-white dark:bg-zinc-900 ${step.dotClass}`}
                       >
                         {stepNumber}
                       </div>
 
-                      <div className="rounded-xl border border-slate-200/90 p-3.5 bg-white hover:border-indigo-300 transition-colors shadow-2xs dark:bg-slate-900 dark:border-slate-800">
-                        {/* Step title bar */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                              {step.stepBadge}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded text-[11px] font-bold border ${step.tagClass}`}
-                            >
-                              {step.tag}
-                            </span>
-                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                              {step.title}
-                            </span>
-                          </div>
+                      <div className="rounded-md border border-slate-200/80 p-3 bg-white hover:border-primary/40 transition-colors shadow-2xs dark:bg-zinc-900 dark:border-zinc-800 space-y-2">
+                        {/* Header Row: Transition or Step Title + Timestamp */}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          {hasTransition ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border ${
+                                  item.fromStatus && STATUS_CONFIG[item.fromStatus]?.buttonClass
+                                    ? STATUS_CONFIG[item.fromStatus].buttonClass
+                                    : "bg-slate-50 text-slate-700 border-slate-200"
+                                }`}
+                              >
+                                {item.fromStatus && <StatusSolidIcon status={item.fromStatus} />}
+                                <span>{fromLabel}</span>
+                              </span>
+                              <span className="text-slate-400 font-bold text-xs">→</span>
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold border ${
+                                  item.toStatus && STATUS_CONFIG[item.toStatus]?.buttonClass
+                                    ? STATUS_CONFIG[item.toStatus].buttonClass
+                                    : "bg-slate-50 text-slate-900 border-slate-200"
+                                }`}
+                              >
+                                {item.toStatus && <StatusSolidIcon status={item.toStatus} />}
+                                <span>{toLabel}</span>
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className={`px-2 py-0.5 rounded text-[11px] font-bold border shrink-0 ${step.tagClass}`}>
+                                {step.tag}
+                              </span>
+                              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                {step.title}
+                              </span>
+                            </div>
+                          )}
 
-                          <span className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1 font-medium">
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1 font-medium shrink-0">
                             <Clock className="h-3 w-3" />
                             {formatDateTime(item.timestamp)}
                           </span>
                         </div>
 
-                        {/* Status jump breadcrumb if changed */}
-                        {fromLabel && toLabel && fromLabel !== toLabel && (
-                          <div className="mb-2 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40 px-2.5 py-1 rounded-md font-medium">
-                            <span className="text-slate-400">Pipeline Shift:</span>
-                            <span className="font-semibold">{fromLabel}</span>
-                            <span>→</span>
-                            <strong className="text-slate-900 dark:text-slate-100 font-bold">{toLabel}</strong>
+                        {/* Notes (only when meaningful) */}
+                        {noteText && (
+                          <div className="flex items-start gap-2 rounded-md bg-slate-50/80 dark:bg-zinc-800/50 px-2.5 py-2 border border-slate-100 dark:border-zinc-800 text-xs text-slate-700 dark:text-slate-300">
+                            <MessageSquare className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
+                            <p className="leading-relaxed">{noteText}</p>
                           </div>
                         )}
-
-                        {/* What talk was done on this step */}
-                        <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100 text-xs text-slate-800 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-200 space-y-1">
-                          <div className="flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-400">
-                            <MessageSquare className="h-3 w-3" />
-                            <span>Talk Done / Step Notes:</span>
-                          </div>
-                          <p className="leading-relaxed pl-4 font-normal text-slate-700 dark:text-slate-300">
-                            {item.notes || step.description}
-                          </p>
-                        </div>
 
                         {/* Financial Snapshot pill ONLY when a deal or payment occurred */}
                         {isDealEvent && item.dealAmount !== undefined && item.dealAmount > 0 && (
-                          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium bg-emerald-50/60 dark:bg-emerald-950/30 p-2 rounded-lg border border-emerald-200/60 dark:border-emerald-800">
-                            <div className="flex items-center gap-1">
-                              <span className="text-emerald-800 dark:text-emerald-300 font-semibold">Deal Value:</span>
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium bg-emerald-50/60 dark:bg-emerald-950/30 px-2.5 py-1.5 rounded-md border border-emerald-200/60 dark:border-emerald-800">
+                            <span>
+                              <span className="text-emerald-800 dark:text-emerald-300 font-semibold">Deal: </span>
                               <strong className="text-slate-900 dark:text-slate-100 font-bold">{formatINR(item.dealAmount)}</strong>
-                            </div>
-                            <span>•</span>
-                            <div className="flex items-center gap-1">
-                              <span className="text-emerald-800 dark:text-emerald-300 font-semibold">Received:</span>
+                            </span>
+                            <span className="text-emerald-300">•</span>
+                            <span>
+                              <span className="text-emerald-800 dark:text-emerald-300 font-semibold">Received: </span>
                               <strong className="text-emerald-700 dark:text-emerald-300 font-bold">{formatINR(item.receivedAmount)}</strong>
-                            </div>
-                            <span>•</span>
-                            <div className="flex items-center gap-1">
-                              <span className="text-rose-700 dark:text-rose-300 font-semibold">Pending Due:</span>
+                            </span>
+                            <span className="text-emerald-300">•</span>
+                            <span>
+                              <span className="text-rose-700 dark:text-rose-300 font-semibold">Due: </span>
                               <strong className="text-rose-700 dark:text-rose-300 font-bold">{formatINR(item.pendingAmount)}</strong>
-                            </div>
+                            </span>
                           </div>
                         )}
 
-                        <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                          <span>Updated by: <strong className="text-slate-600 dark:text-slate-400 font-semibold">{item.changedBy || "Staff"}</strong></span>
+                        {/* Single clean attribution footer with user profile avatar */}
+                        <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-100/80 dark:border-zinc-800/80">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary border border-primary/20 text-[9px] font-bold">
+                              {actorInitials}
+                            </span>
+                            <span className="truncate">
+                              <strong className="text-slate-700 dark:text-slate-200 font-semibold">
+                                {actorName}
+                              </strong>
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">
+                            {step.stepBadge}
+                          </span>
                         </div>
                       </div>
                     </div>

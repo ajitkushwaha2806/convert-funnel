@@ -1,21 +1,17 @@
 export type LeadStatus =
   | "new"
-  | "contacted"
   | "not_connected"
   | "in_discussion"
   | "converted"
   | "not_interested"
-  | "lapsed"
   | "low_budget"
   | "trust_issue";
 
 export type LeadSource =
-  | "website"
-  | "instagram"
-  | "referral"
-  | "cold_call"
   | "whatsapp"
-  | "field_visit";
+  | "instagram"
+  | "website"
+  | "other";
 
 export type ServiceType =
   | "fssai_license"
@@ -44,10 +40,10 @@ export type HistoryActionType =
   | "services_updated"
   | "not_interested"
   | "not_connected"
-  | "lapsed"
   | "low_budget"
   | "trust_issue"
   | "work_done"
+  | "assigned"
   | "note_added";
 
 export interface LeadHistoryItem {
@@ -74,6 +70,7 @@ export interface LeadHistoryItem {
 
 export interface Lead {
   id: string;
+  organisationId?: string;
   name: string;
   restaurantName: string;
   company?: string;
@@ -83,6 +80,7 @@ export interface Lead {
   services: ServiceType[];
   status: LeadStatus;
   source: LeadSource;
+  adSource?: string;
   // Converted payment details
   dealAmount: number;
   receivedAmount: number;
@@ -110,6 +108,7 @@ export interface Lead {
 }
 
 export interface CreateLeadInput {
+  organisationId?: string;
   name: string;
   restaurantName: string;
   phone: string;
@@ -121,6 +120,7 @@ export interface CreateLeadInput {
   receivedAmount?: number;
   paymentDueDate?: string;
   source?: LeadSource;
+  adSource?: string;
   assignedTo?: AssignedRep;
   customerBudget?: number;
   serviceCharge?: number;
@@ -151,6 +151,8 @@ export interface UpdateLeadInput {
   phone?: string;
   city?: string;
   assignedTo?: AssignedRep;
+  source?: LeadSource;
+  adSource?: string;
   notes?: string;
 }
 
@@ -166,6 +168,7 @@ export interface TableColumnConfig {
 }
 
 export interface LeadQueryParams {
+  organisationId?: string;
   page: number;
   pageSize: number;
   search?: string;
@@ -175,6 +178,7 @@ export interface LeadQueryParams {
   service?: ServiceType | "all";
   source?: LeadSource | "all";
   selectedDate?: string; // "all", "today", or "YYYY-MM-DD"
+  assignedTo?: { id?: string; email?: string };
 }
 
 export interface PaginationMeta {
@@ -239,7 +243,6 @@ export interface SalesAnalyticsData {
     overdueAmount: number;
     overdueCount: number;
     avgDealSize: number;
-    totalLapsed: number;
     totalLowBudget: number;
     totalTrustIssue: number;
     totalNotInterested: number;
@@ -304,6 +307,8 @@ export interface SalesAnalyticsData {
     convertedCount: number;
     conversionRate: number;
     revenue: number;
+    received?: number;
+    pending?: number;
   }[];
   challenge: SalesChallengeData;
   challenges?: SalesChallengeData[];

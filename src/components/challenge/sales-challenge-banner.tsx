@@ -62,12 +62,12 @@ export function SalesChallengeBanner({
 
   return (
     <div
-      className={`rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4 ${className}`}
+      className={`rounded-md border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4 ${className}`}
     >
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-sm">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-sm">
             <Flame className="h-5 w-5" />
           </div>
           <div>
@@ -95,7 +95,7 @@ export function SalesChallengeBanner({
 
         <div className="flex items-center gap-2 flex-wrap">
           {challenges.length > 1 && onSwitchChallenge && (
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md border border-slate-200 dark:border-slate-700">
               {challenges.slice(0, 3).map((c) => (
                 <button
                   key={c.id || c.title}
@@ -129,7 +129,7 @@ export function SalesChallengeBanner({
 
       {/* 4 Clean KPI Tiles */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+        <div className="rounded-md border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
           <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
             <span>Achieved</span>
             <Target className="h-3.5 w-3.5 text-indigo-500" />
@@ -142,7 +142,7 @@ export function SalesChallengeBanner({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+        <div className="rounded-md border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
           <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
             <span>Remaining</span>
             <Flame className="h-3.5 w-3.5 text-amber-500" />
@@ -155,7 +155,7 @@ export function SalesChallengeBanner({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+        <div className="rounded-md border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
           <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
             <span>Daily Pace Needed</span>
             <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
@@ -169,7 +169,7 @@ export function SalesChallengeBanner({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+        <div className="rounded-md border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
           <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
             <span>Deals & Cash</span>
             <Trophy className="h-3.5 w-3.5 text-orange-500" />
@@ -197,7 +197,7 @@ export function SalesChallengeBanner({
             {milestones.map((m) => (
               <div
                 key={m.amount}
-                className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs border ${
+                className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs border ${
                   m.reached
                     ? "bg-emerald-50/70 text-emerald-800 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800 font-semibold"
                     : "bg-white text-slate-500 border-slate-100 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800"

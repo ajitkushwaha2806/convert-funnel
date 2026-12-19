@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useOrganisation } from "@/contexts/organisation-context";
 import {
   Dialog,
   DialogContent,
@@ -39,6 +40,7 @@ export function CreateChallengeModal({
   onClose,
   onCreated,
 }: CreateChallengeModalProps) {
+  const { activeOrgId } = useOrganisation();
   const todayStr = toInputDate(new Date());
 
   const [title, setTitle] = useState("7-Day Sales Sprint");
@@ -113,6 +115,7 @@ export function CreateChallengeModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          organisationId: activeOrgId,
           title: title.trim(),
           target,
           startDate: startISO,
@@ -140,7 +143,7 @@ export function CreateChallengeModal({
         <div className="bg-gradient-to-r from-indigo-600 via-indigo-600 to-amber-500 p-5 text-white">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-bold text-white">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 backdrop-blur">
+              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-white/15 backdrop-blur">
                 <Flame className="h-4 w-4 text-amber-300" />
               </div>
               <span>Create Sales Challenge</span>
@@ -153,7 +156,7 @@ export function CreateChallengeModal({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+            <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
               {error}
             </div>
           )}
@@ -220,7 +223,7 @@ export function CreateChallengeModal({
                   key={d.days}
                   type="button"
                   onClick={() => handleDurationSelect(d.days)}
-                  className={`py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                  className={`py-1.5 rounded-md text-xs font-semibold border transition-all cursor-pointer ${
                     durationPreset === d.days
                       ? "bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-700"
                       : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-700"
@@ -259,7 +262,7 @@ export function CreateChallengeModal({
           </div>
 
           {/* Live Preview Summary */}
-          <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5 dark:border-indigo-900/50 dark:bg-indigo-950/30 flex items-center justify-between">
+          <div className="rounded-md border border-indigo-100 bg-indigo-50/60 p-3.5 dark:border-indigo-900/50 dark:bg-indigo-950/30 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <Target className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
               <div>

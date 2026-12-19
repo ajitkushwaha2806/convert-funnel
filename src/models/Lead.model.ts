@@ -9,6 +9,7 @@ import {
 } from "@/types/lead";
 
 export interface ILeadDocument extends Document {
+  organisationId?: string;
   name: string;
   restaurantName: string;
   company?: string;
@@ -18,6 +19,7 @@ export interface ILeadDocument extends Document {
   services: ServiceType[];
   status: LeadStatus;
   source: LeadSource;
+  adSource?: string;
   dealAmount: number;
   receivedAmount: number;
   pendingAmount: number;
@@ -53,10 +55,10 @@ const HistoryItemSchema = new Schema(
         "services_updated",
         "not_interested",
         "not_connected",
-        "lapsed",
         "low_budget",
         "trust_issue",
         "work_done",
+        "assigned",
         "note_added",
       ],
       default: "status_change",
@@ -83,6 +85,7 @@ const HistoryItemSchema = new Schema(
 
 const LeadSchema = new Schema<ILeadDocument>(
   {
+    organisationId: { type: String, index: true },
     name: { type: String, required: true, trim: true },
     restaurantName: { type: String, required: true, trim: true, index: true },
     company: { type: String, trim: true },
@@ -105,12 +108,10 @@ const LeadSchema = new Schema<ILeadDocument>(
       type: String,
       enum: [
         "new",
-        "contacted",
         "not_connected",
         "in_discussion",
         "converted",
         "not_interested",
-        "lapsed",
         "low_budget",
         "trust_issue",
       ],
@@ -119,9 +120,10 @@ const LeadSchema = new Schema<ILeadDocument>(
     },
     source: {
       type: String,
-      enum: ["website", "instagram", "referral", "cold_call", "whatsapp", "field_visit"],
-      default: "website",
+      enum: ["whatsapp", "instagram", "website", "other"],
+      default: "whatsapp",
     },
+    adSource: { type: String, trim: true, default: "" },
     dealAmount: { type: Number, default: 0, min: 0 },
     receivedAmount: { type: Number, default: 0, min: 0 },
     pendingAmount: { type: Number, default: 0, min: 0 },

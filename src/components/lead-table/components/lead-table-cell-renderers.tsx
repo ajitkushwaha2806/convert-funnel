@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Lead, LeadStatus, ServiceType } from "@/types/lead";
+import { Lead, LeadSource, LeadStatus, ServiceType } from "@/types/lead";
 import { getWhatsAppUrl } from "@/helpers/lead.helper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ import {
 import {
   PAYMENT_STATUS_CONFIG,
   SERVICES_CONFIG,
+  SOURCE_LABELS,
   STATUS_CONFIG,
   formatDate,
   formatDateTime,
@@ -46,6 +47,7 @@ import {
   HelpCircle,
   Mail,
   MapPin,
+  Megaphone,
   MessageSquarePlus,
   MessagesSquare,
   MoreHorizontal,
@@ -63,6 +65,7 @@ import {
   Tag,
   Trash2,
   TrendingUp,
+  UserPlus,
   Utensils,
   Wallet,
   X,
@@ -233,12 +236,6 @@ export function StatusSolidIcon({ status }: { status: LeadStatus }) {
           <Sparkles className="h-2.5 w-2.5 fill-white stroke-[2.5]" />
         </span>
       );
-    case "contacted":
-      return (
-        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-amber-500 text-white shadow-xs">
-          <PhoneCall className="h-2.5 w-2.5 fill-white stroke-[2.5]" />
-        </span>
-      );
     case "not_connected":
       return (
         <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-purple-500 text-white shadow-xs">
@@ -255,12 +252,6 @@ export function StatusSolidIcon({ status }: { status: LeadStatus }) {
       return (
         <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-emerald-600 text-white shadow-xs">
           <Check className="h-2.5 w-2.5 stroke-[3]" />
-        </span>
-      );
-    case "lapsed":
-      return (
-        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-slate-500 text-white shadow-xs">
-          <HelpCircle className="h-2.5 w-2.5 stroke-[2.5]" />
         </span>
       );
     case "low_budget":
@@ -851,5 +842,122 @@ export function LeadActionsCell({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+export interface AssignableMember {
+  id: string;
+  name: string;
+  email: string;
+  initials: string;
+}
+
+export function LeadSourceCell({
+  source,
+  adSource,
+}: {
+  source: LeadSource;
+  adSource?: string;
+}) {
+  const label = SOURCE_LABELS[source] || source || "WhatsApp";
+  const badgeStyle =
+    source === "whatsapp"
+      ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+      : source === "instagram"
+      ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+      : source === "website"
+      ? "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800"
+      : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700";
+
+  return (
+    <div className="flex flex-col items-start gap-1 max-w-[180px]">
+      <span
+        className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap ${badgeStyle}`}
+      >
+        {label}
+      </span>
+      {adSource && (
+        <span
+          title={adSource}
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 text-[10.5px] font-semibold max-w-full truncate"
+        >
+          <Megaphone className="h-2.5 w-2.5 shrink-0" />
+          <span className="truncate">{adSource}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function LeadAssignCell({
+  lead,
+  members,
+  onAssign,
+}: {
+  lead: Lead;
+  members: AssignableMember[];
+  onAssign: (lead: Lead, member: AssignableMember) => void;
+}) {
+  const currentId = lead.assignedTo?.id || "";
+  const isUnassigned = !currentId || lead.assignedTo?.name === "Unassigned";
+
+  return (
+    <div onClick={(e) => e.stopPropagation()}>
+      <Select
+        value={isUnassigned ? "unassigned" : currentId}
+        onValueChange={(val) => {
+          if (val === "unassigned") {
+            onAssign(lead, {
+              id: "",
+              name: "Unassigned",
+              email: "",
+              initials: "--",
+            });
+            return;
+          }
+          const picked = members.find((m) => m.id === val);
+          if (picked) onAssign(lead, picked);
+        }}
+      >
+        <SelectTrigger className="h-7 min-w-[138px] max-w-[165px] px-2 text-xs rounded-md border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900">
+          <div className="flex items-center gap-1.5 truncate">
+            {isUnassigned ? (
+              <>
+                <UserPlus className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span className="text-slate-400 font-medium truncate">Unassigned</span>
+              </>
+            ) : (
+              <>
+                <span className="flex size-4 shrink-0 items-center justify-center rounded bg-primary/10 text-[9px] font-bold text-primary">
+                  {lead.assignedTo?.initials || lead.assignedTo?.name?.slice(0, 2).toUpperCase()}
+                </span>
+                <span className="text-slate-800 dark:text-zinc-200 font-medium truncate">
+                  {lead.assignedTo?.name}
+                </span>
+              </>
+            )}
+          </div>
+        </SelectTrigger>
+        <SelectContent className="w-52 p-1">
+          <SelectItem value="unassigned" className="text-xs py-1.5 px-2 text-slate-500">
+            Unassigned
+          </SelectItem>
+          {members.map((m) => (
+            <SelectItem key={m.id} value={m.id} className="text-xs py-1.5 px-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded bg-primary/10 text-[10px] font-bold text-primary">
+                  {m.initials}
+                </span>
+                <div className="min-w-0">
+                  <div className="font-medium text-slate-800 dark:text-zinc-200 truncate">
+                    {m.name}
+                  </div>
+                </div>
+              </div>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

@@ -1,6 +1,8 @@
 import { connectDB } from "@/lib/db";
 import { LeadModel } from "@/models/Lead.model";
 import { ChallengeModel } from "@/models/Challenge.model";
+import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
+import { OrganisationService } from "@/services/organisation.service";
 import {
   CreateLeadInput,
   Lead,
@@ -26,6 +28,7 @@ export class LeadService {
   private static mapDocument(doc: any): Lead {
     return {
       id: doc._id.toString(),
+      organisationId: doc.organisationId,
       name: doc.name,
       restaurantName: doc.restaurantName,
       company: doc.company || doc.restaurantName,
@@ -35,6 +38,7 @@ export class LeadService {
       services: doc.services || [],
       status: doc.status as LeadStatus,
       source: doc.source,
+      adSource: doc.adSource || "",
       dealAmount: doc.dealAmount || 0,
       receivedAmount: doc.receivedAmount || 0,
       pendingAmount: doc.pendingAmount || 0,
@@ -88,6 +92,7 @@ export class LeadService {
     await connectDB();
 
     const {
+      organisationId,
       page = 1,
       pageSize = 10,
       search = "",
@@ -97,10 +102,23 @@ export class LeadService {
       service = "all",
       source = "all",
       selectedDate = "today",
+      assignedTo,
     } = params;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const conditions: any[] = [];
+
+    if (organisationId) {
+      conditions.push({ organisationId });
+    }
+
+    const assignedOr: Record<string, unknown>[] = [];
+    if (assignedTo?.id) assignedOr.push({ "assignedTo.id": assignedTo.id });
+    if (assignedTo?.email) assignedOr.push({ "assignedTo.email": assignedTo.email.toLowerCase() });
+    const assignedCondition = assignedOr.length > 0 ? { $or: assignedOr } : null;
+    if (assignedCondition) {
+      conditions.push(assignedCondition);
+    }
 
     // 1. Text Search (across restaurantName, name, phone, city, email)
     if (search && search.trim()) {
@@ -158,6 +176,21 @@ export class LeadService {
             },
           ],
         });
+      } else if (selectedDate.includes("..")) {
+        const [startStr, endStr] = selectedDate.split("..");
+        const [sy, sm, sd] = (startStr || "").split("-").map(Number);
+        const [ey, em, ed] = (endStr || "").split("-").map(Number);
+        if (!isNaN(sy) && !isNaN(sm) && !isNaN(sd) && !isNaN(ey) && !isNaN(em) && !isNaN(ed)) {
+          const start = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
+          const end = new Date(ey, em - 1, ed, 23, 59, 59, 999);
+
+          conditions.push({
+            $or: [
+              { createdAt: { $gte: start, $lte: end } },
+              { paymentDueDate: { $gte: start, $lte: end } },
+            ],
+          });
+        }
       } else {
         const [year, month, day] = selectedDate.split("-").map(Number);
         if (!isNaN(year) && !isNaN(month) && !isNaN(day)) {
@@ -206,9 +239,14 @@ export class LeadService {
 
     const leads = docs.map((d) => this.mapDocument(d));
 
-    // 8. Compute KPI summary for all leads in DB
+    // 8. Compute KPI summary for all leads in org (scoped to member if applicable)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const summaryConditions: any[] = [];
+    if (organisationId) summaryConditions.push({ organisationId });
+    if (assignedCondition) summaryConditions.push(assignedCondition);
+    const summaryFilter = summaryConditions.length > 0 ? { $and: summaryConditions } : {};
     const allDocs = await LeadModel.find(
-      {},
+      summaryFilter,
       "status dealAmount receivedAmount pendingAmount createdAt paymentDueDate"
     ).lean();
 
@@ -217,12 +255,10 @@ export class LeadService {
     let totalPending = 0;
     const statusCounts: Record<LeadStatus, number> = {
       new: 0,
-      contacted: 0,
       not_connected: 0,
       in_discussion: 0,
       converted: 0,
       not_interested: 0,
-      lapsed: 0,
       low_budget: 0,
       trust_issue: 0,
     };
@@ -288,7 +324,7 @@ export class LeadService {
   /**
    * Create a new Lead and record initial transaction in history
    */
-  static async createLead(input: CreateLeadInput): Promise<Lead> {
+  static async createLead(input: CreateLeadInput, changedBy?: string): Promise<Lead> {
     await connectDB();
 
     const dealAmount = input.dealAmount || 0;
@@ -314,7 +350,7 @@ export class LeadService {
       paymentStatus,
       services: input.services,
       notes: input.notes || "Lead created in system",
-      changedBy: assigned.name,
+      changedBy: changedBy || assigned.name || "Staff",
       timestamp: new Date().toISOString(),
     };
 
@@ -322,7 +358,14 @@ export class LeadService {
       initialHistoryItem.paymentDueDate = input.paymentDueDate;
     }
 
+    let orgId = input.organisationId;
+    if (!orgId) {
+      const defaultOrg = await OrganisationService.ensureDefaultOrganisation();
+      orgId = defaultOrg.id;
+    }
+
     const doc = await LeadModel.create({
+      organisationId: orgId,
       name: input.name.trim(),
       restaurantName: input.restaurantName.trim(),
       company: input.restaurantName.trim(),
@@ -331,7 +374,8 @@ export class LeadService {
       city: input.city.trim(),
       services: input.services || [],
       status: initialStatus,
-      source: input.source || "website",
+      source: input.source || "whatsapp",
+      adSource: input.adSource ? input.adSource.trim() : "",
       dealAmount,
       receivedAmount,
       pendingAmount,
@@ -354,7 +398,11 @@ export class LeadService {
    * Update lead and automatically append transition / transaction to history
    * Tracks: new -> in_discussion -> converted -> converted again -> etc.
    */
-  static async updateLead(id: string, updates: UpdateLeadInput): Promise<Lead | null> {
+  static async updateLead(
+    id: string,
+    updates: UpdateLeadInput,
+    changedBy?: string
+  ): Promise<Lead | null> {
     await connectDB();
 
     const lead = await LeadModel.findById(id);
@@ -387,6 +435,12 @@ export class LeadService {
       !updates.status
     ) {
       action = "payment_received";
+    } else if (
+      updates.assignedTo &&
+      updates.assignedTo.name !== lead.assignedTo?.name &&
+      !updates.status
+    ) {
+      action = "assigned";
     } else if (targetStatus === "converted") {
       if (previousStatus === "converted") {
         action = "re_converted";
@@ -395,8 +449,6 @@ export class LeadService {
       }
     } else if (targetStatus === "not_interested") {
       action = "not_interested";
-    } else if (targetStatus === "lapsed") {
-      action = "lapsed";
     } else if (targetStatus === "low_budget") {
       action = "low_budget";
     } else if (targetStatus === "trust_issue") {
@@ -438,9 +490,15 @@ export class LeadService {
           ? updates.workDone
             ? "Work marked as Done"
             : "Work marked as In Progress"
+          : action === "assigned" && updates.assignedTo
+          ? updates.assignedTo.name === "Unassigned"
+            ? "Lead unassigned"
+            : `Lead assigned to ${updates.assignedTo.name}${
+                updates.assignedTo.email ? ` (${updates.assignedTo.email})` : ""
+              }`
           : `Status changed from ${previousStatus} to ${targetStatus}`),
       reason: updates.notInterestedReason || lead.notInterestedReason,
-      changedBy: "Staff",
+      changedBy: changedBy || "Staff",
       timestamp: new Date(),
     };
 
@@ -469,6 +527,8 @@ export class LeadService {
     if (updates.trustIssueReason !== undefined) lead.trustIssueReason = updates.trustIssueReason;
     if (updates.trustIssueNotes !== undefined) lead.trustIssueNotes = updates.trustIssueNotes;
     if (updates.notes !== undefined) lead.notes = updates.notes;
+    if (updates.source !== undefined) lead.source = updates.source;
+    if (updates.adSource !== undefined) lead.adSource = updates.adSource.trim();
 
     if (updates.paymentDueDate !== undefined) {
       lead.paymentDueDate = updates.paymentDueDate
@@ -504,12 +564,19 @@ export class LeadService {
   /**
    * Compute comprehensive sales analytics across pipeline, revenue, services, channels & drop-offs
    */
-  static async getSalesAnalytics(timeRange: string = "all"): Promise<SalesAnalyticsData> {
+  static async getSalesAnalytics(
+    timeRange: string = "all",
+    organisationId?: string
+  ): Promise<SalesAnalyticsData> {
     await connectDB();
 
     const now = new Date();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const filter: any = {};
+
+    if (organisationId) {
+      filter.organisationId = organisationId;
+    }
 
     if (timeRange === "today") {
       const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
@@ -520,16 +587,33 @@ export class LeadService {
     } else if (timeRange === "month" || timeRange === "30d") {
       const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
       filter.createdAt = { $gte: start };
+    } else if (timeRange.includes("..")) {
+      const [startStr, endStr] = timeRange.split("..");
+      const [sy, sm, sd] = (startStr || "").split("-").map(Number);
+      const [ey, em, ed] = (endStr || "").split("-").map(Number);
+      if (!isNaN(sy) && !isNaN(sm) && !isNaN(sd) && !isNaN(ey) && !isNaN(em) && !isNaN(ed)) {
+        const start = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
+        const end = new Date(ey, em - 1, ed, 23, 59, 59, 999);
+        filter.createdAt = { $gte: start, $lte: end };
+      }
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(timeRange)) {
+      const [y, m, d] = timeRange.split("-").map(Number);
+      const start = new Date(y, m - 1, d, 0, 0, 0, 0);
+      const end = new Date(y, m - 1, d, 23, 59, 59, 999);
+      filter.createdAt = { $gte: start, $lte: end };
     }
 
     const docs = await LeadModel.find(filter).lean();
+    const convertedQuery: Record<string, unknown> = { status: "converted" };
+    if (organisationId) convertedQuery.organisationId = organisationId;
     const allConvertedDocs =
       timeRange === "all"
         ? docs
-        : await LeadModel.find({ status: "converted" }).lean();
+        : await LeadModel.find(convertedQuery).lean();
 
-    let challengeDocs = await ChallengeModel.find().sort({ createdAt: -1 }).lean();
-    if (challengeDocs.length === 0) {
+    const challengeQuery: Record<string, unknown> = organisationId ? { organisationId } : {};
+    let challengeDocs = await ChallengeModel.find(challengeQuery).sort({ createdAt: -1 }).lean();
+    if (challengeDocs.length === 0 && !organisationId) {
       const created = await ChallengeModel.create({
         title: CHALLENGE_CONFIG.title,
         target: CHALLENGE_CONFIG.target,
@@ -551,7 +635,9 @@ export class LeadService {
       })
     );
     const activeChallenge =
-      mappedChallenges.find((c) => c.isActive) || mappedChallenges[0];
+      mappedChallenges.find((c) => c.isActive) ||
+      mappedChallenges[0] ||
+      calculateChallengeProgress([]);
 
     let totalPipelineValue = 0;
     let totalReceived = 0;
@@ -559,7 +645,6 @@ export class LeadService {
     let overdueAmount = 0;
     let overdueCount = 0;
     let totalConverted = 0;
-    let totalLapsed = 0;
     let totalLowBudget = 0;
     let totalTrustIssue = 0;
     let totalNotInterested = 0;
@@ -584,11 +669,9 @@ export class LeadService {
 
     const sourceStats: Record<LeadSource, { leads: number; converted: number; revenue: number }> = {
       whatsapp: { leads: 0, converted: 0, revenue: 0 },
-      cold_call: { leads: 0, converted: 0, revenue: 0 },
       instagram: { leads: 0, converted: 0, revenue: 0 },
       website: { leads: 0, converted: 0, revenue: 0 },
-      referral: { leads: 0, converted: 0, revenue: 0 },
-      field_visit: { leads: 0, converted: 0, revenue: 0 },
+      other: { leads: 0, converted: 0, revenue: 0 },
     };
 
     const teamMap = new Map<string, {
@@ -598,7 +681,37 @@ export class LeadService {
       assignedCount: number;
       convertedCount: number;
       revenue: number;
+      received: number;
+      pending: number;
     }>();
+
+    if (organisationId) {
+      const orgMembers = await OrganizationMemberModel.find({
+        organisationId,
+        status: "Active",
+      })
+        .select("name email")
+        .lean();
+
+      for (const m of orgMembers) {
+        const key = (m.email || m.name).toLowerCase();
+        teamMap.set(key, {
+          name: m.name,
+          initials: m.name
+            .split(" ")
+            .map((p) => p[0])
+            .join("")
+            .toUpperCase()
+            .slice(0, 2) || "M",
+          email: m.email || "",
+          assignedCount: 0,
+          convertedCount: 0,
+          revenue: 0,
+          received: 0,
+          pending: 0,
+        });
+      }
+    }
 
     // 14 days timeline map
     const timelineMap = new Map<string, { newLeads: number; convertedLeads: number; revenueCollected: number }>();
@@ -620,7 +733,6 @@ export class LeadService {
       const isConverted = doc.status === "converted";
       if (isConverted) totalConverted++;
       if (doc.status === "in_discussion") activeDiscussions++;
-      if (doc.status === "lapsed") totalLapsed++;
       if (doc.status === "low_budget") totalLowBudget++;
       if (doc.status === "trust_issue") totalTrustIssue++;
       if (doc.status === "not_interested") totalNotInterested++;
@@ -660,13 +772,12 @@ export class LeadService {
       }
 
       // Sources breakdown
-      const src = (doc.source as LeadSource) || "website";
-      if (sourceStats[src]) {
-        sourceStats[src].leads++;
-        if (isConverted) {
-          sourceStats[src].converted++;
-          sourceStats[src].revenue += deal;
-        }
+      const src = (doc.source as LeadSource) || "whatsapp";
+      const bucket = sourceStats[src] ?? sourceStats.other;
+      bucket.leads++;
+      if (isConverted) {
+        bucket.converted++;
+        bucket.revenue += deal;
       }
 
       // Low budget tracking
@@ -701,16 +812,30 @@ export class LeadService {
       }
 
       // Team rep performance
-      const rep = doc.assignedTo || { name: "Aman Verma", initials: "AV", email: "aman@leadio.in" };
-      const repKey = rep.name || "Aman Verma";
+      const rep = doc.assignedTo;
+      const isUnassigned = !rep || !rep.name || rep.name === "Unassigned";
+      const repKey = isUnassigned
+        ? "unassigned"
+        : (rep.email || rep.name).toLowerCase();
       if (!teamMap.has(repKey)) {
+        const repName = isUnassigned ? "Unassigned" : rep.name;
         teamMap.set(repKey, {
-          name: repKey,
-          initials: rep.initials || repKey.slice(0, 2).toUpperCase(),
-          email: rep.email || "staff@leadio.in",
+          name: repName,
+          initials: isUnassigned
+            ? "--"
+            : rep.initials ||
+              repName
+                .split(" ")
+                .map((p: string) => p[0])
+                .join("")
+                .toUpperCase()
+                .slice(0, 2),
+          email: isUnassigned ? "" : rep.email || "",
           assignedCount: 0,
           convertedCount: 0,
           revenue: 0,
+          received: 0,
+          pending: 0,
         });
       }
       const t = teamMap.get(repKey)!;
@@ -718,6 +843,8 @@ export class LeadService {
       if (isConverted) {
         t.convertedCount++;
         t.revenue += deal;
+        t.received += rec;
+        t.pending += pend;
       }
     }
 
@@ -729,8 +856,8 @@ export class LeadService {
     overdueLeadsList.sort((a, b) => b.pendingAmount - a.pendingAmount);
 
     // Funnel calculation
-    const contactedCount = docs.filter((d) =>
-      ["contacted", "in_discussion", "converted", "lapsed", "low_budget", "trust_issue"].includes(d.status)
+    const engagedCount = docs.filter((d) =>
+      ["in_discussion", "converted", "low_budget", "trust_issue"].includes(d.status)
     ).length;
     const inDiscussionCount = activeDiscussions + totalConverted;
 
@@ -743,10 +870,10 @@ export class LeadService {
         color: "bg-sky-500",
       },
       {
-        stage: "contacted",
-        label: "Contacted & Pitched",
-        count: contactedCount,
-        pct: totalLeads > 0 ? Number(((contactedCount / totalLeads) * 100).toFixed(1)) : 0,
+        stage: "engaged",
+        label: "Engaged & Pitched",
+        count: engagedCount,
+        pct: totalLeads > 0 ? Number(((engagedCount / totalLeads) * 100).toFixed(1)) : 0,
         color: "bg-amber-500",
       },
       {
@@ -838,7 +965,6 @@ export class LeadService {
         overdueAmount,
         overdueCount,
         avgDealSize,
-        totalLapsed,
         totalLowBudget,
         totalTrustIssue,
         totalNotInterested,

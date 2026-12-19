@@ -1,0 +1,264 @@
+import mongoose from "mongoose";
+import { connectDB } from "@/lib/db";
+import { OrganisationModel, IOrganisationDocument } from "@/models/Organisation.model";
+import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
+import { LeadModel } from "@/models/Lead.model";
+import { ChallengeModel } from "@/models/Challenge.model";
+import {
+  CreateOrganisationInput,
+  Organisation,
+  UpdateOrganisationInput,
+} from "@/types/organisation";
+
+function slugify(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)+/g, "") || "org"
+  );
+}
+
+export class OrganisationService {
+  private static mapDoc(
+    doc: IOrganisationDocument | Record<string, unknown>,
+    role?: "Admin" | "Member"
+  ): Organisation {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = doc as any;
+    return {
+      id: d._id.toString(),
+      ownerId: d.ownerId,
+      name: d.name,
+      slug: d.slug,
+      logo: d.logo || "/logo.png",
+      email: d.email || "",
+      phone: d.phone || "",
+      website: d.website || "",
+      address: d.address || "",
+      isDefault: !!d.isDefault,
+      role,
+      createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : new Date().toISOString(),
+      updatedAt: d.updatedAt ? new Date(d.updatedAt).toISOString() : new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Ensures at least one default organisation exists for unauthenticated/legacy callers.
+   */
+  static async ensureDefaultOrganisation(): Promise<Organisation> {
+    await connectDB();
+    let defaultOrg = await OrganisationModel.findOne({ isDefault: true }).lean();
+    if (!defaultOrg) {
+      defaultOrg = await OrganisationModel.findOne().sort({ createdAt: 1 }).lean();
+    }
+
+    if (!defaultOrg) {
+      const created = await OrganisationModel.create({
+        name: "Leadio Agency",
+        slug: "leadio-agency",
+        logo: "/logo.png",
+        isDefault: true,
+      });
+      defaultOrg = created.toObject();
+    }
+
+    const defaultId = defaultOrg._id.toString();
+
+    await Promise.all([
+      LeadModel.updateMany(
+        {
+          $or: [
+            { organisationId: { $exists: false } },
+            { organisationId: null },
+            { organisationId: "" },
+          ],
+        },
+        { $set: { organisationId: defaultId } }
+      ),
+      ChallengeModel.updateMany(
+        {
+          $or: [
+            { organisationId: { $exists: false } },
+            { organisationId: null },
+            { organisationId: "" },
+          ],
+        },
+        { $set: { organisationId: defaultId } }
+      ),
+    ]);
+
+    return this.mapDoc(defaultOrg);
+  }
+
+  static async listOrganisations(userId?: string, email?: string): Promise<Organisation[]> {
+    await connectDB();
+    const cleanEmail = email?.trim().toLowerCase();
+
+    if (userId || cleanEmail) {
+      const memberFilter: Record<string, unknown>[] = [];
+      if (userId) memberFilter.push({ userId });
+      if (cleanEmail) memberFilter.push({ email: cleanEmail });
+
+      const memberships = await OrganizationMemberModel.find({
+        status: "Active",
+        $or: memberFilter,
+      })
+        .select("organisationId role")
+        .lean();
+
+      const roleByOrgId = new Map<string, "Admin" | "Member">();
+      for (const m of memberships) {
+        if (m.organisationId) {
+          roleByOrgId.set(
+            m.organisationId,
+            m.role === "Admin" ? "Admin" : "Member"
+          );
+        }
+      }
+
+      const memberOrgIds = memberships
+        .map((m) => m.organisationId)
+        .filter((id): id is string => Boolean(id) && mongoose.Types.ObjectId.isValid(id))
+        .map((id) => new mongoose.Types.ObjectId(id));
+
+      const orgOr: Record<string, unknown>[] = [];
+      if (userId) orgOr.push({ ownerId: userId });
+      if (memberOrgIds.length > 0) orgOr.push({ _id: { $in: memberOrgIds } });
+
+      if (orgOr.length === 0) return [];
+
+      const docs = await OrganisationModel.find({ $or: orgOr })
+        .sort({ isDefault: -1, createdAt: 1 })
+        .lean();
+      return docs.map((d) => {
+        const orgId = d._id.toString();
+        const role: "Admin" | "Member" =
+          userId && d.ownerId === userId
+            ? "Admin"
+            : roleByOrgId.get(orgId) || "Member";
+        return this.mapDoc(d, role);
+      });
+    }
+
+    await this.ensureDefaultOrganisation();
+    const docs = await OrganisationModel.find().sort({ isDefault: -1, createdAt: 1 }).lean();
+    return docs.map((d) => this.mapDoc(d, "Admin"));
+  }
+
+  static async getUserRoleInOrganisation(
+    organisationId: string,
+    userId?: string,
+    email?: string
+  ): Promise<"Admin" | "Member" | null> {
+    await connectDB();
+    if (!mongoose.Types.ObjectId.isValid(organisationId)) return null;
+
+    const org = await OrganisationModel.findById(organisationId)
+      .select("ownerId")
+      .lean();
+    if (!org) return null;
+    if (userId && org.ownerId === userId) return "Admin";
+
+    const cleanEmail = email?.trim().toLowerCase();
+    const memberFilter: Record<string, unknown>[] = [];
+    if (userId) memberFilter.push({ userId });
+    if (cleanEmail) memberFilter.push({ email: cleanEmail });
+    if (memberFilter.length === 0) return null;
+
+    const member = await OrganizationMemberModel.findOne({
+      organisationId,
+      status: "Active",
+      $or: memberFilter,
+    })
+      .select("role")
+      .lean();
+
+    if (!member) return null;
+    return member.role === "Admin" ? "Admin" : "Member";
+  }
+
+  static async getOrganisationById(id: string): Promise<Organisation | null> {
+    await connectDB();
+    const doc = await OrganisationModel.findById(id).lean();
+    return doc ? this.mapDoc(doc) : null;
+  }
+
+  static async createOrganisation(input: CreateOrganisationInput): Promise<Organisation> {
+    await connectDB();
+    const name = input.name.trim();
+    const baseSlug = slugify(name);
+    let slug = baseSlug;
+    let counter = 1;
+
+    while (await OrganisationModel.exists({ slug })) {
+      slug = `${baseSlug}-${counter++}`;
+    }
+
+    const created = await OrganisationModel.create({
+      ownerId: input.ownerId,
+      name,
+      slug,
+      logo: input.logo?.trim() || "/logo.png",
+      email: input.email?.trim().toLowerCase() || "",
+      phone: input.phone?.trim() || "",
+      website: input.website?.trim() || "",
+      address: input.address?.trim() || "",
+      isDefault: false,
+    });
+
+    return this.mapDoc(created);
+  }
+
+  static async updateOrganisation(
+    id: string,
+    input: UpdateOrganisationInput
+  ): Promise<Organisation | null> {
+    await connectDB();
+    const org = await OrganisationModel.findById(id);
+    if (!org) return null;
+
+    if (input.name !== undefined && input.name.trim()) {
+      org.name = input.name.trim();
+    }
+    if (input.logo !== undefined) {
+      org.logo = input.logo.trim() || "/logo.png";
+    }
+    if (input.email !== undefined) org.email = input.email.trim().toLowerCase();
+    if (input.phone !== undefined) org.phone = input.phone.trim();
+    if (input.website !== undefined) org.website = input.website.trim();
+    if (input.address !== undefined) org.address = input.address.trim();
+
+    await org.save();
+    return this.mapDoc(org);
+  }
+
+  static async deleteOrganisation(id: string): Promise<{ deleted: boolean; error?: string }> {
+    await connectDB();
+    const count = await OrganisationModel.countDocuments();
+    if (count <= 1) {
+      return { deleted: false, error: "Cannot delete the last remaining organisation." };
+    }
+
+    const org = await OrganisationModel.findById(id);
+    if (!org) {
+      return { deleted: false, error: "Organisation not found." };
+    }
+
+    await Promise.all([
+      LeadModel.deleteMany({ organisationId: id }),
+      ChallengeModel.deleteMany({ organisationId: id }),
+      OrganisationModel.findByIdAndDelete(id),
+    ]);
+
+    if (org.isDefault) {
+      const next = await OrganisationModel.findOne().sort({ createdAt: 1 });
+      if (next) {
+        next.isDefault = true;
+        await next.save();
+      }
+    }
+
+    return { deleted: true };
+  }
+}

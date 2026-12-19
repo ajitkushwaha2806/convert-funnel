@@ -1,6 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
-import { ClerkProvider } from "@clerk/nextjs";
+import { OrganisationProvider } from "@/contexts/organisation-context";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -8,6 +8,11 @@ const poppins = Poppins({
   weight: ["300", "400", "500", "600", "700", "800"],
   variable: "--font-poppins",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -67,20 +72,16 @@ export const metadata: Metadata = {
   },
 };
 
-const clerkPublishableKey =
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ||
-  "pk_test_ZXF1YWwtY295b3RlLTQ5ODAuY2xlcmsuYWNjb3VudHMuZGV2JA";
-
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider publishableKey={clerkPublishableKey}>
-      <html lang="en" className={poppins.variable} suppressHydrationWarning>
-        <body className="antialiased" suppressHydrationWarning>{children}</body>
-      </html>
-    </ClerkProvider>
+    <html lang="en" className={poppins.variable} suppressHydrationWarning>
+      <body className={`${poppins.className} font-sans antialiased`} suppressHydrationWarning>
+        <OrganisationProvider>{children}</OrganisationProvider>
+      </body>
+    </html>
   );
 }

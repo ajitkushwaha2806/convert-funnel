@@ -2,18 +2,17 @@
 
 import { useState } from "react";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { FloatingField } from "@/components/ui/floating-field";
 import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
 import { Lead } from "@/types/lead";
-import { Clock, PhoneOff } from "lucide-react";
+import { Clock, MessageSquare, PhoneOff } from "lucide-react";
 
 interface NotConnectedModalProps {
   lead: Lead | null;
@@ -106,40 +105,56 @@ function NotConnectedForm({
   };
 
   return (
-    <>
-      <DialogHeader>
-        <div className="flex items-center gap-2 text-purple-600">
-          <PhoneOff className="h-5 w-5" />
-          <DialogTitle>Call Not Connected • Set Callback Time</DialogTitle>
-        </div>
-        <DialogDescription>
-          Record outcome for{" "}
-          <span className="font-semibold text-foreground">{lead.name}</span> (
-          {lead.restaurantName}) and schedule when to call back.
-        </DialogDescription>
-      </DialogHeader>
+    <div className="flex flex-col justify-between h-full">
+      <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <SheetHeader className="text-left space-y-1 p-0">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 border border-primary/20 text-primary">
+              <PhoneOff className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <SheetTitle className="text-base font-bold text-slate-900 dark:text-zinc-100 leading-tight">
+                Call Not Connected
+              </SheetTitle>
+              <SheetDescription className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                {lead.restaurantName} ({lead.name})
+              </SheetDescription>
+            </div>
+          </div>
+        </SheetHeader>
 
-      <div className="space-y-4 py-2">
-        {/* Quick Reason Chips */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-foreground">
+        {/* Quick Reason Selector */}
+        <div className="space-y-2">
+          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Call Outcome / Reason
           </label>
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK_REASONS.map((r) => {
+          <div className="grid grid-cols-2 gap-2">
+            {QUICK_REASONS.map((r, idx) => {
               const isSelected = selectedReason === r;
+              const isLastOdd = idx === QUICK_REASONS.length - 1 && QUICK_REASONS.length % 2 === 1;
               return (
                 <button
                   key={r}
                   type="button"
                   onClick={() => setSelectedReason(r)}
-                  className={`text-xs px-2.5 py-1 rounded-md border font-medium transition-colors cursor-pointer ${
+                  className={`flex items-center justify-between gap-2 text-left text-xs px-3 py-2.5 rounded-md border font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                    isLastOdd ? "col-span-2" : ""
+                  } ${
                     isSelected
-                      ? "bg-purple-100 text-purple-900 border-purple-300 font-semibold dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800"
-                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800"
+                      ? "bg-primary/10 text-primary border-primary/40 font-semibold shadow-2xs"
+                      : "bg-white text-slate-700 border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/70 dark:bg-zinc-900 dark:text-slate-300 dark:border-zinc-800"
                   }`}
                 >
-                  {r}
+                  <span className="truncate">{r}</span>
+                  <span
+                    className={`size-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                      isSelected
+                        ? "border-primary bg-primary"
+                        : "border-slate-300 dark:border-zinc-600"
+                    }`}
+                  >
+                    {isSelected && <span className="size-1.5 rounded-full bg-white" />}
+                  </span>
                 </button>
               );
             })}
@@ -147,56 +162,44 @@ function NotConnectedForm({
         </div>
 
         {/* Follow-up Date and Time Pickers */}
-        <div className="space-y-2 rounded-xl border border-purple-200/80 bg-purple-50/30 p-3.5 dark:bg-purple-950/20 dark:border-purple-800/80">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-purple-600" />
-              Next Callback Follow-up Schedule
-            </span>
+        <div className="space-y-3 rounded-md border border-slate-200/80 bg-slate-50/60 p-3.5 dark:bg-zinc-900/50 dark:border-zinc-800">
+          <span className="text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 text-primary" />
+            <span>Callback Follow-up Schedule</span>
+          </span>
+
+          {/* Quick preset time chips (single 4-column row) */}
+          <div className="grid grid-cols-4 gap-1.5">
+            {[
+              { id: "1h" as const, label: "In 1 Hr", matchDate: "", matchTime: "" },
+              { id: "today5pm" as const, label: "Today 5 PM", matchDate: todayStr, matchTime: "17:00" },
+              { id: "today7pm" as const, label: "Today 7 PM", matchDate: todayStr, matchTime: "19:00" },
+              { id: "tom11am" as const, label: "Tom 11 AM", matchDate: "", matchTime: "11:00" },
+            ].map((preset) => {
+              const isPresetActive =
+                preset.matchDate
+                  ? date === preset.matchDate && time === preset.matchTime
+                  : preset.id === "tom11am" && date !== todayStr && time === "11:00";
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => setQuickTime(preset.id)}
+                  className={`text-[11px] py-1.5 px-1 rounded-md border font-semibold cursor-pointer transition-all text-center whitespace-nowrap focus:outline-none ${
+                    isPresetActive
+                      ? "bg-primary/10 text-primary border-primary/40 shadow-2xs"
+                      : "border-slate-200/90 bg-white hover:border-primary/40 hover:text-primary text-slate-700 dark:bg-zinc-900 dark:border-zinc-700 dark:text-zinc-300"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Quick preset time chips */}
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            <button
-              type="button"
-              onClick={() => setQuickTime("1h")}
-              className="text-[11px] px-2 py-0.5 rounded-full border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 font-semibold cursor-pointer dark:bg-slate-900 dark:border-purple-800 dark:text-purple-300"
-            >
-              ⚡ In 1 Hour
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickTime("today5pm")}
-              className="text-[11px] px-2 py-0.5 rounded-full border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 font-semibold cursor-pointer dark:bg-slate-900 dark:border-purple-800 dark:text-purple-300"
-            >
-              Today at 5:00 PM
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickTime("today7pm")}
-              className="text-[11px] px-2 py-0.5 rounded-full border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 font-semibold cursor-pointer dark:bg-slate-900 dark:border-purple-800 dark:text-purple-300"
-            >
-              Today at 7:00 PM
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickTime("tom11am")}
-              className="text-[11px] px-2 py-0.5 rounded-full border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 font-semibold cursor-pointer dark:bg-slate-900 dark:border-purple-800 dark:text-purple-300"
-            >
-              Tomorrow 11:00 AM
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickTime("tom4pm")}
-              className="text-[11px] px-2 py-0.5 rounded-full border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 font-semibold cursor-pointer dark:bg-slate-900 dark:border-purple-800 dark:text-purple-300"
-            >
-              Tomorrow 4:00 PM
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1.5">
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
             <div>
-              <label className="text-[10px] uppercase font-bold text-slate-500 block mb-1">
+              <label className="text-[10.5px] uppercase font-bold text-slate-400 block mb-1">
                 Follow-up Date
               </label>
               <DatePicker
@@ -207,7 +210,7 @@ function NotConnectedForm({
             </div>
 
             <div>
-              <label className="text-[10px] uppercase font-bold text-slate-500 block mb-1">
+              <label className="text-[10.5px] uppercase font-bold text-slate-400 block mb-1">
                 Follow-up Time
               </label>
               <TimePicker
@@ -219,32 +222,33 @@ function NotConnectedForm({
         </div>
 
         {/* Optional Notes */}
-        <div className="space-y-1">
-          <label className="text-xs font-semibold text-foreground">
-            Additional Talk / Follow-up Note (Optional)
-          </label>
-          <Input
-            placeholder="e.g. In meeting right now, told to ping after 5 PM"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            className="h-8 text-xs"
-          />
-        </div>
+        <FloatingField
+          label="Follow-up Note (Optional)"
+          placeholder="e.g. In meeting, ping after 5 PM"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          icon={MessageSquare}
+        />
       </div>
 
-      <DialogFooter className="gap-2 sm:gap-0">
-        <Button variant="outline" onClick={onClose} size="sm">
-          Cancel
+      <div className="border-t border-slate-200/70 dark:border-zinc-800 p-4 sm:px-6 bg-white dark:bg-zinc-900 grid grid-cols-2 gap-3 shrink-0">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onClose}
+          className="h-10 text-xs font-semibold cursor-pointer rounded-md"
+        >
+          Close
         </Button>
         <Button
+          type="button"
           onClick={handleSave}
-          size="sm"
-          className="bg-purple-600 hover:bg-purple-700 text-white font-semibold cursor-pointer shadow-sm shadow-purple-600/25"
+          className="h-10 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer rounded-md"
         >
-          Schedule Follow-up & Save
+          Save Callback
         </Button>
-      </DialogFooter>
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -257,15 +261,18 @@ export function NotConnectedModal({
   if (!lead) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
+    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-[440px] p-0 flex flex-col justify-between bg-white dark:bg-zinc-900"
+      >
         <NotConnectedForm
           key={lead.id}
           lead={lead}
           onClose={onClose}
           onConfirm={onConfirm}
         />
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

@@ -96,6 +96,15 @@ function getStepInfo(item: LeadHistoryItem, stepNumber: number) {
         description: item.notes || "Service delivery marked as completed.",
         dotClass: "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20",
       };
+    case "assigned":
+      return {
+        stepBadge: `Step ${stepNumber}`,
+        title: item.notes || "Lead Assignment Updated",
+        tag: "Assigned",
+        tagClass: "bg-primary/10 text-primary border-primary/25",
+        description: item.notes || "Lead assignment updated.",
+        dotClass: "border-primary bg-primary/10 ring-2 ring-primary/20",
+      };
     case "status_change":
     default:
       return {

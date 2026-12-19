@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
 export interface IChallengeDocument extends Document {
+  organisationId?: string;
   title: string;
   target: number;
   startDate: Date;
@@ -12,6 +13,7 @@ export interface IChallengeDocument extends Document {
 
 const ChallengeSchema = new Schema<IChallengeDocument>(
   {
+    organisationId: { type: String, index: true },
     title: { type: String, required: true, trim: true },
     target: { type: Number, required: true, min: 1 },
     startDate: { type: Date, required: true },

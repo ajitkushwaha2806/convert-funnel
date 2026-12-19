@@ -7,12 +7,14 @@ import { CHALLENGE_CONFIG } from "@/helpers/challenge.helper";
  * GET /api/challenges
  * Returns all saved challenges (creates default 14–21 Dec sprint if none exist)
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     await connectDB();
-    let challenges = await ChallengeModel.find().sort({ createdAt: -1 }).lean();
+    const organisationId = request.nextUrl.searchParams.get("organisationId") || undefined;
+    const query = organisationId ? { organisationId } : {};
+    let challenges = await ChallengeModel.find(query).sort({ createdAt: -1 }).lean();
 
-    if (challenges.length === 0) {
+    if (challenges.length === 0 && !organisationId) {
       const created = await ChallengeModel.create({
         title: CHALLENGE_CONFIG.title,
         target: CHALLENGE_CONFIG.target,
@@ -51,6 +53,7 @@ export async function POST(request: NextRequest) {
     const target = Number(body.target);
     const startDateStr = body.startDate;
     const endDateStr = body.endDate;
+    const organisationId = body.organisationId ? String(body.organisationId) : undefined;
 
     if (!title || !target || target <= 0 || !startDateStr || !endDateStr) {
       return NextResponse.json(
@@ -68,9 +71,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await ChallengeModel.updateMany({}, { $set: { isActive: false } });
+    const scopeFilter = organisationId ? { organisationId } : {};
+    await ChallengeModel.updateMany(scopeFilter, { $set: { isActive: false } });
 
     const created = await ChallengeModel.create({
+      organisationId,
       title,
       target,
       startDate,
@@ -103,13 +108,14 @@ export async function PATCH(request: NextRequest) {
   try {
     await connectDB();
     const body = await request.json();
-    const { id } = body;
+    const { id, organisationId } = body;
 
     if (!id) {
       return NextResponse.json({ error: "Challenge ID is required" }, { status: 400 });
     }
 
-    await ChallengeModel.updateMany({}, { $set: { isActive: false } });
+    const scopeFilter = organisationId ? { organisationId } : {};
+    await ChallengeModel.updateMany(scopeFilter, { $set: { isActive: false } });
     const updated = await ChallengeModel.findByIdAndUpdate(
       id,
       { $set: { isActive: true } },

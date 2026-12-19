@@ -165,12 +165,12 @@ export function DatePicker({
         <button
           type="button"
           className={cn(
-            "flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/80 text-left w-full",
+            "flex items-center gap-2 px-3 py-1.5 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/80 text-left w-full",
             !value && "text-slate-400 dark:text-slate-500",
             className
           )}
         >
-          <CalendarIcon className="h-3.5 w-3.5 text-indigo-600 shrink-0 dark:text-indigo-400" />
+          <CalendarIcon className="h-3.5 w-3.5 text-primary shrink-0" />
           <span className="truncate flex-1 font-semibold">
             {value ? formatDateDisplay(value) : placeholder}
           </span>
@@ -178,7 +178,7 @@ export function DatePicker({
       </PopoverTrigger>
       <PopoverContent
         align={align}
-        className="w-[295px] sm:w-[310px] p-3.5 shadow-xl rounded-2xl border border-slate-200/90 dark:border-slate-800 z-50 bg-white dark:bg-slate-900"
+        className="w-[295px] sm:w-[310px] p-3.5 shadow-xl rounded-md border border-slate-200/90 dark:border-slate-800 z-50 bg-white dark:bg-slate-900"
       >
         {/* Quick Presets */}
         {showPresets && (
@@ -186,28 +186,28 @@ export function DatePicker({
             <button
               type="button"
               onClick={() => setPresetDate(0)}
-              className="text-[11px] py-1 px-1 rounded-md font-semibold text-center whitespace-nowrap bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 transition-colors cursor-pointer dark:bg-slate-800 dark:text-slate-300"
+              className="text-[11px] py-1 px-1 rounded-md font-semibold text-center whitespace-nowrap bg-slate-100 hover:bg-primary/10 hover:text-primary text-slate-700 transition-colors cursor-pointer dark:bg-slate-800 dark:text-slate-300"
             >
               Today
             </button>
             <button
               type="button"
               onClick={() => setPresetDate(1)}
-              className="text-[11px] py-1 px-1 rounded-md font-semibold text-center whitespace-nowrap bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 transition-colors cursor-pointer dark:bg-slate-800 dark:text-slate-300"
+              className="text-[11px] py-1 px-1 rounded-md font-semibold text-center whitespace-nowrap bg-slate-100 hover:bg-primary/10 hover:text-primary text-slate-700 transition-colors cursor-pointer dark:bg-slate-800 dark:text-slate-300"
             >
               Tomorrow
             </button>
             <button
               type="button"
               onClick={() => setPresetDate(2)}
-              className="text-[11px] py-1 px-1 rounded-md font-semibold text-center whitespace-nowrap bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 transition-colors cursor-pointer dark:bg-slate-800 dark:text-slate-300"
+              className="text-[11px] py-1 px-1 rounded-md font-semibold text-center whitespace-nowrap bg-slate-100 hover:bg-primary/10 hover:text-primary text-slate-700 transition-colors cursor-pointer dark:bg-slate-800 dark:text-slate-300"
             >
               +2 Days
             </button>
             <button
               type="button"
               onClick={() => setPresetDate(7)}
-              className="text-[11px] py-1 px-1 rounded-md font-semibold text-center whitespace-nowrap bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 transition-colors cursor-pointer dark:bg-slate-800 dark:text-slate-300"
+              className="text-[11px] py-1 px-1 rounded-md font-semibold text-center whitespace-nowrap bg-slate-100 hover:bg-primary/10 hover:text-primary text-slate-700 transition-colors cursor-pointer dark:bg-slate-800 dark:text-slate-300"
             >
               +1 Week
             </button>
@@ -264,12 +264,12 @@ export function DatePicker({
                   setIsOpen(false);
                 }}
                 className={cn(
-                  "h-8 w-8 rounded-lg text-xs font-medium transition-all flex items-center justify-center cursor-pointer mx-auto relative",
+                  "h-8 w-8 rounded-md text-xs font-medium transition-all flex items-center justify-center cursor-pointer mx-auto relative",
                   !item.isCurrentMonth && "text-slate-300 dark:text-slate-600",
                   item.isCurrentMonth && "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800",
-                  isToday && !isSelected && "border border-indigo-500 font-bold text-indigo-600 dark:text-indigo-400",
+                  isToday && !isSelected && "border border-primary font-bold text-primary",
                   isSelected &&
-                    "bg-indigo-600 text-white font-bold hover:bg-indigo-700 shadow-sm shadow-indigo-600/30"
+                    "bg-primary text-primary-foreground font-bold hover:bg-primary/90 shadow-2xs"
                 )}
               >
                 {item.day}
@@ -293,7 +293,7 @@ export function DatePicker({
           <button
             type="button"
             onClick={() => setPresetDate(0)}
-            className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer dark:text-indigo-400"
+            className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
           >
             Select Today
           </button>
@@ -367,11 +367,11 @@ export function TimePicker({
         <button
           type="button"
           className={cn(
-            "flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/80 text-left w-full",
+            "flex items-center gap-2 px-3 py-1.5 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/80 text-left w-full",
             className
           )}
         >
-          <Clock className="h-3.5 w-3.5 text-indigo-600 shrink-0 dark:text-indigo-400" />
+          <Clock className="h-3.5 w-3.5 text-primary shrink-0" />
           <span className="truncate flex-1 font-semibold font-mono">
             {formatTimeDisplay(value || "17:00")}
           </span>
@@ -379,9 +379,9 @@ export function TimePicker({
       </PopoverTrigger>
       <PopoverContent
         align={align}
-        className="w-[260px] p-3 shadow-xl rounded-2xl border border-slate-200/90 dark:border-slate-800 z-50 bg-white dark:bg-slate-900"
+        className="w-[272px] p-3 shadow-xl rounded-md border border-slate-200/90 dark:border-slate-800 z-50 bg-white dark:bg-slate-900"
       >
-        <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+        <div className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2">
           Quick Preset Times
         </div>
         <div className="grid grid-cols-3 gap-1.5 mb-3">
@@ -396,10 +396,10 @@ export function TimePicker({
                   setIsOpen(false);
                 }}
                 className={cn(
-                  "px-2 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center",
+                  "px-2 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer text-center border",
                   isSelected
-                    ? "bg-indigo-600 text-white shadow-xs shadow-indigo-600/30"
-                    : "bg-slate-50 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-300"
+                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                    : "bg-slate-50 text-slate-700 border-slate-200/70 hover:bg-primary/10 hover:text-primary hover:border-primary/30 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
                 )}
               >
                 {p.label}
@@ -408,63 +408,78 @@ export function TimePicker({
           })}
         </div>
 
-        {/* Custom Hour / Minute selector */}
-        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
-            <span className="text-[11px] font-bold text-slate-500">Hour:</span>
-            <select
-              value={hour12}
-              onChange={(e) => handleHourChange(Number(e.target.value))}
-              className="h-7 text-xs font-bold rounded-md border border-slate-200 bg-white px-1.5 dark:bg-slate-800 dark:border-slate-700 cursor-pointer"
-            >
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((h) => (
-                <option key={h} value={h}>
-                  {h}
-                </option>
-              ))}
-            </select>
-          </div>
+        {/* Custom Hour / Minute stepper & AM/PM */}
+        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            {/* Hour Stepper */}
+            <div className="flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 p-0.5">
+              <button
+                type="button"
+                onClick={() => handleHourChange(hour12 === 1 ? 12 : hour12 - 1)}
+                className="h-6 w-6 rounded text-xs font-bold text-slate-600 hover:bg-white hover:text-primary cursor-pointer"
+                aria-label="Decrease hour"
+              >
+                −
+              </button>
+              <span className="w-6 text-center text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                {hour12}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleHourChange(hour12 === 12 ? 1 : hour12 + 1)}
+                className="h-6 w-6 rounded text-xs font-bold text-slate-600 hover:bg-white hover:text-primary cursor-pointer"
+                aria-label="Increase hour"
+              >
+                +
+              </button>
+            </div>
 
-          <div className="flex items-center gap-1">
-            <span className="text-[11px] font-bold text-slate-500">Min:</span>
-            <select
-              value={minutes}
-              onChange={(e) => updateTime(hours, Number(e.target.value))}
-              className="h-7 text-xs font-bold rounded-md border border-slate-200 bg-white px-1.5 dark:bg-slate-800 dark:border-slate-700 cursor-pointer"
-            >
+            {/* Minute Pills */}
+            <div className="flex rounded-md border border-slate-200 overflow-hidden dark:border-slate-700">
               {[0, 15, 30, 45].map((m) => (
-                <option key={m} value={m}>
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => updateTime(hours, m)}
+                  className={cn(
+                    "px-1.5 py-1 text-[10.5px] font-bold cursor-pointer transition-colors tabular-nums",
+                    minutes === m
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300"
+                  )}
+                >
                   {String(m).padStart(2, "0")}
-                </option>
+                </button>
               ))}
-            </select>
-          </div>
+            </div>
 
-          <div className="flex rounded-md border border-slate-200 overflow-hidden dark:border-slate-700">
-            <button
-              type="button"
-              onClick={() => handlePeriodToggle("AM")}
-              className={cn(
-                "px-2 py-1 text-[10px] font-bold cursor-pointer transition-colors",
-                period === "AM"
-                  ? "bg-indigo-600 text-white"
-                  : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300"
-              )}
-            >
-              AM
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePeriodToggle("PM")}
-              className={cn(
-                "px-2 py-1 text-[10px] font-bold cursor-pointer transition-colors",
-                period === "PM"
-                  ? "bg-indigo-600 text-white"
-                  : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300"
-              )}
-            >
-              PM
-            </button>
+            {/* AM / PM */}
+            <div className="flex rounded-md border border-slate-200 overflow-hidden dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => handlePeriodToggle("AM")}
+                className={cn(
+                  "px-2 py-1 text-[10px] font-bold cursor-pointer transition-colors",
+                  period === "AM"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300"
+                )}
+              >
+                AM
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePeriodToggle("PM")}
+                className={cn(
+                  "px-2 py-1 text-[10px] font-bold cursor-pointer transition-colors",
+                  period === "PM"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300"
+                )}
+              >
+                PM
+              </button>
+            </div>
           </div>
         </div>
       </PopoverContent>

@@ -10,17 +10,21 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { DEFAULT_COLUMNS, QUICK_STATUS_TABS } from "./constants/lead-table.constants";
+import { DEFAULT_COLUMNS, QUICK_STATUS_TABS, formatINR } from "./constants/lead-table.constants";
+import { MapPin, PhoneCall } from "lucide-react";
 import { useLeadTable } from "./hooks/use-lead-table";
 import { LeadTableHeaderCell } from "./components/lead-table-header-cell";
 import {
+  AssignableMember,
   LeadActionsCell,
+  LeadAssignCell,
   LeadContactCell,
   LeadDateCell,
   LeadDealAmountCell,
   LeadDueDateCell,
   LeadPaymentCell,
   LeadServicesCell,
+  LeadSourceCell,
   LeadStatusCell,
   StatusSolidIcon,
 } from "./components/lead-table-cell-renderers";
@@ -39,6 +43,7 @@ import { EditLeadModal } from "./components/edit-lead-modal";
 import { LeadDetailSheet } from "./components/lead-detail-sheet";
 import { DateStripBar } from "./components/date-strip-bar";
 import { Lead, LeadApiResponse, LeadStatus } from "@/types/lead";
+import { useOrganisation } from "@/contexts/organisation-context";
 
 interface LeadTableProps {
   onLeadAction?: (action: string, lead: Lead) => void;
@@ -48,6 +53,8 @@ interface LeadTableProps {
 }
 
 export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAddLead }: LeadTableProps) {
+  const { activeOrgId, activeOrg } = useOrganisation();
+  const isAdmin = activeOrg?.role !== "Member";
   const {
     data,
     pagination,
@@ -81,7 +88,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     updateLead,
     deleteLead,
     refetch,
-  } = useLeadTable();
+  } = useLeadTable(activeOrgId);
 
   // Modals state
   const [activeModalLead, setActiveModalLead] = useState<Lead | null>(null);
@@ -128,10 +135,70 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   // Filter columns based on visibility preferences
   const activeColumns = useMemo(() => {
     return DEFAULT_COLUMNS.filter((col) => {
+      if ((col.id === "assignedTo" || col.id === "actions" || col.id === "source") && !isAdmin) {
+        return false;
+      }
       if (col.id === "select" || col.id === "actions") return true;
       return visibleColumnIds.has(col.id);
     });
-  }, [visibleColumnIds]);
+  }, [visibleColumnIds, isAdmin]);
+
+  const [assignableMembers, setAssignableMembers] = useState<AssignableMember[]>([]);
+
+  useEffect(() => {
+    if (!activeOrgId || !isAdmin) {
+      setAssignableMembers([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/organisations/members?organisationId=${encodeURIComponent(activeOrgId)}&assignable=true`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.members) return;
+        const active = (json.members as Array<{ id: string; name: string; email: string; status: string }>)
+          .filter((m) => m.status === "Active")
+          .map((m) => ({
+            id: m.id,
+            name: m.name,
+            email: m.email,
+            initials: m.name
+              .split(" ")
+              .map((p) => p[0])
+              .join("")
+              .toUpperCase()
+              .slice(0, 2) || "M",
+          }));
+        setAssignableMembers(active);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeOrgId, isAdmin]);
+
+  const handleAssignLead = async (lead: Lead, member: AssignableMember) => {
+    await updateLead(lead.id, { assignedTo: member });
+  };
+
+  const handleBulkAssign = async (member: AssignableMember) => {
+    if (selectedIds.size === 0) return;
+    try {
+      const res = await fetch("/api/leads/batch", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: Array.from(selectedIds),
+          assignedTo: member,
+        }),
+      });
+      if (res.ok) {
+        clearSelection();
+        refetch();
+      }
+    } catch (err) {
+      console.error("Bulk assign error:", err);
+    }
+  };
 
   const handleStatusChangeRequest = (newStatus: LeadStatus, lead: Lead) => {
     if (newStatus === "converted") {
@@ -283,6 +350,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         if (statusFilter !== "all") queryParams.status = statusFilter;
         if (serviceFilter !== "all") queryParams.service = serviceFilter;
         if (selectedDate) queryParams.selectedDate = selectedDate;
+        if (activeOrgId) queryParams.organisationId = activeOrgId;
 
         const qs = new URLSearchParams(queryParams).toString();
         const res = await fetch(`/api/leads?${qs}`);
@@ -315,7 +383,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
 
   return (
     <>
-      <div className="flex flex-col w-full rounded-2xl border border-slate-200/80 bg-white text-slate-900 shadow-xs overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+      <div className="flex flex-col w-full rounded-md border border-slate-200/80 bg-white text-slate-900 shadow-xs overflow-hidden dark:bg-slate-900 dark:border-slate-800">
         {/* Toolbar (Search & Primary Filters) on top */}
         <LeadTableToolbar
           searchInput={searchInput}
@@ -331,6 +399,8 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           selectedCount={selectedIds.size}
           onClearSelection={clearSelection}
           onExport={handleExport}
+          assignableMembers={assignableMembers}
+          onBulkAssign={isAdmin ? handleBulkAssign : undefined}
         />
 
         {/* Combined Single Row Below Search: Status Tabs + Date Filters */}
@@ -355,10 +425,10 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                     }
                     setPage(1);
                   }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
                     isActive
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-xs shadow-indigo-600/25"
-                      : "bg-white text-slate-700 border-slate-200/90 hover:text-indigo-600 hover:border-slate-300 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300"
+                      ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                      : "bg-white text-slate-700 border-slate-200/90 hover:text-primary hover:border-slate-300 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300"
                   }`}
                 >
                   {tab.value !== "all" && (
@@ -407,8 +477,168 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           </div>
         )}
 
-        {/* Table Container */}
-        <div className="relative w-full overflow-x-auto">
+        {/* Mobile App Card List (< md) */}
+        <div className="md:hidden">
+          {isLoading ? (
+            <div className="p-2.5 space-y-2.5 bg-slate-50/40 dark:bg-zinc-950/40">
+              {Array.from({ length: Math.min(pageSize, 5) }).map((_, i) => (
+                <div
+                  key={`mob-skel-${i}`}
+                  className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 space-y-2.5 animate-pulse"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1.5 flex-1">
+                      <div className="h-4 w-36 rounded bg-slate-200/80 dark:bg-zinc-800" />
+                      <div className="h-3 w-44 rounded bg-slate-200/60 dark:bg-zinc-800/80" />
+                    </div>
+                    <div className="h-7 w-7 rounded-md bg-slate-200/70 dark:bg-zinc-800" />
+                  </div>
+                  <div className="flex gap-1.5">
+                    <div className="h-5 w-24 rounded-md bg-slate-200/70 dark:bg-zinc-800" />
+                    <div className="h-5 w-20 rounded-md bg-slate-200/60 dark:bg-zinc-800" />
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-zinc-800">
+                    <div className="h-7 w-28 rounded-md bg-slate-200/80 dark:bg-zinc-800" />
+                    <div className="h-7 w-28 rounded-md bg-slate-200/70 dark:bg-zinc-800" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : data.length === 0 ? (
+            <LeadTableEmpty
+              hasFilters={hasActiveFilters}
+              onReset={resetFilters}
+              onAddLead={onAddLead}
+            />
+          ) : (
+            <div className="p-2.5 space-y-2.5 bg-slate-50/40 dark:bg-zinc-950/40">
+              {data.map((lead) => {
+                const isSelected = selectedIds.has(lead.id);
+                return (
+                  <div
+                    key={lead.id}
+                    onClick={() => handleRowClick(lead)}
+                    className={`rounded-md border p-3.5 bg-white dark:bg-zinc-900 shadow-2xs transition-all active:scale-[0.99] cursor-pointer space-y-2.5 ${
+                      isSelected
+                        ? "border-primary/50 bg-primary/[0.02]"
+                        : "border-slate-200/80 dark:border-zinc-800"
+                    }`}
+                  >
+                    {/* Card Top: Checkbox + Restaurant & Owner + Actions */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                        <div
+                          className="pt-0.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={() => toggleRowSelection(lead.id)}
+                            aria-label={`Select ${lead.restaurantName}`}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
+                            {lead.restaurantName}
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 truncate">
+                            <span className="truncate font-medium text-slate-600 dark:text-zinc-300">
+                              {lead.name}
+                            </span>
+                            {lead.city && (
+                              <>
+                                <span>•</span>
+                                <span className="inline-flex items-center gap-0.5 truncate">
+                                  <MapPin className="h-2.5 w-2.5 shrink-0 text-slate-400" />
+                                  {lead.city}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {isAdmin && (
+                        <div
+                          className="shrink-0 -mr-1 -mt-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <LeadActionsCell lead={lead} onAction={handleLeadAction} />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Phone & Services & Admin Source */}
+                    <div className="flex flex-wrap items-center gap-1.5 pl-6">
+                      {lead.phone && (
+                        <a
+                          href={`tel:${lead.phone.replace(/\s+/g, "")}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-semibold border border-primary/20"
+                        >
+                          <PhoneCall className="h-2.5 w-2.5" />
+                          <span>{lead.phone}</span>
+                        </a>
+                      )}
+                      {isAdmin && (
+                        <LeadSourceCell source={lead.source} adSource={lead.adSource} />
+                      )}
+                      {lead.services && lead.services.length > 0 && (
+                        <div
+                          className="flex flex-wrap items-center gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <LeadServicesCell services={lead.services} />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Deal / Payment summary (when present) */}
+                    {(lead.dealAmount > 0 || lead.status === "converted") && (
+                      <div className="ml-6 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/50 text-[11px]">
+                        <span className="font-semibold text-emerald-900 dark:text-emerald-200">
+                          Deal: {formatINR(lead.dealAmount)}
+                        </span>
+                        <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                          Rec: {formatINR(lead.receivedAmount)}
+                        </span>
+                        {lead.pendingAmount > 0 && (
+                          <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                            Due: {formatINR(lead.pendingAmount)}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Bottom Controls: Status + Assign */}
+                    <div
+                      className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800 pl-6"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <LeadStatusCell
+                        lead={lead}
+                        onChangeStatus={handleStatusChangeRequest}
+                        onLogTalk={async (id, updates) => {
+                          await updateLead(id, updates);
+                        }}
+                      />
+                      {isAdmin && (
+                        <LeadAssignCell
+                          lead={lead}
+                          members={assignableMembers}
+                          onAssign={handleAssignLead}
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Table Container (>= md) */}
+        <div className="hidden md:block relative w-full overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -462,19 +692,6 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                   rowCount={pageSize}
                   columnCount={activeColumns.length}
                 />
-              ) : data.length === 0 ? (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell
-                    colSpan={activeColumns.length}
-                    className="h-64 text-center p-0"
-                  >
-                    <LeadTableEmpty
-                      hasFilters={hasActiveFilters}
-                      onReset={resetFilters}
-                      onAddLead={onAddLead}
-                    />
-                  </TableCell>
-                </TableRow>
               ) : (
                 data.map((lead) => {
                   const isSelected = selectedIds.has(lead.id);
@@ -561,6 +778,28 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                                 <LeadDateCell date={lead.createdAt} />
                               </TableCell>
                             );
+                          case "source":
+                            return (
+                              <TableCell key="source">
+                                <LeadSourceCell
+                                  source={lead.source}
+                                  adSource={lead.adSource}
+                                />
+                              </TableCell>
+                            );
+                          case "assignedTo":
+                            return (
+                              <TableCell
+                                key="assignedTo"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <LeadAssignCell
+                                  lead={lead}
+                                  members={assignableMembers}
+                                  onAssign={handleAssignLead}
+                                />
+                              </TableCell>
+                            );
                           case "actions":
                             return (
                               <TableCell
@@ -584,6 +823,14 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
               )}
             </TableBody>
           </Table>
+
+          {!isLoading && data.length === 0 && (
+            <LeadTableEmpty
+              hasFilters={hasActiveFilters}
+              onReset={resetFilters}
+              onAddLead={onAddLead}
+            />
+          )}
         </div>
 
         {/* Pagination Footer */}

@@ -16,7 +16,7 @@ import {
   DEFAULT_SORT,
 } from "../constants/lead-table.constants";
 
-export function useLeadTable() {
+export function useLeadTable(organisationId?: string) {
   const [page, setPage] = useState<number>(DEFAULT_PAGINATION.page);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGINATION.pageSize);
   const [searchInput, setSearchInput] = useState<string>("");
@@ -59,8 +59,13 @@ export function useLeadTable() {
     return () => clearTimeout(handler);
   }, [searchInput]);
 
-  // Fetch leads when query parameters change
+  // Fetch leads when query parameters change (wait until active organisation is loaded)
   useEffect(() => {
+    if (!organisationId) {
+      setIsLoading(true);
+      return;
+    }
+
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -75,6 +80,7 @@ export function useLeadTable() {
       sortOrder,
     };
 
+    if (organisationId) queryParams.organisationId = organisationId;
     if (debouncedSearch) queryParams.search = debouncedSearch;
     if (statusFilter !== "all") queryParams.status = statusFilter;
     if (serviceFilter !== "all") queryParams.service = serviceFilter;
@@ -123,6 +129,7 @@ export function useLeadTable() {
     sourceFilter,
     selectedDate,
     fetchTrigger,
+    organisationId,
   ]);
 
   const toggleSort = useCallback((columnKey: string) => {

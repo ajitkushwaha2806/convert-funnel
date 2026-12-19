@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
+import { LeadModel } from "@/models/Lead.model";
 import { LeadService } from "@/services/lead.service";
+import { getSessionFromCookies } from "@/lib/auth-session";
 import { CreateLeadInput } from "@/types/lead";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "POST, PATCH, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
@@ -83,6 +86,77 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     console.error("POST /api/leads/batch error:", error);
     const message = error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500, headers: corsHeaders });
+  }
+}
+
+/**
+ * PATCH /api/leads/batch
+ * Bulk-assign selected leads to a team member (or Unassigned)
+ */
+export async function PATCH(request: NextRequest) {
+  try {
+    await connectDB();
+    const body = await request.json();
+    const ids: string[] = Array.isArray(body.ids) ? body.ids : [];
+    const assignedTo = body.assignedTo;
+
+    if (ids.length === 0 || !assignedTo || typeof assignedTo.name !== "string") {
+      return NextResponse.json(
+        { error: "ids array and assignedTo are required" },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
+    const validObjectIds = ids
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .map((id) => new mongoose.Types.ObjectId(id));
+
+    if (validObjectIds.length === 0) {
+      return NextResponse.json(
+        { error: "No valid lead IDs provided" },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
+    const session = await getSessionFromCookies();
+    const actorName = session?.name || session?.email || "Staff";
+    const assignNote =
+      assignedTo.name === "Unassigned"
+        ? "Lead unassigned"
+        : `Lead assigned to ${assignedTo.name}${
+            assignedTo.email ? ` (${assignedTo.email})` : ""
+          }`;
+
+    const result = await LeadModel.updateMany(
+      { _id: { $in: validObjectIds } },
+      {
+        $set: {
+          assignedTo: {
+            id: String(assignedTo.id || ""),
+            name: String(assignedTo.name),
+            email: String(assignedTo.email || ""),
+            initials: String(assignedTo.initials || "--"),
+          },
+        },
+        $push: {
+          history: {
+            action: "assigned",
+            notes: assignNote,
+            changedBy: actorName,
+            timestamp: new Date(),
+          },
+        },
+      }
+    );
+
+    return NextResponse.json(
+      { success: true, modifiedCount: result.modifiedCount },
+      { headers: corsHeaders }
+    );
+  } catch (error: unknown) {
+    console.error("PATCH /api/leads/batch error:", error);
+    const message = error instanceof Error ? error.message : "Failed to bulk assign leads";
     return NextResponse.json({ error: message }, { status: 500, headers: corsHeaders });
   }
 }

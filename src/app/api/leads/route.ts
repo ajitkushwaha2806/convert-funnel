@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LeadService } from "@/services/lead.service";
+import { OrganisationService } from "@/services/organisation.service";
+import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
+import { getSessionFromCookies } from "@/lib/auth-session";
 import { CreateLeadInput, LeadStatus, ServiceType, SortOrder } from "@/types/lead";
 
 const corsHeaders = {
@@ -30,8 +33,38 @@ export async function GET(request: NextRequest) {
     const status = (searchParams.get("status") || "all") as LeadStatus | "all";
     const service = (searchParams.get("service") || "all") as ServiceType | "all";
     const selectedDate = searchParams.get("selectedDate") || "today";
+    const organisationId = searchParams.get("organisationId") || undefined;
+
+    let assignedToFilter: { id?: string; email?: string } | undefined;
+    if (organisationId) {
+      const session = await getSessionFromCookies();
+      if (session) {
+        const role = await OrganisationService.getUserRoleInOrganisation(
+          organisationId,
+          session.userId,
+          session.email
+        );
+        if (role === "Member") {
+          const member = await OrganizationMemberModel.findOne({
+            organisationId,
+            status: "Active",
+            $or: [
+              { userId: session.userId },
+              { email: session.email.toLowerCase() },
+            ],
+          })
+            .select("_id")
+            .lean();
+          assignedToFilter = {
+            id: member?._id?.toString(),
+            email: session.email,
+          };
+        }
+      }
+    }
 
     const result = await LeadService.getLeads({
+      organisationId,
       page,
       pageSize,
       search,
@@ -40,6 +73,7 @@ export async function GET(request: NextRequest) {
       status,
       service,
       selectedDate,
+      assignedTo: assignedToFilter,
     });
 
     return NextResponse.json(result, { headers: corsHeaders });
@@ -73,6 +107,42 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const session = await getSessionFromCookies();
+    const actorName = session?.name || session?.email || undefined;
+
+    let autoAssignedTo = body.assignedTo;
+    if (!autoAssignedTo && body.organisationId && session) {
+        const role = await OrganisationService.getUserRoleInOrganisation(
+          body.organisationId,
+          session.userId,
+          session.email
+        );
+        if (role === "Member") {
+          const member = await OrganizationMemberModel.findOne({
+            organisationId: body.organisationId,
+            status: "Active",
+            $or: [
+              { userId: session.userId },
+              { email: session.email.toLowerCase() },
+            ],
+          })
+            .select("_id name email")
+            .lean();
+          const memberName = member?.name || session.name || session.email.split("@")[0];
+          autoAssignedTo = {
+            id: member?._id?.toString() || session.userId,
+            name: memberName,
+            email: session.email,
+            initials: memberName
+              .split(" ")
+              .map((p: string) => p[0])
+              .join("")
+              .toUpperCase()
+              .slice(0, 2) || "M",
+          };
+        }
+    }
+
     const payload: CreateLeadInput = {
       ...body,
       name,
@@ -82,9 +152,10 @@ export async function POST(request: NextRequest) {
       source: body.source || "whatsapp",
       services: Array.isArray(body.services) ? body.services : [],
       status: body.status || "new",
+      assignedTo: autoAssignedTo,
     };
 
-    const created = await LeadService.createLead(payload);
+    const created = await LeadService.createLead(payload, actorName);
 
     return NextResponse.json(created, { status: 201, headers: corsHeaders });
   } catch (error: unknown) {
@@ -110,7 +181,9 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Lead ID is required" }, { status: 400, headers: corsHeaders });
     }
 
-    const updated = await LeadService.updateLead(id, updates || body);
+    const session = await getSessionFromCookies();
+    const actorName = session?.name || session?.email || undefined;
+    const updated = await LeadService.updateLead(id, updates || body, actorName);
 
     if (!updated) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404, headers: corsHeaders });

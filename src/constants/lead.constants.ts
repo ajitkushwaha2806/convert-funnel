@@ -114,6 +114,22 @@ export const DEFAULT_COLUMNS: TableColumnConfig[] = [
     description: "Date added to system",
   },
   {
+    id: "source",
+    label: "Source & Ad",
+    accessorKey: "source",
+    sortable: false,
+    defaultVisible: true,
+    description: "Lead arrival channel & ad campaign (Admin only)",
+  },
+  {
+    id: "assignedTo",
+    label: "Assigned To",
+    accessorKey: "assignedTo",
+    sortable: false,
+    defaultVisible: true,
+    description: "Team member responsible for this lead",
+  },
+  {
     id: "actions",
     label: "Actions",
     sortable: false,
@@ -142,15 +158,6 @@ export const STATUS_CONFIG: Record<LeadStatus, StatusMeta> = {
     iconBgClass: "bg-sky-500 text-white",
     description: "Fresh lead received",
   },
-  contacted: {
-    label: "Contacted",
-    value: "contacted",
-    variant: "warning",
-    dotClass: "bg-amber-500",
-    buttonClass: "bg-amber-50/90 text-amber-800 border-amber-200/90 hover:bg-amber-100 hover:border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
-    iconBgClass: "bg-amber-500 text-white",
-    description: "Initial message / call completed",
-  },
   not_connected: {
     label: "Not Connected",
     value: "not_connected",
@@ -177,15 +184,6 @@ export const STATUS_CONFIG: Record<LeadStatus, StatusMeta> = {
     buttonClass: "bg-emerald-50/90 text-emerald-800 border-emerald-200/90 hover:bg-emerald-100 hover:border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800",
     iconBgClass: "bg-emerald-600 text-white",
     description: "Deal closed & payment terms agreed",
-  },
-  lapsed: {
-    label: "Lapsed Out",
-    value: "lapsed",
-    variant: "secondary",
-    dotClass: "bg-slate-500",
-    buttonClass: "bg-slate-100 text-slate-800 border-slate-300 hover:bg-slate-200 hover:border-slate-400 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700",
-    iconBgClass: "bg-slate-600 text-white",
-    description: "Interested earlier, but doubtful / confused / not responding",
   },
   low_budget: {
     label: "Low Budget",
@@ -237,12 +235,10 @@ export const TRUST_ISSUE_REASONS = [
 ] as const;
 
 export const SOURCE_LABELS: Record<LeadSource, string> = {
-  website: "Website Form",
-  instagram: "Instagram DM / Ad",
-  referral: "Client Referral",
-  cold_call: "Telecalling",
-  whatsapp: "WhatsApp Inbound",
-  field_visit: "Field Visit / Walk-in",
+  whatsapp: "WhatsApp",
+  instagram: "Insta / Facebook Inbound",
+  website: "Website",
+  other: "Other",
 };
 
 export const PAYMENT_STATUS_CONFIG: Record<
@@ -282,11 +278,9 @@ export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 export const QUICK_STATUS_TABS: { label: string; value: LeadStatus | "all" }[] = [
   { label: "All Leads", value: "all" },
   { label: "New", value: "new" },
-  { label: "Contacted", value: "contacted" },
   { label: "Not Connected", value: "not_connected" },
   { label: "In Discussion", value: "in_discussion" },
   { label: "Converted", value: "converted" },
-  { label: "Lapsed Out", value: "lapsed" },
   { label: "Low Budget", value: "low_budget" },
   { label: "Trust Issues", value: "trust_issue" },
   { label: "Not Interested", value: "not_interested" },

@@ -18,10 +18,6 @@
       label: "New",
       icon: "✦",
     },
-    contacted: {
-      label: "Contacted",
-      icon: "📞",
-    },
     not_connected: {
       label: "Not Connected",
       icon: "📵",
@@ -33,10 +29,6 @@
     converted: {
       label: "Converted",
       icon: "✓",
-    },
-    lapsed: {
-      label: "Lapsed Out",
-      icon: "?",
     },
     low_budget: {
       label: "Low Budget",

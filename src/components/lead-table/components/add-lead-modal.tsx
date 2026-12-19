@@ -1,16 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { useOrganisation } from "@/contexts/organisation-context";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FloatingField } from "@/components/ui/floating-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
 import {
@@ -41,12 +42,12 @@ import {
   Clock,
   IndianRupee,
   Layers,
+  Loader2,
   Mail,
   MapPin,
   Phone,
   PhoneOff,
   Plus,
-  Sparkles,
   User,
 } from "lucide-react";
 
@@ -57,6 +58,7 @@ interface AddLeadModalProps {
 }
 
 export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) {
+  const { activeOrgId } = useOrganisation();
   const [restaurantName, setRestaurantName] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -67,7 +69,7 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
     "swiggy_onboarding",
   ]);
   const [status, setStatus] = useState<LeadStatus>("new");
-  const [source, setSource] = useState<LeadSource>("website");
+  const [source, setSource] = useState<LeadSource>("whatsapp");
   const [dealAmount, setDealAmount] = useState<number>(0);
   const [receivedAmount, setReceivedAmount] = useState<number>(0);
   const [paymentDueDate, setPaymentDueDate] = useState<string>("");
@@ -116,6 +118,7 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
       }
 
       const payload: CreateLeadInput = {
+        organisationId: activeOrgId,
         restaurantName: restaurantName.trim(),
         name: name.trim(),
         phone: phone.trim(),
@@ -168,179 +171,153 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <div className="flex items-center gap-2 text-indigo-600">
-            <Sparkles className="h-5 w-5" />
-            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              Add New Restaurant Lead
-            </DialogTitle>
-          </div>
-          <DialogDescription className="text-xs text-slate-500">
-            Intake onboarding details, select food-tech services, and initialize lead transaction history.
-          </DialogDescription>
-        </DialogHeader>
+    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-[460px] p-0 flex flex-col justify-between bg-white dark:bg-zinc-900"
+      >
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+          <SheetHeader className="text-left space-y-1 p-0">
+            <SheetTitle className="text-lg font-bold text-slate-900 dark:text-zinc-100">
+              Add Restaurant Lead
+            </SheetTitle>
+            <SheetDescription className="text-xs text-slate-500 dark:text-zinc-400">
+              Capture restaurant details, services, and pipeline status.
+            </SheetDescription>
+          </SheetHeader>
 
-        {error && (
-          <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs font-medium text-rose-700">
-            {error}
-          </div>
-        )}
+          <form id="add-lead-form" onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {error}
+              </div>
+            )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
-          {/* Restaurant & Owner Info */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <Building2 className="h-3.5 w-3.5 text-indigo-600" />
-                Restaurant / Brand Name *
-              </label>
-              <Input
-                placeholder="e.g. Charcoal Biryani House"
-                value={restaurantName}
-                onChange={(e) => setRestaurantName(e.target.value)}
-                className="h-9 text-xs"
-                required
-              />
-            </div>
+            <FloatingField
+              label="Restaurant / Brand Name *"
+              placeholder="e.g. Charcoal Biryani House"
+              value={restaurantName}
+              onChange={(e) => setRestaurantName(e.target.value)}
+              icon={Building2}
+              required
+            />
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <User className="h-3.5 w-3.5 text-slate-500" />
-                Owner / Contact Name *
-              </label>
-              <Input
-                placeholder="e.g. Vikram Malhotra"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="h-9 text-xs"
-                required
-              />
-            </div>
-          </div>
+            <FloatingField
+              label="Owner / Contact Name *"
+              placeholder="e.g. Vikram Malhotra"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              icon={User}
+              required
+            />
 
-          {/* Contact & Location */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <Phone className="h-3.5 w-3.5 text-indigo-600" />
-                Phone Number *
-              </label>
-              <Input
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <FloatingField
+                label="Phone Number *"
                 placeholder="+91 98765 43210"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="h-9 text-xs font-medium"
+                icon={Phone}
                 required
               />
-            </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <Mail className="h-3.5 w-3.5 text-slate-400" />
-                Email Address
-              </label>
-              <Input
-                type="email"
-                placeholder="owner@restaurant.in"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-9 text-xs"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                City / Location *
-              </label>
-              <Input
+              <FloatingField
+                label="City / Location *"
                 placeholder="e.g. Mumbai, MH"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="h-9 text-xs"
+                icon={MapPin}
                 required
               />
             </div>
-          </div>
 
-          {/* Services Checklist */}
-          <div className="space-y-2 pt-1">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-indigo-600" />
-                Required Food-Tech Services ({services.length} selected)
-              </label>
-              <span className="text-[11px] text-muted-foreground">Select all that apply</span>
+            <FloatingField
+              label="Email Address"
+              type="email"
+              placeholder="owner@restaurant.in"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              icon={Mail}
+            />
+
+            {/* Services Checklist */}
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <Layers className="h-3.5 w-3.5 text-primary" />
+                  <span>Food-Tech Services</span>
+                  <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-bold tabular-nums normal-case">
+                    {services.length} selected
+                  </span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {(Object.keys(SERVICES_CONFIG) as ServiceType[]).map((serviceKey) => {
+                  const config = SERVICES_CONFIG[serviceKey];
+                  const isChecked = services.includes(serviceKey);
+                  return (
+                    <label
+                      key={serviceKey}
+                      className={`flex items-center gap-2 p-2 rounded-md border cursor-pointer transition-all min-w-0 ${
+                        isChecked
+                          ? `${config.color} font-semibold shadow-2xs`
+                          : "border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 dark:bg-zinc-900 dark:border-zinc-800 dark:text-slate-300"
+                      }`}
+                    >
+                      <Checkbox
+                        checked={isChecked}
+                        onCheckedChange={() => toggleService(serviceKey)}
+                      />
+                      <ServiceSolidIcon service={serviceKey} className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate text-[11.5px]">{config.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs border border-slate-200 rounded-lg p-2.5 bg-slate-50/50 dark:bg-slate-900/50 dark:border-slate-800">
-              {(Object.keys(SERVICES_CONFIG) as ServiceType[]).map((serviceKey) => {
-                const config = SERVICES_CONFIG[serviceKey];
-                const isChecked = services.includes(serviceKey);
-                return (
-                  <label
-                    key={serviceKey}
-                    className={`flex items-center gap-2 p-2 rounded-md border cursor-pointer transition-all ${
-                      isChecked
-                        ? `${config.color} font-semibold shadow-2xs`
-                        : "border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300"
-                    }`}
-                  >
-                    <Checkbox
-                      checked={isChecked}
-                      onCheckedChange={() => toggleService(serviceKey)}
-                    />
-                    <ServiceSolidIcon service={serviceKey} className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{config.label}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
+            {/* Status & Source */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Initial Status
+                </label>
+                <Select value={status} onValueChange={(v) => setStatus(v as LeadStatus)}>
+                  <SelectTrigger className="h-10 text-xs rounded-md">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent className="w-[180px] p-1.5">
+                    {Object.values(STATUS_CONFIG).map((s) => (
+                      <SelectItem key={s.value} value={s.value} className="py-1.5 px-2.5">
+                        <div className="flex items-center gap-2">
+                          <StatusSolidIcon status={s.value} />
+                          <span>{s.label}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          {/* Status & Source */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                Initial Status
-              </label>
-              <Select value={status} onValueChange={(v) => setStatus(v as LeadStatus)}>
-                <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent className="w-[170px] p-1.5">
-                  {Object.values(STATUS_CONFIG).map((s) => (
-                    <SelectItem key={s.value} value={s.value} className="py-1.5 px-2.5">
-                      <div className="flex items-center gap-2">
-                        <StatusSolidIcon status={s.value} />
-                        <span>{s.label}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Lead Source
+                </label>
+                <Select value={source} onValueChange={(v) => setSource(v as LeadSource)}>
+                  <SelectTrigger className="h-10 text-xs rounded-md">
+                    <SelectValue placeholder="Source" />
+                  </SelectTrigger>
+                  <SelectContent className="w-[220px] p-1.5">
+                    {Object.entries(SOURCE_LABELS).map(([key, label]) => (
+                      <SelectItem key={key} value={key} className="py-1.5 px-2.5">
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                Lead Source
-              </label>
-              <Select value={source} onValueChange={(v) => setSource(v as LeadSource)}>
-                <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder="Source" />
-                </SelectTrigger>
-                <SelectContent className="w-[180px] p-1.5">
-                  {Object.entries(SOURCE_LABELS).map(([key, label]) => (
-                    <SelectItem key={key} value={key} className="py-1.5 px-2.5">
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
 
           {/* Conditional Converted Details */}
           {status === "converted" && (
@@ -433,40 +410,45 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
           )}
 
           {/* Initial Notes */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-              Lead Notes / Client Requirements
-            </label>
-            <Input
-              placeholder="e.g. New outlet opening in Bandra next month; wants fast-track FSSAI & Swiggy onboarding."
+            <FloatingField
+              label="Lead Notes / Client Requirements"
+              placeholder="e.g. Fast-track FSSAI & Swiggy onboarding."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="h-9 text-xs"
             />
-          </div>
+          </form>
+        </div>
 
-          <DialogFooter className="pt-2 gap-2 sm:gap-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={isSubmitting}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer shadow-sm shadow-indigo-600/25 gap-1.5"
-            >
-              <Plus className="h-4 w-4" />
-              <span>{isSubmitting ? "Adding Lead..." : "Save Restaurant Lead"}</span>
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <div className="border-t border-slate-200/70 dark:border-zinc-800 p-4 sm:px-6 bg-white dark:bg-zinc-900 grid grid-cols-2 gap-3 shrink-0">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="h-10 text-xs font-semibold cursor-pointer rounded-md"
+          >
+            Close
+          </Button>
+          <Button
+            type="submit"
+            form="add-lead-form"
+            disabled={isSubmitting}
+            className="h-10 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer rounded-md"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" />
+                <span>Saving...</span>
+              </>
+            ) : (
+              <>
+                <Plus className="size-3.5" />
+                <span>Save Lead</span>
+              </>
+            )}
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

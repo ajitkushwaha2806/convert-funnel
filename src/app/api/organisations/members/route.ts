@@ -1,0 +1,198 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/db";
+import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
+import { OrganizationInviteModel } from "@/models/OrganizationInvite.model";
+import { getSessionFromCookies } from "@/lib/auth-session";
+import { OrganisationService } from "@/services/organisation.service";
+
+export async function GET(request: NextRequest) {
+  try {
+    await connectDB();
+    const organisationId = request.nextUrl.searchParams.get("organisationId");
+    if (!organisationId) {
+      return NextResponse.json({ error: "organisationId is required" }, { status: 400 });
+    }
+
+    const assignableOnly = request.nextUrl.searchParams.get("assignable") === "true";
+
+    const session = await getSessionFromCookies();
+    if (session) {
+      const callerRole = await OrganisationService.getUserRoleInOrganisation(
+        organisationId,
+        session.userId,
+        session.email
+      );
+      if (!callerRole || (!assignableOnly && callerRole === "Member")) {
+        return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
+      }
+    }
+
+    // Ensure current signed-in user is seeded as Admin if org has no members yet
+    const existingCount = await OrganizationMemberModel.countDocuments({ organisationId });
+    if (existingCount === 0 && session?.email) {
+      await OrganizationMemberModel.create({
+        organisationId,
+        userId: session.userId,
+        name: session.name || session.email.split("@")[0],
+        email: session.email,
+        role: "Admin",
+        status: "Active",
+        joinedAt: new Date(),
+      });
+    }
+
+    const [members, invites] = await Promise.all([
+      OrganizationMemberModel.find({ organisationId }).sort({ joinedAt: -1 }).lean(),
+      OrganizationInviteModel.find({ organisationId }).sort({ createdAt: -1 }).lean(),
+    ]);
+
+    const mappedMembers = members.map((m) => ({
+      id: m._id.toString(),
+      organisationId: m.organisationId,
+      name: m.name,
+      email: m.email,
+      role: m.role,
+      status: m.status,
+      joinedAt: m.joinedAt ? new Date(m.joinedAt).toISOString() : new Date().toISOString(),
+    }));
+
+    const mappedInvites = invites.map((inv) => ({
+      id: inv._id.toString(),
+      organisationId: inv.organisationId,
+      email: inv.email,
+      role: inv.role,
+      token: inv.token,
+      status: inv.status,
+      invitedByName: inv.invitedByName,
+      expiresAt: inv.expiresAt ? new Date(inv.expiresAt).toISOString() : new Date().toISOString(),
+      createdAt: inv.createdAt ? new Date(inv.createdAt).toISOString() : new Date().toISOString(),
+    }));
+
+    const adminsCount = mappedMembers.filter((m) => m.role === "Admin").length;
+    const pendingInvitesCount = mappedInvites.filter((i) => i.status === "Pending").length;
+
+    return NextResponse.json({
+      members: mappedMembers,
+      invites: mappedInvites,
+      stats: {
+        totalMembers: mappedMembers.length,
+        adminsCount,
+        pendingInvitesCount,
+        totalInvitesCount: mappedInvites.length,
+      },
+    });
+  } catch (error) {
+    console.error("GET /api/organisations/members error:", error);
+    return NextResponse.json({ error: "Failed to load members" }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    await connectDB();
+    const body = await request.json();
+    const { id, role, status } = body;
+
+    if (!id) {
+      return NextResponse.json({ error: "Member ID is required" }, { status: 400 });
+    }
+
+    const member = await OrganizationMemberModel.findById(id);
+    if (!member) {
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
+    }
+
+    const session = await getSessionFromCookies();
+    if (session) {
+      const callerRole = await OrganisationService.getUserRoleInOrganisation(
+        member.organisationId,
+        session.userId,
+        session.email
+      );
+      if (callerRole !== "Admin") {
+        return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
+      }
+    }
+
+    if (role === "Admin" || role === "Member") {
+      if (member.role === "Admin" && role === "Member") {
+        const adminCount = await OrganizationMemberModel.countDocuments({
+          organisationId: member.organisationId,
+          role: "Admin",
+        });
+        if (adminCount <= 1) {
+          return NextResponse.json(
+            { error: "Organisation must have at least one Admin." },
+            { status: 400 }
+          );
+        }
+      }
+      member.role = role;
+    }
+
+    if (status === "Active" || status === "Inactive") {
+      member.status = status;
+    }
+
+    await member.save();
+
+    return NextResponse.json({
+      id: member._id.toString(),
+      organisationId: member.organisationId,
+      name: member.name,
+      email: member.email,
+      role: member.role,
+      status: member.status,
+      joinedAt: member.joinedAt.toISOString(),
+    });
+  } catch (error) {
+    console.error("PATCH /api/organisations/members error:", error);
+    return NextResponse.json({ error: "Failed to update member" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    await connectDB();
+    const id = request.nextUrl.searchParams.get("id");
+    if (!id) {
+      return NextResponse.json({ error: "Member ID is required" }, { status: 400 });
+    }
+
+    const member = await OrganizationMemberModel.findById(id);
+    if (!member) {
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
+    }
+
+    const session = await getSessionFromCookies();
+    if (session) {
+      const callerRole = await OrganisationService.getUserRoleInOrganisation(
+        member.organisationId,
+        session.userId,
+        session.email
+      );
+      if (callerRole !== "Admin") {
+        return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
+      }
+    }
+
+    if (member.role === "Admin") {
+      const adminCount = await OrganizationMemberModel.countDocuments({
+        organisationId: member.organisationId,
+        role: "Admin",
+      });
+      if (adminCount <= 1) {
+        return NextResponse.json(
+          { error: "Cannot remove the last Admin from the organisation." },
+          { status: 400 }
+        );
+      }
+    }
+
+    await OrganizationMemberModel.findByIdAndDelete(id);
+    return NextResponse.json({ deleted: true });
+  } catch (error) {
+    console.error("DELETE /api/organisations/members error:", error);
+    return NextResponse.json({ error: "Failed to remove member" }, { status: 500 });
+  }
+}
