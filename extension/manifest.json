@@ -9,23 +9,27 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "Leadio CRM WhatsApp Capturer",
-    "default_popup": "popup.html",
+    "default_title": "Open Leadio Sidebar",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
   },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
   "background": {
     "service_worker": "background.js"
   },
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "sidePanel"
   ],
   "host_permissions": [
     "https://web.whatsapp.com/*",
+    "https://leadio.magicscale.in/*",
     "http://localhost:*/*",
     "http://127.0.0.1:*/*"
   ],

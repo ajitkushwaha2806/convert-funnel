@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
     await connectDB();
     const { searchParams } = new URL(request.url);
     const phoneParam = searchParams.get("phone");
+    const organisationId = searchParams.get("organisationId");
 
     if (phoneParam) {
       const clean = phoneParam.replace(/\D/g, "").slice(-10);
@@ -31,9 +32,10 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ exists: false }, { headers: corsHeaders });
       }
 
-      const match = await LeadModel.findOne({
-        phone: { $regex: clean },
-      }).lean();
+      const matchQuery: Record<string, unknown> = { phone: { $regex: clean } };
+      if (organisationId) matchQuery.organisationId = organisationId;
+
+      const match = await LeadModel.findOne(matchQuery).lean();
 
       if (match) {
         return NextResponse.json(
@@ -55,8 +57,9 @@ export async function GET(request: NextRequest) {
     }
 
     // Return all existing leads compactly for instant badge lookup
+    const listQuery = organisationId ? { organisationId } : {};
     const allLeads = await LeadModel.find(
-      {},
+      listQuery,
       { _id: 1, name: 1, restaurantName: 1, phone: 1, status: 1 }
     ).lean();
 

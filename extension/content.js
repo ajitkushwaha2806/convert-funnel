@@ -7,11 +7,42 @@
   // Selected chats for bulk import: Map<cleanPhone, { name, phone, cleanPhone }>
   const selectedChats = new Map();
 
-  let crmBaseUrl = "http://localhost:3002";
+  let crmBaseUrl = "https://leadio.magicscale.in";
   let isBulkSubmitting = false;
   let isSyncing = false;
+  let isApplyingStorageUpdate = false;
   let scheduledSyncId = null;
   let lastActiveChatTitle = "";
+
+  function syncSelectedChatsToStorage() {
+    if (isApplyingStorageUpdate || !chrome?.storage?.local) return;
+    chrome.storage.local.set({
+      selectedWhatsAppChats: Array.from(selectedChats.values()),
+    });
+  }
+
+  if (chrome?.storage?.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === "local" && changes.selectedWhatsAppChats) {
+        const nextList = Array.isArray(changes.selectedWhatsAppChats.newValue)
+          ? changes.selectedWhatsAppChats.newValue
+          : [];
+        isApplyingStorageUpdate = true;
+        selectedChats.clear();
+        nextList.forEach((item) => {
+          if (item?.cleanPhone) {
+            selectedChats.set(item.cleanPhone, item);
+          }
+        });
+        scheduleSync();
+        renderBulkBar();
+        isApplyingStorageUpdate = false;
+      }
+      if (areaName === "sync" && changes.organisationId) {
+        refreshExistingLeads();
+      }
+    });
+  }
 
   const STATUS_META = {
     new: {
@@ -29,14 +60,6 @@
     converted: {
       label: "Converted",
       icon: "✓",
-    },
-    low_budget: {
-      label: "Low Budget",
-      icon: "👛",
-    },
-    trust_issue: {
-      label: "Trust Issues",
-      icon: "🛡️",
     },
     not_interested: {
       label: "Not Interested",
@@ -369,6 +392,7 @@
 
   // 5. Floating Bulk Action Bar (Glassmorphic & Sleek)
   function renderBulkBar() {
+    syncSelectedChatsToStorage();
     let bar = document.getElementById("leadio-bulk-bar");
 
     if (selectedChats.size === 0) {
@@ -449,7 +473,7 @@
       restaurantName: chat.restaurantName || chat.name || chat.phone,
       name: chat.name || chat.restaurantName || chat.phone,
       phone: chat.phone,
-      city: "Delhi NCR",
+      city: "Unspecified",
       services: [],
       status: "new",
       source: "whatsapp",
@@ -555,7 +579,7 @@
       restaurantName: info.title || info.phone,
       name: info.title || info.phone,
       phone: info.phone,
-      city: "Delhi NCR",
+      city: "Unspecified",
       services: [],
       status: "new",
       source: "whatsapp",

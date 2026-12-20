@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
       const city = (item.city || "Delhi NCR").trim();
 
       const payload: CreateLeadInput = {
+        organisationId: item.organisationId || body.organisationId,
         name,
         restaurantName,
         phone,
@@ -63,6 +64,9 @@ export async function POST(request: NextRequest) {
         dealAmount: item.dealAmount || 0,
         receivedAmount: item.receivedAmount || 0,
         notes: item.notes || "Imported via WhatsApp Bulk Lead Capturer",
+        ...(item.assignedTo || body.assignedTo
+          ? { assignedTo: item.assignedTo || body.assignedTo }
+          : {}),
       };
 
       try {
