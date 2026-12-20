@@ -149,33 +149,20 @@ export class LeadService {
       conditions.push({ source });
     }
 
-    // 5. Filter by Date (all, today, or YYYY-MM-DD)
-    // When searching globally under the default "today" filter, search across all dates
+    // 5. Filter by Date (all, today, YYYY-MM-DD, or YYYY-MM-DD..YYYY-MM-DD)
+    // Strictly scopes leads & KPI counts to createdAt within the selected date or range
     const isSearching = Boolean(search && search.trim());
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let dateCondition: any = null;
     if (selectedDate && selectedDate !== "all" && !(isSearching && selectedDate === "today")) {
       if (selectedDate === "today") {
         const now = new Date();
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
         const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
-        conditions.push({
-          $or: [
-            {
-              paymentDueDate: { $lte: endOfToday },
-              pendingAmount: { $gt: 0 },
-              status: { $ne: "not_interested" },
-            },
-            {
-              createdAt: { $gte: startOfToday, $lte: endOfToday },
-            },
-            {
-              updatedAt: { $gte: startOfToday, $lte: endOfToday },
-            },
-            {
-              status: "new",
-            },
-          ],
-        });
+        dateCondition = {
+          createdAt: { $gte: startOfToday, $lte: endOfToday },
+        };
       } else if (selectedDate.includes("..")) {
         const [startStr, endStr] = selectedDate.split("..");
         const [sy, sm, sd] = (startStr || "").split("-").map(Number);
@@ -184,12 +171,9 @@ export class LeadService {
           const start = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
           const end = new Date(ey, em - 1, ed, 23, 59, 59, 999);
 
-          conditions.push({
-            $or: [
-              { createdAt: { $gte: start, $lte: end } },
-              { paymentDueDate: { $gte: start, $lte: end } },
-            ],
-          });
+          dateCondition = {
+            createdAt: { $gte: start, $lte: end },
+          };
         }
       } else {
         const [year, month, day] = selectedDate.split("-").map(Number);
@@ -197,15 +181,13 @@ export class LeadService {
           const start = new Date(year, month - 1, day, 0, 0, 0, 0);
           const end = new Date(year, month - 1, day, 23, 59, 59, 999);
 
-          conditions.push({
-            $or: [
-              { createdAt: { $gte: start, $lte: end } },
-              { paymentDueDate: { $gte: start, $lte: end } },
-            ],
-          });
+          dateCondition = {
+            createdAt: { $gte: start, $lte: end },
+          };
         }
       }
     }
+    if (dateCondition) conditions.push(dateCondition);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const filter: any = conditions.length > 0 ? { $and: conditions } : {};
@@ -239,11 +221,12 @@ export class LeadService {
 
     const leads = docs.map((d) => this.mapDocument(d));
 
-    // 8. Compute KPI summary for all leads in org (scoped to member if applicable)
+    // 8. Compute KPI summary scoped to org, member, and active date/range
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const summaryConditions: any[] = [];
     if (organisationId) summaryConditions.push({ organisationId });
     if (assignedCondition) summaryConditions.push(assignedCondition);
+    if (dateCondition) summaryConditions.push(dateCondition);
     const summaryFilter = summaryConditions.length > 0 ? { $and: summaryConditions } : {};
     const allDocs = await LeadModel.find(
       summaryFilter,

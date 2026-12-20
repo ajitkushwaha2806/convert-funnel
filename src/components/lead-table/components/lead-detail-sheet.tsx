@@ -535,7 +535,9 @@ export function LeadDetailSheet({
                   const toLabel = item.toStatus
                     ? STATUS_CONFIG[item.toStatus]?.label || item.toStatus
                     : null;
-                  const hasTransition = Boolean(fromLabel && toLabel);
+                  const hasTransition = Boolean(
+                    fromLabel && toLabel && item.fromStatus !== item.toStatus
+                  );
                   const isBoilerplateStatusNote =
                     typeof item.notes === "string" &&
                     /^Status changed from .+ to .+$/.test(item.notes.trim());
@@ -549,6 +551,11 @@ export function LeadDetailSheet({
                     rawNoteText.trim().toLowerCase() === step.title.trim().toLowerCase()
                       ? ""
                       : rawNoteText;
+                  const reasonText = item.reason?.trim() || "";
+                  const scheduledFollowUp = item.paymentDueDate
+                    ? formatDateTime(item.paymentDueDate)
+                    : "";
+                  const stepServices = Array.isArray(item.services) ? item.services : [];
 
                   const actorName = item.changedBy || "Staff";
                   const actorInitials = actorName
@@ -558,12 +565,22 @@ export function LeadDetailSheet({
                     .join("")
                     .toUpperCase()
                     .slice(0, 2) || "S";
-                  const matchedActor = members.find(
-                    (m) =>
-                      m.name.toLowerCase() === actorName.trim().toLowerCase() ||
-                      (m.email &&
-                        m.email.toLowerCase() === actorName.trim().toLowerCase())
-                  );
+                  const normActor = actorName.trim().toLowerCase();
+                  const actorTokens = normActor.split(/\s+/).filter(Boolean);
+                  const matchedActor =
+                    members.find(
+                      (m) =>
+                        m.name.trim().toLowerCase() === normActor ||
+                        (m.email && m.email.trim().toLowerCase() === normActor)
+                    ) ||
+                    members.find((m) => {
+                      const mTokens = m.name.trim().toLowerCase().split(/\s+/).filter(Boolean);
+                      if (mTokens.length === 0 || actorTokens.length === 0) return false;
+                      return (
+                        mTokens.every((t) => actorTokens.includes(t)) ||
+                        actorTokens.every((t) => mTokens.includes(t))
+                      );
+                    });
 
                   return (
                     <div key={item.id || stepNumber} className="relative">
@@ -618,11 +635,53 @@ export function LeadDetailSheet({
                           </span>
                         </div>
 
-                        {/* Notes (only when meaningful) */}
+                        {/* Selected Reason (e.g. Not Interested reason) */}
+                        {reasonText && (
+                          <div className="flex items-center gap-2 rounded-md bg-rose-50/70 dark:bg-rose-950/30 px-2.5 py-1.5 border border-rose-200/70 dark:border-rose-800/60 text-xs">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 shrink-0">
+                              Reason:
+                            </span>
+                            <span className="font-semibold text-rose-900 dark:text-rose-200">
+                              {reasonText}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Notes / Remarks */}
                         {noteText && (
                           <div className="flex items-start gap-2 rounded-md bg-slate-50/80 dark:bg-zinc-800/50 px-2.5 py-2 border border-slate-100 dark:border-zinc-800 text-xs text-slate-700 dark:text-zinc-300">
                             <MessageSquare className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
-                            <p className="leading-relaxed">{noteText}</p>
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                                Remark
+                              </span>
+                              <p className="leading-relaxed">{noteText}</p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Scheduled Follow-up & Services on this step */}
+                        {(scheduledFollowUp || stepServices.length > 0) && (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            {scheduledFollowUp && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 font-medium">
+                                <Clock className="h-3 w-3 shrink-0" />
+                                <span>Follow-up: {scheduledFollowUp}</span>
+                              </span>
+                            )}
+                            {stepServices.map((srv) => {
+                              const cfg = SERVICES_CONFIG[srv];
+                              if (!cfg) return null;
+                              return (
+                                <span
+                                  key={srv}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold ${cfg.color}`}
+                                >
+                                  <ServiceSolidIcon service={srv} className="h-3 w-3 shrink-0" />
+                                  <span>{cfg.short}</span>
+                                </span>
+                              );
+                            })}
                           </div>
                         )}
 

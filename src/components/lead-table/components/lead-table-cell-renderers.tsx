@@ -783,10 +783,27 @@ export function LeadAssignedCell({ lead }: { lead: Lead }) {
 }
 
 export function LeadDateCell({ date }: { date: string }) {
+  const parsed = date ? new Date(date) : null;
+  const timeStr =
+    parsed && !isNaN(parsed.getTime())
+      ? parsed.toLocaleTimeString("en-IN", {
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+        })
+      : "";
+
   return (
-    <span className="text-xs text-muted-foreground whitespace-nowrap">
-      {formatDate(date)}
-    </span>
+    <div className="flex flex-col whitespace-nowrap leading-tight">
+      <span className="text-xs font-medium text-slate-700 dark:text-zinc-300">
+        {formatDate(date)}
+      </span>
+      {timeStr && (
+        <span className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+          {timeStr}
+        </span>
+      )}
+    </div>
   );
 }
 

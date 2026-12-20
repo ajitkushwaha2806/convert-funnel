@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { HoverTooltip } from "@/components/ui/hover-tooltip";
 import {
   Popover,
   PopoverContent,
@@ -184,45 +185,48 @@ export function DateStripBar({
       )}
     >
       {/* Today Pill */}
-      <button
-        type="button"
-        onClick={() => onSelectDate(isToday ? "all" : "today")}
-        title={isToday ? "Showing today's leads (click to show all)" : "Filter to today"}
-        className={cn(
-          "px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 border flex items-center gap-1.5",
-          isToday
-            ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-            : "bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-800"
-        )}
-      >
-        {isToday && (
-          <span className="h-1.5 w-1.5 rounded-full bg-white shrink-0 animate-pulse" />
-        )}
-        <span>{todayLabel}</span>
-      </button>
+      <HoverTooltip label={isToday ? "Showing today (click for all)" : "Filter to today"}>
+        <button
+          type="button"
+          onClick={() => onSelectDate(isToday ? "all" : "today")}
+          className={cn(
+            "h-8 px-3 rounded-md text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 border flex items-center gap-1.5",
+            isToday
+              ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+              : "bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-700"
+          )}
+        >
+          {isToday && (
+            <span className="h-1.5 w-1.5 rounded-full bg-white shrink-0 animate-pulse" />
+          )}
+          <span>{todayLabel}</span>
+        </button>
+      </HoverTooltip>
 
-      {/* Custom Single Day / Date Range Picker */}
+      {/* Custom Single Day / Date Range Picker (Icon + Tooltip) */}
       <div className="flex items-center gap-1 shrink-0">
         <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                "px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border flex items-center gap-1.5",
-                isCustomActive
-                  ? "bg-primary text-primary-foreground border-primary shadow-2xs hover:bg-primary/90"
-                  : "bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-800"
-              )}
-            >
-              <Calendar
+          <HoverTooltip label={isCustomActive ? customLabel : "Custom date or range"}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={isCustomActive ? customLabel : "Custom date or range"}
                 className={cn(
-                  "h-3.5 w-3.5 shrink-0",
-                  isCustomActive ? "text-primary-foreground" : "text-primary"
+                  "h-8 w-8 rounded-md transition-all cursor-pointer border flex items-center justify-center shrink-0",
+                  isCustomActive
+                    ? "bg-primary text-primary-foreground border-primary shadow-2xs hover:bg-primary/90"
+                    : "bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-700"
                 )}
-              />
-              <span>{customLabel}</span>
-            </button>
-          </PopoverTrigger>
+              >
+                <Calendar
+                  className={cn(
+                    "h-3.5 w-3.5 shrink-0",
+                    isCustomActive ? "text-primary-foreground" : "text-primary"
+                  )}
+                />
+              </button>
+            </PopoverTrigger>
+          </HoverTooltip>
 
           <PopoverContent
             align="end"

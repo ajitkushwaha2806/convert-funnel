@@ -258,16 +258,35 @@ export function LeadHistoryModal({ lead, isOpen, onClose }: LeadHistoryModalProp
                         </div>
                       )}
 
+                      {/* Selected Reason */}
+                      {item.reason && (
+                        <div className="mb-2 flex items-center gap-2 rounded-md bg-rose-50/70 dark:bg-rose-950/30 px-2.5 py-1.5 border border-rose-200/70 dark:border-rose-800/60 text-xs">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 shrink-0">
+                            Reason:
+                          </span>
+                          <span className="font-semibold text-rose-900 dark:text-rose-200">
+                            {item.reason}
+                          </span>
+                        </div>
+                      )}
+
                       {/* What talk was done on this step */}
                       <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100 text-xs text-slate-800 dark:bg-zinc-800/50 dark:border-zinc-700 dark:text-zinc-200 space-y-1">
-                        <div className="flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-400">
+                        <div className="flex items-center gap-1 text-[11px] font-bold text-primary">
                           <MessageSquare className="h-3 w-3" />
-                          <span>Talk Done / Step Notes:</span>
+                          <span>Remark / Step Notes:</span>
                         </div>
                         <p className="leading-relaxed pl-4 font-normal text-slate-700 dark:text-zinc-300">
                           {item.notes || step.description}
                         </p>
                       </div>
+
+                      {item.paymentDueDate && (
+                        <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 text-[11px] font-medium">
+                          <Clock className="h-3 w-3 shrink-0" />
+                          <span>Follow-up: {formatDateTime(item.paymentDueDate)}</span>
+                        </div>
+                      )}
 
                       {/* Financial snapshot */}
                       {isDealEvent && item.dealAmount !== undefined && item.dealAmount > 0 && (

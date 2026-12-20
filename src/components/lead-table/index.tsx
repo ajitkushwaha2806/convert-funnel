@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DEFAULT_COLUMNS, QUICK_STATUS_TABS, formatINR } from "./constants/lead-table.constants";
-import { CheckCircle2, MapPin, MessagesSquare, PhoneCall, Users } from "lucide-react";
+import { CalendarDays, CheckCircle2, MapPin, MessagesSquare, PhoneCall, Users } from "lucide-react";
 import { useLeadTable } from "./hooks/use-lead-table";
 import { LeadTableHeaderCell } from "./components/lead-table-header-cell";
 import {
@@ -28,7 +28,7 @@ import {
   LeadStatusCell,
   StatusSolidIcon,
 } from "./components/lead-table-cell-renderers";
-import { LeadTableToolbar } from "./components/lead-table-toolbar";
+import { LeadTableActionButtons, LeadTableSearchAndService, LeadTableToolbar } from "./components/lead-table-toolbar";
 import { LeadTablePagination } from "./components/lead-table-pagination";
 import { LeadTableEmpty } from "./components/lead-table-empty";
 import { LeadTableLoading } from "./components/lead-table-loading";
@@ -376,6 +376,37 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
 
   return (
     <>
+      {/* Top Filter Header (Search + Services + Action Icons + Date Filter) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3 px-3 py-2.5 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs">
+        <LeadTableSearchAndService
+          searchInput={searchInput}
+          onSearchChange={setSearchInput}
+          serviceFilter={serviceFilter}
+          onServiceChange={setServiceFilter}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={resetFilters}
+        />
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <LeadTableActionButtons
+            visibleColumnIds={visibleColumnIds}
+            onToggleColumn={toggleColumnVisibility}
+            isLoading={isLoading}
+            onRefresh={refetch}
+            selectedCount={selectedIds.size}
+            onExport={handleExport}
+          />
+          <DateStripBar
+            selectedDate={selectedDate}
+            onSelectDate={(d) => {
+              setSelectedDate(d);
+              setPage(1);
+            }}
+            availableDates={summary?.availableDates}
+            embedded
+          />
+        </div>
+      </div>
+
       {/* Summary KPI Cards (matching Members page style, scoped to active date/range) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
         <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 flex items-start justify-between">
@@ -488,9 +519,6 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                   type="button"
                   onClick={() => {
                     setStatusFilter(tab.value);
-                    if (tab.value !== "all" && selectedDate === "today") {
-                      setSelectedDate("all");
-                    }
                     setPage(1);
                   }}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
@@ -518,17 +546,6 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
               );
             })}
           </div>
-
-          {/* Divider between Status Tabs and Date Filters */}
-          <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-1 shrink-0" />
-
-          {/* Horizontal Date Filter Strip */}
-          <DateStripBar
-            selectedDate={selectedDate}
-            onSelectDate={setSelectedDate}
-            availableDates={summary?.availableDates}
-            embedded
-          />
         </div>
 
         {/* Error state banner */}
