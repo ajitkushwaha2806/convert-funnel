@@ -15,6 +15,40 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: corsHeaders });
 }
 
+async function resolveActor(
+  session: { userId?: string; email?: string; name?: string } | null,
+  organisationId?: string
+): Promise<{ id?: string; name?: string; email?: string } | undefined> {
+  if (!session) return undefined;
+  const emailLower = session.email?.toLowerCase();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const orConds: any[] = [];
+  if (session.userId) orConds.push({ userId: session.userId });
+  if (emailLower) orConds.push({ email: emailLower });
+
+  if (orConds.length > 0) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const query: any = { $or: orConds };
+    if (organisationId) query.organisationId = organisationId;
+    const member = await OrganizationMemberModel.findOne(query)
+      .select("_id name email")
+      .lean();
+    if (member) {
+      return {
+        id: member._id.toString(),
+        name: member.name || session.name || session.email,
+        email: member.email || session.email,
+      };
+    }
+  }
+
+  return {
+    id: session.userId,
+    name: session.name || session.email,
+    email: session.email,
+  };
+}
+
 /**
  * GET /api/leads
  * Server-side filtered, searched, sorted & paginated lead collection
@@ -114,7 +148,7 @@ export async function POST(request: NextRequest) {
     }
 
     const session = await getSessionFromCookies();
-    const actorName = session?.name || session?.email || undefined;
+    const actor = await resolveActor(session, body.organisationId);
 
     let autoAssignedTo = body.assignedTo;
     if (!autoAssignedTo && body.organisationId && session) {
@@ -161,7 +195,7 @@ export async function POST(request: NextRequest) {
       assignedTo: autoAssignedTo,
     };
 
-    const created = await LeadService.createLead(payload, actorName);
+    const created = await LeadService.createLead(payload, actor);
 
     return NextResponse.json(created, { status: 201, headers: corsHeaders });
   } catch (error: unknown) {
@@ -188,8 +222,9 @@ export async function PATCH(request: NextRequest) {
     }
 
     const session = await getSessionFromCookies();
-    const actorName = session?.name || session?.email || undefined;
-    const updated = await LeadService.updateLead(id, updates || body, actorName);
+    const effectiveUpdates = updates || body;
+    const actor = await resolveActor(session, effectiveUpdates?.organisationId || body.organisationId);
+    const updated = await LeadService.updateLead(id, effectiveUpdates, actor);
 
     if (!updated) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404, headers: corsHeaders });

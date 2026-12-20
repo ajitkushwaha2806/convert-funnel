@@ -47,6 +47,7 @@ import {
   Search,
   SlidersHorizontal,
   Tag,
+  Upload,
   User,
   UserCheck,
   Users,
@@ -101,6 +102,7 @@ export function LeadTableActionButtons({
   onRefresh,
   selectedCount = 0,
   onExport,
+  onImport,
 }: {
   visibleColumnIds: Set<string>;
   onToggleColumn: (id: string) => void;
@@ -108,6 +110,7 @@ export function LeadTableActionButtons({
   onRefresh: () => void;
   selectedCount?: number;
   onExport?: (scope: "selected" | "current" | "all", format: "csv" | "json") => void;
+  onImport?: () => void;
 }) {
   return (
     <div className="flex items-center gap-1.5 shrink-0">
@@ -126,6 +129,21 @@ export function LeadTableActionButtons({
           />
         </Button>
       </HoverTooltip>
+
+      {/* Import Leads (CSV) */}
+      {onImport && (
+        <HoverTooltip label="Import leads (CSV)">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={onImport}
+            className="h-8 w-8 rounded-md border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer"
+            aria-label="Import leads (CSV)"
+          >
+            <Upload className="h-3.5 w-3.5 text-primary" />
+          </Button>
+        </HoverTooltip>
+      )}
 
       {/* Export / Download Leads Dropdown */}
       <DropdownMenu>
@@ -290,13 +308,13 @@ export function LeadTableSearchAndService({
   return (
     <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0 sm:min-w-[260px]">
       {/* Search Input */}
-      <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+      <div className="relative flex-1 min-w-[180px] sm:max-w-[260px]">
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
         <Input
           placeholder="Search restaurant, owner, phone, city..."
           value={searchInput}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-8 pr-7 h-8 text-xs border-slate-200/90 dark:border-zinc-700 rounded-md focus-visible:ring-primary/20 focus-visible:border-primary bg-white dark:bg-zinc-900"
+          className="pl-8 pr-7 h-8 text-xs border-slate-200/90 dark:border-zinc-700/80 rounded-md focus-visible:ring-2 focus-visible:ring-primary/15 focus-visible:border-primary bg-slate-50/70 dark:bg-zinc-950/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors shadow-2xs"
         />
         {searchInput && (
           <button
@@ -308,6 +326,8 @@ export function LeadTableSearchAndService({
           </button>
         )}
       </div>
+
+      <div className="hidden sm:block h-4 w-px bg-slate-200/90 dark:bg-zinc-800 shrink-0" />
 
       {/* Service Filter (Multi-select Popover + Tooltip) */}
       <Popover open={servicePopoverOpen} onOpenChange={setServicePopoverOpen}>
@@ -441,7 +461,7 @@ export function LeadTableSearchAndService({
         </PopoverContent>
       </Popover>
 
-      {/* Source Filter (Icon-only + Tooltip) */}
+      {/* Source Filter (Uniform Button + Tooltip) */}
       <DropdownMenu>
         <HoverTooltip
           label={
@@ -454,11 +474,11 @@ export function LeadTableSearchAndService({
             <Button
               type="button"
               variant="outline"
-              size="icon"
+              size="sm"
               aria-label="Filter by source"
-              className={`h-8 w-8 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 ${
+              className={`h-8 px-2.5 gap-1.5 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 text-xs font-semibold ${
                 sourceFilter === "all"
-                  ? "border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800"
+                  ? "border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
                   : `${SOURCE_FILTER_META[sourceFilter]?.color} border`
               }`}
             >
@@ -467,6 +487,14 @@ export function LeadTableSearchAndService({
                   sourceFilter === "all" ? "text-primary" : ""
                 }`}
               />
+              <span className="hidden md:inline max-w-[100px] truncate">
+                {sourceFilter === "all"
+                  ? "Source"
+                  : sourceFilter === "instagram"
+                  ? "Insta / FB"
+                  : SOURCE_LABELS[sourceFilter]}
+              </span>
+              <ChevronDown className="h-3 w-3 opacity-60 shrink-0 hidden md:inline" />
             </Button>
           </DropdownMenuTrigger>
         </HoverTooltip>
@@ -516,7 +544,7 @@ export function LeadTableSearchAndService({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Assignment Filter (Admin only, Icon-only + Tooltip) */}
+      {/* Assignment Filter (Admin only, Uniform Button + Tooltip) */}
       {onAssignmentChange && (
         <DropdownMenu>
           <HoverTooltip
@@ -532,11 +560,11 @@ export function LeadTableSearchAndService({
               <Button
                 type="button"
                 variant="outline"
-                size="icon"
+                size="sm"
                 aria-label="Filter by assignment"
-                className={`h-8 w-8 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 ${
+                className={`h-8 px-2.5 gap-1.5 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 text-xs font-semibold ${
                   assignmentFilter === "all"
-                    ? "border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800"
+                    ? "border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
                     : assignmentFilter === "assigned"
                     ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 border"
                     : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 border"
@@ -549,6 +577,14 @@ export function LeadTableSearchAndService({
                 ) : (
                   <Users className="h-3.5 w-3.5 text-primary shrink-0" />
                 )}
+                <span className="hidden md:inline">
+                  {assignmentFilter === "all"
+                    ? "Assigned"
+                    : assignmentFilter === "assigned"
+                    ? "Assigned"
+                    : "Unassigned"}
+                </span>
+                <ChevronDown className="h-3 w-3 opacity-60 shrink-0 hidden md:inline" />
               </Button>
             </DropdownMenuTrigger>
           </HoverTooltip>
@@ -660,7 +696,7 @@ export function LeadTableSearchAndService({
                     ? `${assignedUserFilters.length} users`
                     : assignedUserFilters.length === 1
                     ? assignedUserFilters[0]
-                    : "Filter User"}
+                    : "Users"}
                 </span>
                 <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
               </Button>

@@ -41,6 +41,7 @@ export class LeadService {
       status: doc.status as LeadStatus,
       source: doc.source,
       adSource: doc.adSource || "",
+      zomatoUrl: doc.zomatoUrl || "",
       dealAmount: doc.dealAmount || 0,
       receivedAmount: doc.receivedAmount || 0,
       pendingAmount: doc.pendingAmount || 0,
@@ -76,6 +77,8 @@ export class LeadService {
         notes: h.notes,
         reason: h.reason,
         changedBy: h.changedBy,
+        changedById: h.changedById,
+        changedByEmail: h.changedByEmail,
         timestamp: h.timestamp ? h.timestamp.toISOString() : new Date().toISOString(),
       })),
       createdAt: doc.createdAt ? doc.createdAt.toISOString() : new Date().toISOString(),
@@ -110,10 +113,10 @@ export class LeadService {
     } = params;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const conditions: any[] = [];
+    const baseConditions: any[] = [];
 
     if (organisationId) {
-      conditions.push({ organisationId });
+      baseConditions.push({ organisationId });
     }
 
     const assignedOr: Record<string, unknown>[] = [];
@@ -121,13 +124,13 @@ export class LeadService {
     if (assignedTo?.email) assignedOr.push({ "assignedTo.email": assignedTo.email.toLowerCase() });
     const assignedCondition = assignedOr.length > 0 ? { $or: assignedOr } : null;
     if (assignedCondition) {
-      conditions.push(assignedCondition);
+      baseConditions.push(assignedCondition);
     }
 
     // 1. Text Search (across restaurantName, name, phone, city, email)
     if (search && search.trim()) {
       const q = search.trim();
-      conditions.push({
+      baseConditions.push({
         $or: [
           { restaurantName: { $regex: q, $options: "i" } },
           { name: { $regex: q, $options: "i" } },
@@ -138,11 +141,6 @@ export class LeadService {
       });
     }
 
-    // 2. Filter by status
-    if (status && status !== "all") {
-      conditions.push({ status });
-    }
-
     // 3. Filter by food-tech service(s) (comma-separated for multi-select)
     if (service && service !== "all") {
       const servicesList = String(service)
@@ -150,27 +148,27 @@ export class LeadService {
         .map((s) => s.trim())
         .filter(Boolean);
       if (servicesList.length === 1) {
-        conditions.push({ services: servicesList[0] });
+        baseConditions.push({ services: servicesList[0] });
       } else if (servicesList.length > 1) {
-        conditions.push({ services: { $in: servicesList } });
+        baseConditions.push({ services: { $in: servicesList } });
       }
     }
 
     // 4. Filter by source
     if (source && source !== "all") {
-      conditions.push({ source });
+      baseConditions.push({ source });
     }
 
     // 4b. Filter by assignment (all / assigned / unassigned)
     if (assignment === "assigned") {
-      conditions.push({
+      baseConditions.push({
         $or: [
           { "assignedTo.email": { $exists: true, $nin: [null, ""] } },
           { "assignedTo.id": { $exists: true, $nin: [null, ""] } },
         ],
       });
     } else if (assignment === "unassigned") {
-      conditions.push({
+      baseConditions.push({
         "assignedTo.email": { $in: [null, ""] },
         "assignedTo.id": { $in: [null, ""] },
       });
@@ -200,7 +198,7 @@ export class LeadService {
         };
       }
       if (assignedUserCondition) {
-        conditions.push(assignedUserCondition);
+        baseConditions.push(assignedUserCondition);
       }
     }
 
@@ -242,7 +240,12 @@ export class LeadService {
         }
       }
     }
-    if (dateCondition) conditions.push(dateCondition);
+    if (dateCondition) baseConditions.push(dateCondition);
+
+    // 2. Filter by status (applied to table rows, excluded from summary status breakdown)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const conditions: any[] =
+      status && status !== "all" ? [...baseConditions, { status }] : baseConditions;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const filter: any = conditions.length > 0 ? { $and: conditions } : {};
@@ -276,14 +279,8 @@ export class LeadService {
 
     const leads = docs.map((d) => this.mapDocument(d));
 
-    // 8. Compute KPI summary scoped to org, member, and active date/range
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const summaryConditions: any[] = [];
-    if (organisationId) summaryConditions.push({ organisationId });
-    if (assignedCondition) summaryConditions.push(assignedCondition);
-    if (assignedUserCondition) summaryConditions.push(assignedUserCondition);
-    if (dateCondition) summaryConditions.push(dateCondition);
-    const summaryFilter = summaryConditions.length > 0 ? { $and: summaryConditions } : {};
+    // 8. Compute KPI summary scoped to all active filters (except status tab)
+    const summaryFilter = baseConditions.length > 0 ? { $and: baseConditions } : {};
     const allDocs = await LeadModel.find(
       summaryFilter,
       "status dealAmount receivedAmount pendingAmount createdAt paymentDueDate"
@@ -361,8 +358,16 @@ export class LeadService {
   /**
    * Create a new Lead and record initial transaction in history
    */
-  static async createLead(input: CreateLeadInput, changedBy?: string): Promise<Lead> {
+  static async createLead(
+    input: CreateLeadInput,
+    actor?: string | { id?: string; name?: string; email?: string }
+  ): Promise<Lead> {
     await connectDB();
+
+    const actorObj =
+      typeof actor === "string"
+        ? { name: actor }
+        : actor || {};
 
     const dealAmount = input.dealAmount || 0;
     const receivedAmount = input.receivedAmount || 0;
@@ -387,7 +392,9 @@ export class LeadService {
       paymentStatus,
       services: input.services,
       notes: input.notes || "Lead created in system",
-      changedBy: changedBy || assigned.name || "Staff",
+      changedBy: actorObj.name || assigned.name || "Staff",
+      changedById: actorObj.id || assigned.id,
+      changedByEmail: actorObj.email || assigned.email,
       timestamp: new Date().toISOString(),
     };
 
@@ -413,6 +420,7 @@ export class LeadService {
       status: initialStatus,
       source: input.source || "whatsapp",
       adSource: input.adSource ? input.adSource.trim() : "",
+      zomatoUrl: input.zomatoUrl ? input.zomatoUrl.trim() : "",
       dealAmount,
       receivedAmount,
       pendingAmount,
@@ -438,9 +446,14 @@ export class LeadService {
   static async updateLead(
     id: string,
     updates: UpdateLeadInput,
-    changedBy?: string
+    actor?: string | { id?: string; name?: string; email?: string }
   ): Promise<Lead | null> {
     await connectDB();
+
+    const actorObj =
+      typeof actor === "string"
+        ? { name: actor }
+        : actor || {};
 
     const lead = await LeadModel.findById(id);
     if (!lead) return null;
@@ -531,7 +544,9 @@ export class LeadService {
               }`
           : `Status changed from ${previousStatus} to ${targetStatus}`),
       reason: updates.notInterestedReason || lead.notInterestedReason,
-      changedBy: changedBy || "Staff",
+      changedBy: actorObj.name || "Staff",
+      changedById: actorObj.id,
+      changedByEmail: actorObj.email,
       timestamp: new Date(),
     };
 
@@ -543,6 +558,7 @@ export class LeadService {
       lead.company = updates.restaurantName.trim();
     }
     if (updates.email !== undefined) lead.email = updates.email.trim().toLowerCase();
+    if (updates.zomatoUrl !== undefined) lead.zomatoUrl = updates.zomatoUrl.trim();
     if (updates.phone) lead.phone = updates.phone.trim();
     if (updates.city) lead.city = updates.city.trim();
     if (updates.services) lead.services = updates.services;

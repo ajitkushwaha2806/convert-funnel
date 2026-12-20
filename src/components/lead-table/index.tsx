@@ -31,6 +31,7 @@ import {
 } from "./components/lead-table-cell-renderers";
 import { LeadTableActionButtons, LeadTableSearchAndService, LeadTableToolbar } from "./components/lead-table-toolbar";
 import { LeadTablePagination } from "./components/lead-table-pagination";
+import { ImportLeadsSheet } from "./components/import-leads-sheet";
 import { LeadTableEmpty } from "./components/lead-table-empty";
 import { LeadTableLoading } from "./components/lead-table-loading";
 import { ConvertedModal } from "./components/converted-modal";
@@ -108,6 +109,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [activeDetailLead, setActiveDetailLead] = useState<Lead | null>(null);
   const [isDetailSheetOpen, setIsDetailSheetOpen] = useState(false);
+  const [isImportSheetOpen, setIsImportSheetOpen] = useState(false);
 
   useEffect(() => {
     if (refreshTrigger) {
@@ -413,6 +415,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
             onRefresh={refetch}
             selectedCount={selectedIds.size}
             onExport={handleExport}
+            onImport={() => setIsImportSheetOpen(true)}
           />
           <DateStripBar
             selectedDate={selectedDate}
@@ -1049,6 +1052,15 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           setActiveEditLead(null);
         }}
         onSave={handleSaveLeadEdit}
+      />
+
+      {/* Bulk CSV Lead Import Sheet */}
+      <ImportLeadsSheet
+        open={isImportSheetOpen}
+        onOpenChange={setIsImportSheetOpen}
+        assignableMembers={assignableMembers}
+        isAdmin={isAdmin}
+        onSuccess={refetch}
       />
     </>
   );

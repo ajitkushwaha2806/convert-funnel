@@ -63,6 +63,8 @@ export interface LeadHistoryItem {
   notes?: string;
   reason?: string;
   changedBy?: string;
+  changedById?: string;
+  changedByEmail?: string;
   timestamp: string;
 }
 
@@ -79,6 +81,7 @@ export interface Lead {
   status: LeadStatus;
   source: LeadSource;
   adSource?: string;
+  zomatoUrl?: string;
   // Converted payment details
   dealAmount: number;
   receivedAmount: number;
@@ -119,6 +122,7 @@ export interface CreateLeadInput {
   paymentDueDate?: string;
   source?: LeadSource;
   adSource?: string;
+  zomatoUrl?: string;
   assignedTo?: AssignedRep;
   customerBudget?: number;
   serviceCharge?: number;
@@ -151,6 +155,7 @@ export interface UpdateLeadInput {
   assignedTo?: AssignedRep;
   source?: LeadSource;
   adSource?: string;
+  zomatoUrl?: string;
   notes?: string;
 }
 

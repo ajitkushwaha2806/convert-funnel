@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { LeadModel } from "@/models/Lead.model";
+import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { LeadService } from "@/services/lead.service";
 import { getSessionFromCookies } from "@/lib/auth-session";
 import { CreateLeadInput } from "@/types/lead";
@@ -37,6 +38,61 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const session = await getSessionFromCookies();
+    let actor: { id?: string; name?: string; email?: string } | undefined;
+    let memberAutoAssign:
+      | { id: string; name: string; email: string; initials: string }
+      | undefined;
+
+    if (session) {
+      const emailLower = session.email?.toLowerCase();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const orConds: any[] = [];
+      if (session.userId) orConds.push({ userId: session.userId });
+      if (emailLower) orConds.push({ email: emailLower });
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const query: any = orConds.length > 0 ? { $or: orConds } : {};
+      if (body.organisationId) query.organisationId = body.organisationId;
+
+      const member =
+        orConds.length > 0
+          ? await OrganizationMemberModel.findOne(query)
+              .select("_id name email role status")
+              .lean()
+          : null;
+
+      if (member) {
+        actor = {
+          id: member._id.toString(),
+          name: member.name || session.name || session.email,
+          email: member.email || session.email,
+        };
+        if (member.role === "Member") {
+          const mName = member.name || session.name || session.email || "Member";
+          memberAutoAssign = {
+            id: member._id.toString(),
+            name: mName,
+            email: member.email || session.email || "",
+            initials:
+              mName
+                .split(" ")
+                .filter(Boolean)
+                .map((p: string) => p[0])
+                .join("")
+                .toUpperCase()
+                .slice(0, 2) || "M",
+          };
+        }
+      } else {
+        actor = {
+          id: session.userId,
+          name: session.name || session.email,
+          email: session.email,
+        };
+      }
+    }
+
     const createdList = [];
     const skippedList = [];
 
@@ -49,7 +105,8 @@ export async function POST(request: NextRequest) {
 
       const name = (item.name || item.restaurantName || phone).trim();
       const restaurantName = (item.restaurantName || item.name || phone).trim();
-      const city = (item.city || "Delhi NCR").trim();
+      const city = (item.city || "Unspecified").trim();
+      const assigned = item.assignedTo || body.assignedTo || memberAutoAssign;
 
       const payload: CreateLeadInput = {
         organisationId: item.organisationId || body.organisationId,
@@ -58,19 +115,18 @@ export async function POST(request: NextRequest) {
         phone,
         email: item.email || "",
         city,
-        source: "whatsapp",
-        status: "new",
+        source: item.source || body.source || "whatsapp",
+        adSource: item.adSource || body.adSource || "",
+        status: item.status || "new",
         services: Array.isArray(item.services) ? item.services : [],
         dealAmount: item.dealAmount || 0,
         receivedAmount: item.receivedAmount || 0,
         notes: item.notes && !/^Imported via /i.test(item.notes) ? item.notes : "",
-        ...(item.assignedTo || body.assignedTo
-          ? { assignedTo: item.assignedTo || body.assignedTo }
-          : {}),
+        ...(assigned ? { assignedTo: assigned } : {}),
       };
 
       try {
-        const created = await LeadService.createLead(payload);
+        const created = await LeadService.createLead(payload, actor);
         createdList.push(created);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Failed to create lead";
@@ -124,7 +180,27 @@ export async function PATCH(request: NextRequest) {
     }
 
     const session = await getSessionFromCookies();
-    const actorName = session?.name || session?.email || "Staff";
+    let actorName = session?.name || session?.email || "Staff";
+    let actorId: string | undefined = session?.userId;
+    let actorEmail: string | undefined = session?.email;
+
+    if (session) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const orConds: any[] = [];
+      if (session.userId) orConds.push({ userId: session.userId });
+      if (session.email) orConds.push({ email: session.email.toLowerCase() });
+      if (orConds.length > 0) {
+        const member = await OrganizationMemberModel.findOne({ $or: orConds })
+          .select("_id name email")
+          .lean();
+        if (member) {
+          actorId = member._id.toString();
+          actorName = member.name || actorName;
+          actorEmail = member.email || actorEmail;
+        }
+      }
+    }
+
     const assignNote =
       assignedTo.name === "Unassigned"
         ? "Lead unassigned"
@@ -148,6 +224,8 @@ export async function PATCH(request: NextRequest) {
             action: "assigned",
             notes: assignNote,
             changedBy: actorName,
+            changedById: actorId,
+            changedByEmail: actorEmail,
             timestamp: new Date(),
           },
         },

@@ -42,6 +42,7 @@ import {
   History,
   IndianRupee,
   Layers,
+  Link2,
   Mail,
   MapPin,
   Pencil,
@@ -65,6 +66,7 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [zomatoUrl, setZomatoUrl] = useState("");
   const [city, setCity] = useState("");
   const [source, setSource] = useState<LeadSource>("whatsapp");
   const [status, setStatus] = useState<LeadStatus>("new");
@@ -90,6 +92,7 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
       setName(lead.name || "");
       setPhone(lead.phone || "");
       setEmail(lead.email || "");
+      setZomatoUrl(lead.zomatoUrl || "");
       setCity(lead.city || "");
       setSource(lead.source || "whatsapp");
       setStatus(lead.status || "new");
@@ -180,6 +183,7 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
         name: name.trim(),
         phone: phone.trim(),
         email: email.trim().toLowerCase(),
+        zomatoUrl: zomatoUrl.trim(),
         city: city.trim() || "Delhi NCR",
         source,
         status,
@@ -298,6 +302,20 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="owner@restaurant.com"
+                    className="h-9 text-xs rounded-md"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1">
+                    <Link2 className="h-3 w-3 text-slate-400" />
+                    <span>Zomato Restaurant URL</span>
+                  </label>
+                  <Input
+                    type="url"
+                    value={zomatoUrl}
+                    onChange={(e) => setZomatoUrl(e.target.value)}
+                    placeholder="https://www.zomato.com/..."
                     className="h-9 text-xs rounded-md"
                   />
                 </div>

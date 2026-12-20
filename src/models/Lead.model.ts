@@ -20,6 +20,7 @@ export interface ILeadDocument extends Document {
   status: LeadStatus;
   source: LeadSource;
   adSource?: string;
+  zomatoUrl?: string;
   dealAmount: number;
   receivedAmount: number;
   pendingAmount: number;
@@ -76,6 +77,8 @@ const HistoryItemSchema = new Schema(
     notes: { type: String },
     reason: { type: String },
     changedBy: { type: String, default: "Staff" },
+    changedById: { type: String },
+    changedByEmail: { type: String },
     timestamp: { type: Date, default: Date.now },
   },
   { _id: true }
@@ -120,6 +123,7 @@ const LeadSchema = new Schema<ILeadDocument>(
       default: "whatsapp",
     },
     adSource: { type: String, trim: true, default: "" },
+    zomatoUrl: { type: String, trim: true, default: "" },
     dealAmount: { type: Number, default: 0, min: 0 },
     receivedAmount: { type: Number, default: 0, min: 0 },
     pendingAmount: { type: Number, default: 0, min: 0 },

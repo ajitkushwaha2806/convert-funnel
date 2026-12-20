@@ -45,6 +45,7 @@ import {
   ChevronDown,
   Clock,
   Copy,
+  ExternalLink,
   HelpCircle,
   Mail,
   MapPin,
@@ -162,6 +163,23 @@ export function LeadContactCell({ lead }: { lead: Lead }) {
           >
             <Mail className="h-3 w-3" />
             <span className="truncate max-w-[120px]">{lead.email}</span>
+          </a>
+        )}
+        {lead.zomatoUrl && (
+          <a
+            href={
+              lead.zomatoUrl.startsWith("http")
+                ? lead.zomatoUrl
+                : `https://${lead.zomatoUrl}`
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open Zomato page"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 text-[10px] font-semibold transition-colors dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span>Zomato</span>
+            <ExternalLink className="h-2.5 w-2.5" />
           </a>
         )}
       </div>

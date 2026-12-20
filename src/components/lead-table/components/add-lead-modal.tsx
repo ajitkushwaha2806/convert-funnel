@@ -42,6 +42,7 @@ import {
   Clock,
   IndianRupee,
   Layers,
+  Link2,
   Loader2,
   Mail,
   MapPin,
@@ -63,6 +64,7 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [zomatoUrl, setZomatoUrl] = useState("");
   const [city, setCity] = useState("Mumbai, MH");
   const [services, setServices] = useState<ServiceType[]>([
     "fssai_license",
@@ -123,6 +125,7 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
         name: name.trim(),
         phone: phone.trim(),
         email: email.trim(),
+        zomatoUrl: zomatoUrl.trim() || undefined,
         city: city.trim(),
         services,
         status,
@@ -152,6 +155,7 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
       setName("");
       setPhone("");
       setEmail("");
+      setZomatoUrl("");
       setServices(["fssai_license", "swiggy_onboarding"]);
       setStatus("new");
       setDealAmount(0);
@@ -238,6 +242,15 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               icon={Mail}
+            />
+
+            <FloatingField
+              label="Zomato Restaurant URL"
+              type="url"
+              placeholder="https://www.zomato.com/..."
+              value={zomatoUrl}
+              onChange={(e) => setZomatoUrl(e.target.value)}
+              icon={Link2}
             />
 
             {/* Services Checklist */}

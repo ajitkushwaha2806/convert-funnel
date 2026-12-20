@@ -557,7 +557,29 @@ export function LeadDetailSheet({
                     : "";
                   const stepServices = Array.isArray(item.services) ? item.services : [];
 
-                  const actorName = item.changedBy || "Staff";
+                  const rawActorName = item.changedBy || "Staff";
+                  const normActor = rawActorName.trim().toLowerCase();
+                  const normActorEmail = item.changedByEmail?.trim().toLowerCase();
+                  // Strictly match by _id first, then email, then unique exact full name (never partial/token match)
+                  const exactNameMatches =
+                    !item.changedById && !normActorEmail
+                      ? members.filter((m) => m.name.trim().toLowerCase() === normActor)
+                      : [];
+                  const matchedActor =
+                    (item.changedById
+                      ? members.find((m) => m.id === item.changedById)
+                      : undefined) ||
+                    (normActorEmail
+                      ? members.find(
+                          (m) => m.email && m.email.trim().toLowerCase() === normActorEmail
+                        )
+                      : undefined) ||
+                    members.find(
+                      (m) => m.email && m.email.trim().toLowerCase() === normActor
+                    ) ||
+                    (exactNameMatches.length === 1 ? exactNameMatches[0] : undefined);
+
+                  const actorName = matchedActor?.name || rawActorName;
                   const actorInitials = actorName
                     .split(" ")
                     .filter(Boolean)
@@ -565,22 +587,6 @@ export function LeadDetailSheet({
                     .join("")
                     .toUpperCase()
                     .slice(0, 2) || "S";
-                  const normActor = actorName.trim().toLowerCase();
-                  const actorTokens = normActor.split(/\s+/).filter(Boolean);
-                  const matchedActor =
-                    members.find(
-                      (m) =>
-                        m.name.trim().toLowerCase() === normActor ||
-                        (m.email && m.email.trim().toLowerCase() === normActor)
-                    ) ||
-                    members.find((m) => {
-                      const mTokens = m.name.trim().toLowerCase().split(/\s+/).filter(Boolean);
-                      if (mTokens.length === 0 || actorTokens.length === 0) return false;
-                      return (
-                        mTokens.every((t) => actorTokens.includes(t)) ||
-                        actorTokens.every((t) => mTokens.includes(t))
-                      );
-                    });
 
                   return (
                     <div key={item.id || stepNumber} className="relative">
