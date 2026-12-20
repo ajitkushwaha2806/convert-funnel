@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
         services: Array.isArray(item.services) ? item.services : [],
         dealAmount: item.dealAmount || 0,
         receivedAmount: item.receivedAmount || 0,
-        notes: item.notes || "Imported via WhatsApp Bulk Lead Capturer",
+        notes: item.notes && !/^Imported via /i.test(item.notes) ? item.notes : "",
         ...(item.assignedTo || body.assignedTo
           ? { assignedTo: item.assignedTo || body.assignedTo }
           : {}),

@@ -3,7 +3,7 @@ import { LeadService } from "@/services/lead.service";
 import { OrganisationService } from "@/services/organisation.service";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { getSessionFromCookies } from "@/lib/auth-session";
-import { CreateLeadInput, LeadStatus, ServiceType, SortOrder } from "@/types/lead";
+import { AssignmentFilter, CreateLeadInput, LeadSource, LeadStatus, ServiceType, SortOrder } from "@/types/lead";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -32,6 +32,9 @@ export async function GET(request: NextRequest) {
     const sortOrder = (searchParams.get("sortOrder") || "desc") as SortOrder;
     const status = (searchParams.get("status") || "all") as LeadStatus | "all";
     const service = (searchParams.get("service") || "all") as ServiceType | "all";
+    const source = (searchParams.get("source") || "all") as LeadSource | "all";
+    const assignment = (searchParams.get("assignment") || "all") as AssignmentFilter;
+    const assignedUser = searchParams.get("assignedUser") || "all";
     const selectedDate = searchParams.get("selectedDate") || "today";
     const organisationId = searchParams.get("organisationId") || undefined;
 
@@ -72,6 +75,9 @@ export async function GET(request: NextRequest) {
       sortOrder,
       status,
       service,
+      source,
+      assignment,
+      assignedUser,
       selectedDate,
       assignedTo: assignedToFilter,
     });

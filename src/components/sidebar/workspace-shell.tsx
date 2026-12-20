@@ -50,7 +50,9 @@ export function WorkspaceShell({
   const isAdminRoute = pathname.startsWith("/admin");
   const isAnalytics = pathname.startsWith("/admin/analytics");
   const isMembers = pathname.startsWith("/admin/members");
-  const isLeads = !isAdminRoute;
+  const isDownloads = pathname.startsWith("/downloads");
+  const isMySales = pathname.startsWith("/my-sales");
+  const isLeads = !isAdminRoute && !isDownloads && !isMySales;
 
   useEffect(() => {
     if (!orgLoading && organisations.length === 0) {
@@ -68,6 +70,10 @@ export function WorkspaceShell({
     ? "Sales Analytics"
     : isMembers
     ? "Members"
+    : isDownloads
+    ? "Downloads"
+    : isMySales
+    ? "My Sales"
     : "Leads & Pipeline";
 
   const handleCreated = (newLead: Lead) => {

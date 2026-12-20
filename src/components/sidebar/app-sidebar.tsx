@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
+  Download,
   PlusCircle,
   Table2,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import { NavUser } from "./nav-user";
@@ -48,6 +50,13 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
       icon: Table2,
       isActive: pathname === "/",
     },
+    {
+      id: "my-sales",
+      href: "/my-sales",
+      title: "My Sales",
+      icon: TrendingUp,
+      isActive: pathname.startsWith("/my-sales"),
+    },
     ...(isAdmin
       ? [
           {
@@ -66,6 +75,13 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
           },
         ]
       : []),
+    {
+      id: "downloads",
+      href: "/downloads",
+      title: "Downloads",
+      icon: Download,
+      isActive: pathname.startsWith("/downloads"),
+    },
   ];
 
   const actionItems = [

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AssignmentFilter,
   Lead,
   LeadApiResponse,
   LeadSource,
@@ -24,8 +25,10 @@ export function useLeadTable(organisationId?: string) {
   const [sortBy, setSortBy] = useState<string>(DEFAULT_SORT.sortBy);
   const [sortOrder, setSortOrder] = useState<SortOrder>(DEFAULT_SORT.sortOrder);
   const [statusFilter, setStatusFilter] = useState<LeadStatus | "all">("all");
-  const [serviceFilter, setServiceFilter] = useState<ServiceType | "all">("all");
+  const [serviceFilters, setServiceFilters] = useState<ServiceType[]>([]);
   const [sourceFilter, setSourceFilter] = useState<LeadSource | "all">("all");
+  const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>("all");
+  const [assignedUserFilters, setAssignedUserFilters] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>("today");
   const [fetchTrigger, setFetchTrigger] = useState<number>(0);
 
@@ -83,8 +86,12 @@ export function useLeadTable(organisationId?: string) {
     if (organisationId) queryParams.organisationId = organisationId;
     if (debouncedSearch) queryParams.search = debouncedSearch;
     if (statusFilter !== "all") queryParams.status = statusFilter;
-    if (serviceFilter !== "all") queryParams.service = serviceFilter;
+    if (serviceFilters.length > 0) queryParams.service = serviceFilters.join(",");
     if (sourceFilter !== "all") queryParams.source = sourceFilter;
+    if (assignmentFilter !== "all") queryParams.assignment = assignmentFilter;
+    if (assignedUserFilters.length > 0) {
+      queryParams.assignedUser = assignedUserFilters.join(",");
+    }
     if (selectedDate) queryParams.selectedDate = selectedDate;
 
     const queryString = new URLSearchParams(queryParams).toString();
@@ -125,8 +132,10 @@ export function useLeadTable(organisationId?: string) {
     sortBy,
     sortOrder,
     statusFilter,
-    serviceFilter,
+    serviceFilters,
     sourceFilter,
+    assignmentFilter,
+    assignedUserFilters,
     selectedDate,
     fetchTrigger,
     organisationId,
@@ -196,8 +205,10 @@ export function useLeadTable(organisationId?: string) {
     setSearchInput("");
     setDebouncedSearch("");
     setStatusFilter("all");
-    setServiceFilter("all");
+    setServiceFilters([]);
     setSourceFilter("all");
+    setAssignmentFilter("all");
+    setAssignedUserFilters([]);
     setSelectedDate("today");
     setSortBy(DEFAULT_SORT.sortBy);
     setSortOrder(DEFAULT_SORT.sortOrder);
@@ -208,11 +219,13 @@ export function useLeadTable(organisationId?: string) {
     return (
       searchInput !== "" ||
       statusFilter !== "all" ||
-      serviceFilter !== "all" ||
+      serviceFilters.length > 0 ||
       sourceFilter !== "all" ||
+      assignmentFilter !== "all" ||
+      assignedUserFilters.length > 0 ||
       selectedDate !== "today"
     );
-  }, [searchInput, statusFilter, serviceFilter, sourceFilter, selectedDate]);
+  }, [searchInput, statusFilter, serviceFilters, sourceFilter, assignmentFilter, assignedUserFilters, selectedDate]);
 
   const allCurrentPageSelected = useMemo(() => {
     return (
@@ -245,15 +258,27 @@ export function useLeadTable(organisationId?: string) {
     setPage(1);
   }, []);
 
-  const handleServiceFilterChange = useCallback((newService: ServiceType | "all") => {
+  const handleServiceFiltersChange = useCallback((newServices: ServiceType[]) => {
     setIsLoading(true);
-    setServiceFilter(newService);
+    setServiceFilters(newServices);
     setPage(1);
   }, []);
 
   const handleSourceFilterChange = useCallback((newSource: LeadSource | "all") => {
     setIsLoading(true);
     setSourceFilter(newSource);
+    setPage(1);
+  }, []);
+
+  const handleAssignmentFilterChange = useCallback((newAssignment: AssignmentFilter) => {
+    setIsLoading(true);
+    setAssignmentFilter(newAssignment);
+    setPage(1);
+  }, []);
+
+  const handleAssignedUserFiltersChange = useCallback((newEmails: string[]) => {
+    setIsLoading(true);
+    setAssignedUserFilters(newEmails);
     setPage(1);
   }, []);
 
@@ -343,10 +368,14 @@ export function useLeadTable(organisationId?: string) {
     // Filters
     statusFilter,
     setStatusFilter: handleStatusFilterChange,
-    serviceFilter,
-    setServiceFilter: handleServiceFilterChange,
+    serviceFilters,
+    setServiceFilters: handleServiceFiltersChange,
     sourceFilter,
     setSourceFilter: handleSourceFilterChange,
+    assignmentFilter,
+    setAssignmentFilter: handleAssignmentFilterChange,
+    assignedUserFilters,
+    setAssignedUserFilters: handleAssignedUserFiltersChange,
     selectedDate,
     setSelectedDate: (d: string) => {
       setIsLoading(true);

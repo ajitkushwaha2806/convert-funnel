@@ -67,6 +67,14 @@ export const DEFAULT_COLUMNS: TableColumnConfig[] = [
     description: "Owner name, restaurant name & city",
   },
   {
+    id: "createdAt",
+    label: "Created",
+    accessorKey: "createdAt",
+    sortable: true,
+    defaultVisible: true,
+    description: "Date added to system",
+  },
+  {
     id: "services",
     label: "Services",
     sortable: false,
@@ -82,11 +90,18 @@ export const DEFAULT_COLUMNS: TableColumnConfig[] = [
     description: "Lead pipeline status",
   },
   {
+    id: "remark",
+    label: "Remark",
+    sortable: false,
+    defaultVisible: true,
+    description: "Latest discussion remark or note",
+  },
+  {
     id: "dealAmount",
     label: "Deal Amount",
     accessorKey: "dealAmount",
     sortable: true,
-    defaultVisible: true,
+    defaultVisible: false,
     description: "Total agreed deal amount in ₹",
   },
   {
@@ -94,7 +109,7 @@ export const DEFAULT_COLUMNS: TableColumnConfig[] = [
     label: "Payment Split",
     sortable: true,
     accessorKey: "receivedAmount",
-    defaultVisible: true,
+    defaultVisible: false,
     description: "Received vs Pending amount",
   },
   {
@@ -104,14 +119,6 @@ export const DEFAULT_COLUMNS: TableColumnConfig[] = [
     sortable: true,
     defaultVisible: true,
     description: "Date scheduled to message client for payment",
-  },
-  {
-    id: "createdAt",
-    label: "Created",
-    accessorKey: "createdAt",
-    sortable: true,
-    defaultVisible: false,
-    description: "Date added to system",
   },
   {
     id: "source",

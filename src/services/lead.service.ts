@@ -11,6 +11,8 @@ import {
   LeadSource,
   LeadStatus,
   LeadSummaryMeta,
+  MySalesAnalyticsData,
+  MySalesCustomerItem,
   PaginationMeta,
   SalesAnalyticsData,
   ServiceType,
@@ -101,6 +103,8 @@ export class LeadService {
       status = "all",
       service = "all",
       source = "all",
+      assignment = "all",
+      assignedUser = "all",
       selectedDate = "today",
       assignedTo,
     } = params;
@@ -139,14 +143,65 @@ export class LeadService {
       conditions.push({ status });
     }
 
-    // 3. Filter by food-tech service
+    // 3. Filter by food-tech service(s) (comma-separated for multi-select)
     if (service && service !== "all") {
-      conditions.push({ services: service });
+      const servicesList = String(service)
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (servicesList.length === 1) {
+        conditions.push({ services: servicesList[0] });
+      } else if (servicesList.length > 1) {
+        conditions.push({ services: { $in: servicesList } });
+      }
     }
 
     // 4. Filter by source
     if (source && source !== "all") {
       conditions.push({ source });
+    }
+
+    // 4b. Filter by assignment (all / assigned / unassigned)
+    if (assignment === "assigned") {
+      conditions.push({
+        $or: [
+          { "assignedTo.email": { $exists: true, $nin: [null, ""] } },
+          { "assignedTo.id": { $exists: true, $nin: [null, ""] } },
+        ],
+      });
+    } else if (assignment === "unassigned") {
+      conditions.push({
+        "assignedTo.email": { $in: [null, ""] },
+        "assignedTo.id": { $in: [null, ""] },
+      });
+    }
+
+    // 4c. Filter by specific assigned user email(s) (comma-separated for multi-select)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let assignedUserCondition: any = null;
+    if (assignedUser && assignedUser !== "all") {
+      const emails = assignedUser
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (emails.length === 1) {
+        const escaped = emails[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        assignedUserCondition = {
+          "assignedTo.email": { $regex: `^${escaped}$`, $options: "i" },
+        };
+      } else if (emails.length > 1) {
+        assignedUserCondition = {
+          $or: emails.map((em) => {
+            const escaped = em.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            return {
+              "assignedTo.email": { $regex: `^${escaped}$`, $options: "i" },
+            };
+          }),
+        };
+      }
+      if (assignedUserCondition) {
+        conditions.push(assignedUserCondition);
+      }
     }
 
     // 5. Filter by Date (all, today, YYYY-MM-DD, or YYYY-MM-DD..YYYY-MM-DD)
@@ -226,6 +281,7 @@ export class LeadService {
     const summaryConditions: any[] = [];
     if (organisationId) summaryConditions.push({ organisationId });
     if (assignedCondition) summaryConditions.push(assignedCondition);
+    if (assignedUserCondition) summaryConditions.push(assignedUserCondition);
     if (dateCondition) summaryConditions.push(dateCondition);
     const summaryFilter = summaryConditions.length > 0 ? { $and: summaryConditions } : {};
     const allDocs = await LeadModel.find(
@@ -961,6 +1017,230 @@ export class LeadService {
       teamPerformance,
       challenge: activeChallenge,
       challenges: mappedChallenges,
+    };
+  }
+
+  /**
+   * Compute personal sales dashboard analytics for a single sales executive
+   */
+  static async getMySalesAnalytics(params: {
+    userEmail: string;
+    userName?: string;
+    memberId?: string;
+    timeRange?: string;
+    organisationId?: string;
+  }): Promise<MySalesAnalyticsData> {
+    await connectDB();
+
+    const {
+      userEmail,
+      userName,
+      memberId,
+      timeRange = "all",
+      organisationId,
+    } = params;
+
+    const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    // Match leads assigned to this executive OR converted by this executive in history
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const identityOr: any[] = [];
+    if (memberId) {
+      identityOr.push({ "assignedTo.id": memberId });
+    }
+    if (userEmail) {
+      identityOr.push({
+        "assignedTo.email": { $regex: `^${escapeRegex(userEmail.trim())}$`, $options: "i" },
+      });
+      identityOr.push({
+        history: {
+          $elemMatch: {
+            action: { $in: ["converted", "re_converted"] },
+            changedBy: { $regex: escapeRegex(userEmail.trim()), $options: "i" },
+          },
+        },
+      });
+    }
+    if (userName && userName.trim().length > 1) {
+      identityOr.push({
+        history: {
+          $elemMatch: {
+            action: { $in: ["converted", "re_converted"] },
+            changedBy: { $regex: `^${escapeRegex(userName.trim())}$`, $options: "i" },
+          },
+        },
+      });
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const baseFilter: any = {};
+    if (organisationId) {
+      baseFilter.organisationId = organisationId;
+    }
+    if (identityOr.length > 0) {
+      baseFilter.$or = identityOr;
+    }
+
+    // Fetch all matching leads for availableDates first (lightweight projection)
+    const allDatesDocs = await LeadModel.find(baseFilter).select("createdAt").lean();
+    const availableDatesSet = new Set<string>();
+    for (const d of allDatesDocs) {
+      if (d.createdAt) {
+        const dt = new Date(d.createdAt);
+        if (!isNaN(dt.getTime())) {
+          availableDatesSet.add(
+            `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`
+          );
+        }
+      }
+    }
+
+    // Apply timeRange filter
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const filter: any = { ...baseFilter };
+    const now = new Date();
+    if (timeRange === "today") {
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+      filter.createdAt = { $gte: start };
+    } else if (timeRange === "week") {
+      const start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      filter.createdAt = { $gte: start };
+    } else if (timeRange === "month" || timeRange === "30d") {
+      const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      filter.createdAt = { $gte: start };
+    } else if (timeRange.includes("..")) {
+      const [startStr, endStr] = timeRange.split("..");
+      const [sy, sm, sd] = (startStr || "").split("-").map(Number);
+      const [ey, em, ed] = (endStr || "").split("-").map(Number);
+      if (!isNaN(sy) && !isNaN(sm) && !isNaN(sd) && !isNaN(ey) && !isNaN(em) && !isNaN(ed)) {
+        const start = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
+        const end = new Date(ey, em - 1, ed, 23, 59, 59, 999);
+        filter.createdAt = { $gte: start, $lte: end };
+      }
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(timeRange)) {
+      const [y, m, d] = timeRange.split("-").map(Number);
+      const start = new Date(y, m - 1, d, 0, 0, 0, 0);
+      const end = new Date(y, m - 1, d, 23, 59, 59, 999);
+      filter.createdAt = { $gte: start, $lte: end };
+    }
+
+    const docs = await LeadModel.find(filter).sort({ updatedAt: -1, createdAt: -1 }).lean();
+
+    let convertedCount = 0;
+    let inDiscussionCount = 0;
+    let notConnectedCount = 0;
+    let notInterestedCount = 0;
+    let totalSales = 0;
+    let totalReceived = 0;
+    let totalPending = 0;
+
+    const serviceStats: Record<ServiceType, { leads: number; converted: number; revenue: number }> = {
+      fssai_license: { leads: 0, converted: 0, revenue: 0 },
+      swiggy_onboarding: { leads: 0, converted: 0, revenue: 0 },
+      zomato_onboarding: { leads: 0, converted: 0, revenue: 0 },
+      swiggy_menu_setup: { leads: 0, converted: 0, revenue: 0 },
+      zomato_menu_setup: { leads: 0, converted: 0, revenue: 0 },
+      account_handling_growth: { leads: 0, converted: 0, revenue: 0 },
+    };
+
+    const convertedCustomers: MySalesCustomerItem[] = [];
+
+    const safeIso = (val: unknown): string | undefined => {
+      if (!val) return undefined;
+      const dt = new Date(val as string | number | Date);
+      return isNaN(dt.getTime()) ? undefined : dt.toISOString();
+    };
+
+    for (const doc of docs) {
+      const isConverted = doc.status === "converted";
+      const deal = Number(doc.dealAmount) || 0;
+      const rec = Number(doc.receivedAmount) || 0;
+      const pend = Math.max(0, deal - rec);
+
+      if (doc.status === "in_discussion") inDiscussionCount++;
+      else if (doc.status === "not_connected") notConnectedCount++;
+      else if (doc.status === "not_interested") notInterestedCount++;
+
+      const svcs = (Array.isArray(doc.services) ? doc.services : []) as ServiceType[];
+      for (const s of svcs) {
+        if (serviceStats[s]) {
+          serviceStats[s].leads++;
+          if (isConverted) {
+            serviceStats[s].converted++;
+            serviceStats[s].revenue += deal;
+          }
+        }
+      }
+
+      if (isConverted) {
+        convertedCount++;
+        totalSales += deal;
+        totalReceived += rec;
+        totalPending += pend;
+
+        const historyArr = Array.isArray(doc.history) ? doc.history : [];
+        const convHistory = [...historyArr]
+          .reverse()
+          .find((h) => h.action === "converted" || h.action === "re_converted");
+        const convertedAt =
+          safeIso(convHistory?.timestamp) ||
+          safeIso(doc.updatedAt) ||
+          safeIso(doc.createdAt) ||
+          new Date().toISOString();
+
+        convertedCustomers.push({
+          id: doc._id.toString(),
+          restaurantName: doc.restaurantName || "Unnamed Restaurant",
+          name: doc.name || "Unknown",
+          phone: doc.phone || "",
+          city: doc.city || "",
+          services: svcs,
+          dealAmount: deal,
+          receivedAmount: rec,
+          pendingAmount: pend,
+          paymentStatus: (doc.paymentStatus as MySalesCustomerItem["paymentStatus"]) || "unpaid",
+          paymentDueDate: safeIso(doc.paymentDueDate),
+          workDone: Boolean(doc.workDone),
+          createdAt: safeIso(doc.createdAt) || new Date().toISOString(),
+          convertedAt,
+        });
+      }
+    }
+
+    const totalLeads = docs.length;
+    const conversionRate =
+      totalLeads > 0 ? Number(((convertedCount / totalLeads) * 100).toFixed(1)) : 0;
+    const avgDealSize = convertedCount > 0 ? Math.round(totalSales / convertedCount) : 0;
+
+    const serviceBreakdown = (Object.keys(serviceStats) as ServiceType[])
+      .map((service) => ({
+        service,
+        label: SERVICES_CONFIG[service]?.label || service,
+        ...serviceStats[service],
+      }))
+      .filter((s) => s.leads > 0)
+      .sort((a, b) => b.revenue - a.revenue || b.converted - a.converted);
+
+    return {
+      executive: {
+        name: userName || userEmail,
+        email: userEmail,
+      },
+      summary: {
+        totalLeads,
+        convertedCount,
+        conversionRate,
+        inDiscussionCount,
+        notConnectedCount,
+        notInterestedCount,
+        totalSales,
+        totalReceived,
+        totalPending,
+        avgDealSize,
+      },
+      serviceBreakdown,
+      convertedCustomers,
+      availableDates: Array.from(availableDatesSet).sort(),
     };
   }
 }

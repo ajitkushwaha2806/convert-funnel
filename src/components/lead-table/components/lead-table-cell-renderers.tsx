@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Lead, LeadSource, LeadStatus, ServiceType } from "@/types/lead";
 import { getWhatsAppUrl } from "@/helpers/lead.helper";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +44,7 @@ import {
   ChefHat,
   ChevronDown,
   Clock,
+  Copy,
   HelpCircle,
   Mail,
   MapPin,
@@ -97,6 +98,16 @@ export function ServiceSolidIcon({
 }
 
 export function LeadContactCell({ lead }: { lead: Lead }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyPhone = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!lead.phone) return;
+    navigator.clipboard?.writeText(lead.phone);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
   return (
     <div className="flex flex-col min-w-[200px]">
       <span className="font-bold text-slate-900 dark:text-zinc-100 text-sm hover:text-indigo-600 transition-colors cursor-pointer">
@@ -116,17 +127,32 @@ export function LeadContactCell({ lead }: { lead: Lead }) {
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-2.5 text-[11px] text-slate-500">
         {lead.phone && (
-          <a
-            href={getWhatsAppUrl(lead.phone)}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`Open WhatsApp chat with ${lead.phone}`}
-            className="flex items-center gap-1 hover:text-emerald-600 font-semibold text-primary transition-colors"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Phone className="h-3 w-3" />
-            <span>{lead.phone}</span>
-          </a>
+          <div className="flex items-center gap-1">
+            <a
+              href={getWhatsAppUrl(lead.phone)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`Open WhatsApp chat with ${lead.phone}`}
+              className="flex items-center gap-1 hover:text-emerald-600 font-semibold text-primary transition-colors"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Phone className="h-3 w-3" />
+              <span>{lead.phone}</span>
+            </a>
+            <button
+              type="button"
+              onClick={handleCopyPhone}
+              title={copied ? "Copied!" : "Copy number"}
+              aria-label="Copy phone number"
+              className="inline-flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+            >
+              {copied ? (
+                <Check className="h-3 w-3 text-emerald-600 stroke-[2.5]" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+            </button>
+          </div>
         )}
         {lead.email && (
           <a
@@ -329,51 +355,86 @@ export function QuickLogTalkPopover({
           onClick={(e) => {
             e.stopPropagation();
           }}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-500 hover:text-indigo-600 transition-colors shadow-2xs cursor-pointer dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-indigo-400"
-          title="Log client talk / add step update"
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200/90 bg-white hover:bg-primary/10 hover:border-primary/40 text-slate-500 hover:text-primary transition-colors shadow-2xs cursor-pointer dark:bg-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-primary"
+          title="Log client talk / remark"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[330px] sm:w-[360px] p-3.5 shadow-xl border-slate-200 dark:border-zinc-800"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="w-[330px] sm:w-[360px] p-4 shadow-xl rounded-md border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900"
         onClick={(e) => e.stopPropagation()}
       >
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-zinc-800">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-zinc-100">
-              <MessageSquarePlus className="h-4 w-4 text-indigo-600" />
-              <span className="truncate max-w-[240px]">
-                Log Talk • {lead.restaurantName || lead.name}
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-zinc-100 min-w-0">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20">
+                <MessageSquarePlus className="h-3.5 w-3.5" />
+              </span>
+              <span className="truncate">
+                {lead.restaurantName || lead.name}
               </span>
             </div>
-            <span className="text-[10px] text-slate-400 font-medium">Quick Step</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">
+              Log Talk
+            </span>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300 flex items-center justify-between">
-              <span>What was discussed today?</span>
-              <span className="text-[10px] text-slate-400 font-normal">Optional</span>
+          <div className="space-y-1.5">
+            <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+              <span>Remark / Discussion</span>
+              <span className="font-medium normal-case text-slate-400">Optional</span>
             </label>
             <textarea
               rows={3}
-              placeholder="e.g. Talked with owner on WhatsApp, explained Swiggy menu setup... (optional)"
+              placeholder="e.g. Shared menu pricing on WhatsApp..."
               value={talkNotes}
               onChange={(e) => setTalkNotes(e.target.value)}
-              className="w-full rounded-md border border-slate-200 p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-none dark:bg-zinc-900 dark:border-zinc-700 dark:text-zinc-100"
+              className="w-full rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2.5 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none"
             />
           </div>
 
           {/* Next Follow-up / Callback */}
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300 flex items-center justify-between">
-              <span className="flex items-center gap-1">
-                <Clock className="h-3 w-3 text-amber-600" />
-                What to talk next / Next callback
+          <div className="space-y-2 rounded-md border border-slate-200/70 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 p-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                <Clock className="h-3 w-3 text-primary" />
+                <span>Next Callback</span>
               </span>
-              <span className="text-[10px] text-slate-400 font-normal">Optional</span>
-            </label>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date();
+                    const dStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+                      now.getDate()
+                    ).padStart(2, "0")}`;
+                    setFollowUpDate(dStr);
+                    setFollowUpTime("17:00");
+                  }}
+                  className="text-[10px] px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 hover:border-primary/40 hover:text-primary border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 font-semibold cursor-pointer transition-colors"
+                >
+                  Today 5 PM
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const tom = new Date();
+                    tom.setDate(tom.getDate() + 1);
+                    const dStr = `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, "0")}-${String(
+                      tom.getDate()
+                    ).padStart(2, "0")}`;
+                    setFollowUpDate(dStr);
+                    setFollowUpTime("11:00");
+                  }}
+                  className="text-[10px] px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 hover:border-primary/40 hover:text-primary border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 font-semibold cursor-pointer transition-colors"
+                >
+                  Tom 11 AM
+                </button>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-1.5">
               <DatePicker
                 value={followUpDate}
@@ -382,52 +443,21 @@ export function QuickLogTalkPopover({
               />
               <TimePicker value={followUpTime} onChange={setFollowUpTime} />
             </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  const now = new Date();
-                  const dStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-                    now.getDate()
-                  ).padStart(2, "0")}`;
-                  setFollowUpDate(dStr);
-                  setFollowUpTime("17:00");
-                }}
-                className="text-[10px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-medium cursor-pointer"
-              >
-                Today 5 PM
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const tom = new Date();
-                  tom.setDate(tom.getDate() + 1);
-                  const dStr = `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, "0")}-${String(
-                    tom.getDate()
-                  ).padStart(2, "0")}`;
-                  setFollowUpDate(dStr);
-                  setFollowUpTime("11:00");
-                }}
-                className="text-[10px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-medium cursor-pointer"
-              >
-                Tom 11 AM
-              </button>
-            </div>
           </div>
 
           {/* Move status */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300">
-              Advance Status (Optional)
+          <div className="space-y-1.5">
+            <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+              Update Status (Optional)
             </label>
             <Select
               value={nextStepStatus}
               onValueChange={(val) => setNextStepStatus(val as LeadStatus)}
             >
-              <SelectTrigger className="h-8 text-xs bg-white dark:bg-zinc-900">
+              <SelectTrigger className="h-8 text-xs rounded-md bg-white dark:bg-zinc-950">
                 <SelectValue placeholder="Keep current status" />
               </SelectTrigger>
-              <SelectContent className="w-48 p-1">
+              <SelectContent className="w-48 p-1 rounded-md">
                 {Object.values(STATUS_CONFIG).map((s) => (
                   <SelectItem key={s.value} value={s.value} className="py-1.5 px-2 text-xs">
                     <div className="flex items-center gap-2">
@@ -441,13 +471,13 @@ export function QuickLogTalkPopover({
           </div>
 
           {/* Submit footer */}
-          <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-zinc-800">
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setIsOpen(false)}
-              className="h-7 text-xs px-2.5"
+              className="h-8 text-xs font-semibold rounded-md cursor-pointer"
             >
               Cancel
             </Button>
@@ -460,7 +490,7 @@ export function QuickLogTalkPopover({
                   !followUpDate &&
                   (!nextStepStatus || nextStepStatus === lead.status))
               }
-              className="h-7 text-xs px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer gap-1 shadow-2xs"
+              className="h-8 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-md cursor-pointer gap-1.5 shadow-2xs"
             >
               <Send className="h-3 w-3" />
               <span>{isSubmitting ? "Saving..." : "Save"}</span>
@@ -472,29 +502,40 @@ export function QuickLogTalkPopover({
   );
 }
 
-const STATUS_PROGRESS: Record<LeadStatus, { pct: number; color: string }> = {
-  new: { pct: 20, color: "bg-sky-500" },
-  not_connected: { pct: 35, color: "bg-purple-500" },
-  in_discussion: { pct: 75, color: "bg-primary" },
-  converted: { pct: 100, color: "bg-emerald-500" },
-  not_interested: { pct: 0, color: "bg-rose-400" },
-};
+
+function isNonRemarkSystemText(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  return (
+    /^Imported via /i.test(t) ||
+    /^Captured via /i.test(t) ||
+    /^Lead created in system$/i.test(t) ||
+    /^Status changed from .+ to .+$/i.test(t) ||
+    /^Lead (assigned to|unassigned)/i.test(t) ||
+    /\|\s*Ad:/i.test(t) ||
+    /^Hello!\s*Can I get more info/i.test(t)
+  );
+}
 
 function getLatestRemark(lead: Lead): string {
-  if (lead.notes && lead.notes.trim()) return lead.notes.trim();
-  if (lead.notInterestedReason && lead.notInterestedReason.trim()) {
-    return lead.notInterestedReason.trim();
+  if (lead.notInterestedNotes && !isNonRemarkSystemText(lead.notInterestedNotes)) {
+    return lead.notInterestedNotes.trim();
   }
-  if (lead.trustIssueReason && lead.trustIssueReason.trim()) {
-    return lead.trustIssueReason.trim();
+  if (lead.notes && !isNonRemarkSystemText(lead.notes)) {
+    return lead.notes.trim();
   }
   if (Array.isArray(lead.history)) {
     for (let i = lead.history.length - 1; i >= 0; i--) {
-      const n = lead.history[i]?.notes;
-      if (n && n.trim() && !/^Status changed from .+ to .+$/.test(n.trim())) {
+      const h = lead.history[i];
+      if (!h || h.action === "created" || h.action === "assigned") continue;
+      const n = h.notes;
+      if (n && !isNonRemarkSystemText(n)) {
         return n.trim();
       }
     }
+  }
+  if (lead.notInterestedReason && lead.notInterestedReason.trim()) {
+    return lead.notInterestedReason.trim();
   }
   return "";
 }
@@ -509,16 +550,13 @@ export function LeadStatusCell({
   onLogTalk?: (id: string, updates: Partial<Lead>) => Promise<void> | void;
 }) {
   const currentConfig = STATUS_CONFIG[lead.status] || STATUS_CONFIG.new;
-  const progress = STATUS_PROGRESS[lead.status] || STATUS_PROGRESS.new;
-  const latestRemark = getLatestRemark(lead);
 
   const conversionCount = (lead.history || []).filter(
     (h) => h.action === "converted" || h.action === "re_converted"
   ).length;
 
   return (
-    <div className="flex flex-col gap-1.5 min-w-[165px] max-w-[205px]" onClick={(e) => e.stopPropagation()}>
-      <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -576,30 +614,109 @@ export function LeadStatusCell({
 
         {/* Quick Plus button to log talks */}
         {onLogTalk && <QuickLogTalkPopover lead={lead} onLogTalk={onLogTalk} />}
-      </div>
+    </div>
+  );
+}
 
-      {/* Compact Pipeline Progress Bar */}
-      <div className="flex items-center gap-1.5 w-full">
-        <div className="flex-1 h-1 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all duration-300 ${progress.color}`}
-            style={{ width: `${progress.pct}%` }}
-          />
-        </div>
-        <span className="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0 leading-none">
-          {lead.status === "not_interested" ? "Closed" : `${progress.pct}%`}
+export function LeadRemarkCell({
+  lead,
+  onLogTalk,
+}: {
+  lead: Lead;
+  onLogTalk?: (id: string, updates: Partial<Lead>) => Promise<void> | void;
+}) {
+  const remark = getLatestRemark(lead);
+  const reason = lead.notInterestedReason?.trim();
+  const showReason = Boolean(
+    reason && lead.status === "not_interested" && reason !== remark
+  );
+
+  const [draft, setDraft] = useState(remark);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  useEffect(() => {
+    setDraft(remark);
+  }, [remark]);
+
+  const isDirty = draft.trim() !== remark.trim();
+  const isLong = draft.trim().length > 58 || draft.includes("\n");
+
+  const handleSave = async () => {
+    if (!onLogTalk || isSaving) return;
+    const trimmed = draft.trim();
+    if (trimmed === remark.trim()) return;
+    setIsSaving(true);
+    try {
+      await onLogTalk(lead.id, { notes: trimmed });
+    } catch (err) {
+      console.error("Failed to save remark:", err);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="flex flex-col gap-1 min-w-[215px] max-w-[285px]"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {showReason && (
+        <span className="inline-block w-fit text-[10px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-800/60 px-1.5 py-0.5 rounded truncate max-w-full">
+          {reason}
         </span>
+      )}
+      <div className="relative rounded-md border border-slate-200/90 dark:border-zinc-700/80 bg-slate-50/70 dark:bg-zinc-900/70 hover:border-slate-300 dark:hover:border-zinc-600 focus-within:bg-white dark:focus-within:bg-zinc-900 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all shadow-2xs p-2 pr-8">
+        <textarea
+          rows={isExpanded ? 5 : 2}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              handleSave();
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              setDraft(remark);
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={() => {
+            if (isDirty) handleSave();
+          }}
+          placeholder="Add remark..."
+          readOnly={!onLogTalk}
+          disabled={isSaving}
+          className="w-full resize-none bg-transparent text-xs leading-relaxed text-slate-700 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none scrollbar-thin"
+        />
+
+        {/* Top-right action button (Save when edited, otherwise QuickLogTalkPopover) */}
+        <div className="absolute top-1.5 right-1.5">
+          {isDirty && onLogTalk ? (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleSave}
+              disabled={isSaving}
+              title="Save remark (Enter)"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+            </button>
+          ) : (
+            onLogTalk && <QuickLogTalkPopover lead={lead} onLogTalk={onLogTalk} />
+          )}
+        </div>
       </div>
 
-      {/* Compact 1-line Remark */}
-      {latestRemark && (
-        <p
-          title={latestRemark}
-          className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400 leading-tight min-w-0"
+      {isLong && (
+        <button
+          type="button"
+          onClick={() => setIsExpanded((v) => !v)}
+          className="self-start text-[10.5px] font-semibold text-primary hover:underline cursor-pointer px-0.5"
         >
-          <MessageSquare className="h-2.5 w-2.5 text-primary/70 shrink-0" />
-          <span className="truncate">{latestRemark}</span>
-        </p>
+          {isExpanded ? "Show less" : "View more..."}
+        </button>
       )}
     </div>
   );

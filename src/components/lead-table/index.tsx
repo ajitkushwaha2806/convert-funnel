@@ -23,6 +23,7 @@ import {
   LeadDealAmountCell,
   LeadDueDateCell,
   LeadPaymentCell,
+  LeadRemarkCell,
   LeadServicesCell,
   LeadSourceCell,
   LeadStatusCell,
@@ -67,8 +68,14 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     toggleSort,
     statusFilter,
     setStatusFilter,
-    serviceFilter,
-    setServiceFilter,
+    serviceFilters,
+    setServiceFilters,
+    sourceFilter,
+    setSourceFilter,
+    assignmentFilter,
+    setAssignmentFilter,
+    assignedUserFilters,
+    setAssignedUserFilters,
     selectedDate,
     setSelectedDate,
     hasActiveFilters,
@@ -331,7 +338,12 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         };
         if (searchInput) queryParams.search = searchInput;
         if (statusFilter !== "all") queryParams.status = statusFilter;
-        if (serviceFilter !== "all") queryParams.service = serviceFilter;
+        if (serviceFilters.length > 0) queryParams.service = serviceFilters.join(",");
+        if (sourceFilter !== "all") queryParams.source = sourceFilter;
+        if (assignmentFilter !== "all") queryParams.assignment = assignmentFilter;
+        if (assignedUserFilters.length > 0) {
+          queryParams.assignedUser = assignedUserFilters.join(",");
+        }
         if (selectedDate) queryParams.selectedDate = selectedDate;
         if (activeOrgId) queryParams.organisationId = activeOrgId;
 
@@ -381,8 +393,15 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         <LeadTableSearchAndService
           searchInput={searchInput}
           onSearchChange={setSearchInput}
-          serviceFilter={serviceFilter}
-          onServiceChange={setServiceFilter}
+          serviceFilters={serviceFilters}
+          onServicesChange={setServiceFilters}
+          sourceFilter={sourceFilter}
+          onSourceChange={setSourceFilter}
+          assignmentFilter={assignmentFilter}
+          onAssignmentChange={isAdmin ? setAssignmentFilter : undefined}
+          assignableMembers={assignableMembers}
+          assignedUserFilters={assignedUserFilters}
+          onAssignedUsersChange={isAdmin ? setAssignedUserFilters : undefined}
           hasActiveFilters={hasActiveFilters}
           onResetFilters={resetFilters}
         />
@@ -487,8 +506,8 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         <LeadTableToolbar
           searchInput={searchInput}
           onSearchChange={setSearchInput}
-          serviceFilter={serviceFilter}
-          onServiceChange={setServiceFilter}
+          serviceFilters={serviceFilters}
+          onServicesChange={setServiceFilters}
           visibleColumnIds={visibleColumnIds}
           onToggleColumn={toggleColumnVisibility}
           hasActiveFilters={hasActiveFilters}
@@ -832,6 +851,18 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                                 <LeadStatusCell
                                   lead={lead}
                                   onChangeStatus={handleStatusChangeRequest}
+                                  onLogTalk={handleUpdateLeadFromSheet}
+                                />
+                              </TableCell>
+                            );
+                          case "remark":
+                            return (
+                              <TableCell
+                                key="remark"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <LeadRemarkCell
+                                  lead={lead}
                                   onLogTalk={handleUpdateLeadFromSheet}
                                 />
                               </TableCell>

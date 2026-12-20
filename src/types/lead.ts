@@ -11,6 +11,8 @@ export type LeadSource =
   | "website"
   | "other";
 
+export type AssignmentFilter = "all" | "assigned" | "unassigned";
+
 export type ServiceType =
   | "fssai_license"
   | "swiggy_onboarding"
@@ -173,6 +175,8 @@ export interface LeadQueryParams {
   status?: LeadStatus | "all";
   service?: ServiceType | "all";
   source?: LeadSource | "all";
+  assignment?: AssignmentFilter;
+  assignedUser?: string;
   selectedDate?: string; // "all", "today", or "YYYY-MM-DD"
   assignedTo?: { id?: string; email?: string };
 }
@@ -309,4 +313,49 @@ export interface SalesAnalyticsData {
   }[];
   challenge: SalesChallengeData;
   challenges?: SalesChallengeData[];
+}
+
+export interface MySalesCustomerItem {
+  id: string;
+  restaurantName: string;
+  name: string;
+  phone: string;
+  city: string;
+  services: ServiceType[];
+  dealAmount: number;
+  receivedAmount: number;
+  pendingAmount: number;
+  paymentStatus: PaymentStatus;
+  paymentDueDate?: string;
+  workDone: boolean;
+  createdAt: string;
+  convertedAt: string;
+}
+
+export interface MySalesAnalyticsData {
+  executive: {
+    name: string;
+    email: string;
+  };
+  summary: {
+    totalLeads: number;
+    convertedCount: number;
+    conversionRate: number;
+    inDiscussionCount: number;
+    notConnectedCount: number;
+    notInterestedCount: number;
+    totalSales: number;
+    totalReceived: number;
+    totalPending: number;
+    avgDealSize: number;
+  };
+  serviceBreakdown: {
+    service: ServiceType;
+    label: string;
+    leads: number;
+    converted: number;
+    revenue: number;
+  }[];
+  convertedCustomers: MySalesCustomerItem[];
+  availableDates: string[];
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, Menu, PlusCircle, Table2, Users } from "lucide-react";
+import { BarChart3, Menu, PlusCircle, Table2, TrendingUp, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useOrganisation } from "@/contexts/organisation-context";
@@ -23,6 +23,12 @@ export function MobileNav({ onAddLead }: MobileNavProps) {
       icon: Table2,
       isActive: pathname === "/",
       onClick: () => router.push("/"),
+    },
+    {
+      label: "My Sales",
+      icon: TrendingUp,
+      isActive: pathname.startsWith("/my-sales"),
+      onClick: () => router.push("/my-sales"),
     },
     ...(isAdmin
       ? [
