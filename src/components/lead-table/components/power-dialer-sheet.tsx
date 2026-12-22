@@ -83,6 +83,8 @@ export function PowerDialerSheet({
   const [isNativeApp, setIsNativeApp] = useState(false);
   const [autoRingDispose, setAutoRingDispose] = useState(true);
   const [nativeStatusMsg, setNativeStatusMsg] = useState<string>("");
+  const [remoteCommandId, setRemoteCommandId] = useState<string>("");
+  const [remoteRecordingUrl, setRemoteRecordingUrl] = useState<string>("");
 
   // Audio recording state
   const [isRecording, setIsRecording] = useState(false);
@@ -149,10 +151,64 @@ export function PowerDialerSheet({
   }, [open, isNativeApp, currentLead?.id, autoRingDispose]);
 
   useEffect(() => {
+    if (!open || isNativeApp || !remoteCommandId) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(
+          `/api/calls/commands?id=${encodeURIComponent(remoteCommandId)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        const cmd = json?.command;
+        if (!cmd) return;
+
+        if (cmd.status === "pending") {
+          setNativeStatusMsg("Waiting for Leadio Android app...");
+        } else if (cmd.status === "dialing") {
+          setNativeStatusMsg("Dialing on your phone...");
+        } else if (cmd.status === "completed") {
+          clearInterval(interval);
+          setRemoteCommandId("");
+          setIsCalling(false);
+          if (cmd.durationSec > 0) setCallSeconds(cmd.durationSec);
+          if (cmd.recordingUrl) {
+            setRemoteRecordingUrl(cmd.recordingUrl);
+            setAudioPreviewUrl(cmd.recordingUrl);
+          }
+
+          if (autoRingDispose && cmd.outcome === "ringing_no_answer") {
+            setNativeStatusMsg("No answer — marking Ringing & moving next...");
+            await handleQuickDisposition(
+              "not_connected",
+              "Ringing / No Answer",
+              cmd.recordingUrl,
+              cmd.durationSec
+            );
+          } else if (cmd.outcome === "answered") {
+            setNativeStatusMsg(
+              `Answered (${formatTimer(cmd.durationSec || 0)}) — select disposition`
+            );
+          } else {
+            setNativeStatusMsg("Call ended — select disposition");
+          }
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [open, isNativeApp, remoteCommandId, autoRingDispose]);
+
+  useEffect(() => {
     if (!open) {
       setIsCalling(false);
       setCallSeconds(0);
       setNativeStatusMsg("");
+      setRemoteCommandId("");
+      setRemoteRecordingUrl("");
       stopRecording();
       clearAudio();
       setRemark("");
@@ -179,9 +235,12 @@ export function PowerDialerSheet({
   }, [isRecording]);
 
   const clearAudio = () => {
-    if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+    if (audioPreviewUrl && audioPreviewUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(audioPreviewUrl);
+    }
     setAudioBlob(null);
     setAudioPreviewUrl("");
+    setRemoteRecordingUrl("");
     setRecordSeconds(0);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -190,6 +249,8 @@ export function PowerDialerSheet({
     setIsCalling(false);
     setCallSeconds(0);
     setNativeStatusMsg("");
+    setRemoteCommandId("");
+    setRemoteRecordingUrl("");
     stopRecording();
     clearAudio();
     setRemark("");
@@ -257,13 +318,18 @@ export function PowerDialerSheet({
 
   const handleQuickDisposition = async (
     targetStatus: LeadStatus,
-    defaultNote: string
+    defaultNote: string,
+    overrideRecordingUrl?: string,
+    overrideDurationSec?: number
   ) => {
     if (!currentLead || isSaving) return;
     setIsSaving(true);
     try {
       if (isRecording) stopRecording();
-      const recordingUrl = await uploadRecordingIfPresent(currentLead.id);
+      const recordingUrl =
+        overrideRecordingUrl ||
+        remoteRecordingUrl ||
+        (await uploadRecordingIfPresent(currentLead.id));
 
       let dueIso: string | undefined;
       if (followUpDate) {
@@ -273,14 +339,13 @@ export function PowerDialerSheet({
       }
 
       const finalNote = remark.trim() || defaultNote;
+      const finalDur = overrideDurationSec ?? (recordSeconds || callSeconds);
       const updates: Partial<Lead> = {
         status: targetStatus,
         notes: finalNote,
         ...(dueIso ? { paymentDueDate: dueIso } : {}),
         ...(recordingUrl ? { recordingUrl } : {}),
-        ...(recordSeconds || callSeconds
-          ? { callDurationSec: recordSeconds || callSeconds }
-          : {}),
+        ...(finalDur > 0 ? { callDurationSec: finalDur } : {}),
       };
 
       await onUpdateLead(currentLead.id, updates);
@@ -437,19 +502,61 @@ export function PowerDialerSheet({
                     )}
                   </button>
                 ) : (
-                  <a
-                    href={`tel:${currentLead.phone}`}
-                    onClick={() => setIsCalling(true)}
-                    className="flex-1 inline-flex items-center justify-center gap-2 h-10 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors"
-                  >
-                    <Phone className="h-4 w-4" />
-                    <span>Call {currentLead.phone}</span>
-                    {isCalling && (
-                      <span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 text-[10.5px] tabular-nums">
-                        {formatTimer(callSeconds)}
+                  <div className="flex-1 flex items-center gap-1.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          setNativeStatusMsg("Sending call to Leadio phone app...");
+                          setCallSeconds(0);
+                          setIsCalling(true);
+                          const res = await fetch("/api/calls/commands", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              leadId: currentLead.id,
+                              phone: currentLead.phone,
+                              restaurantName:
+                                currentLead.restaurantName || currentLead.name,
+                              organisationId: activeOrgId || undefined,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (res.ok && data?.id) {
+                            setRemoteCommandId(data.id);
+                            setNativeStatusMsg("Waiting for Leadio Android app...");
+                          } else {
+                            setIsCalling(false);
+                            setNativeStatusMsg(
+                              data?.error || "Failed to send call to phone"
+                            );
+                          }
+                        } catch {
+                          setIsCalling(false);
+                          setNativeStatusMsg("Failed to send call to phone");
+                        }
+                      }}
+                      className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 h-10 px-3 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
+                    >
+                      <Smartphone className="h-4 w-4 shrink-0" />
+                      <span className="truncate">
+                        Dial on Phone ({currentLead.phone})
                       </span>
-                    )}
-                  </a>
+                      {isCalling && (
+                        <span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 text-[10.5px] tabular-nums shrink-0">
+                          {formatTimer(callSeconds)}
+                        </span>
+                      )}
+                    </button>
+                    <a
+                      href={`tel:${currentLead.phone}`}
+                      onClick={() => setIsCalling(true)}
+                      title="Open default tel: handler on this device"
+                      className="inline-flex items-center justify-center h-10 w-10 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 text-slate-600 dark:text-zinc-300 shrink-0"
+                    >
+                      <Phone className="h-4 w-4" />
+                    </a>
+                  </div>
                 )}
                 <div className="flex items-center gap-1 shrink-0">
                   <Button
@@ -477,24 +584,22 @@ export function PowerDialerSheet({
                 </div>
               </div>
 
-              {isNativeApp && (
-                <div className="flex items-center justify-between pt-1 text-[11px] text-slate-600 dark:text-zinc-300">
-                  <label className="flex items-center gap-1.5 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={autoRingDispose}
-                      onChange={(e) => setAutoRingDispose(e.target.checked)}
-                      className="rounded border-slate-300 text-primary"
-                    />
-                    <span>Auto-mark Ringing & next lead</span>
-                  </label>
-                  {nativeStatusMsg && (
-                    <span className="text-primary font-semibold truncate max-w-[180px]">
-                      {nativeStatusMsg}
-                    </span>
-                  )}
-                </div>
-              )}
+              <div className="flex items-center justify-between pt-1 text-[11px] text-slate-600 dark:text-zinc-300">
+                <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoRingDispose}
+                    onChange={(e) => setAutoRingDispose(e.target.checked)}
+                    className="rounded border-slate-300 text-primary"
+                  />
+                  <span>Auto-mark Ringing &amp; next lead</span>
+                </label>
+                {nativeStatusMsg && (
+                  <span className="text-primary font-semibold truncate max-w-[190px]">
+                    {nativeStatusMsg}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Call Recording Section */}

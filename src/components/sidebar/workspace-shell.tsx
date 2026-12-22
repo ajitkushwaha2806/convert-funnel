@@ -9,6 +9,7 @@ import { OrgSwitcher } from "@/components/organisation/org-switcher";
 import { ThemeToggle } from "@/components/theme/theme-provider";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { MobileNav } from "@/components/sidebar/mobile-nav";
+import { RemoteDialListener } from "@/components/dialer/remote-dial-listener";
 import {
   SidebarInset,
   SidebarProvider,
@@ -190,6 +191,9 @@ export function WorkspaceShell({
         onClose={() => setIsAddLeadOpen(false)}
         onSuccess={handleCreated}
       />
+
+      {/* Native Android Listener for Laptop-Triggered Calls */}
+      <RemoteDialListener />
     </SidebarProvider>
   );
 }
