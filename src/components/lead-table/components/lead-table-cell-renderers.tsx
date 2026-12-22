@@ -60,6 +60,7 @@ import {
   PhoneOff,
   Plus,
   PlusCircle,
+  RotateCcw,
   Search,
   Send,
   ShieldAlert,
@@ -530,6 +531,7 @@ function isNonRemarkSystemText(text: string): boolean {
     /^Lead created in system$/i.test(t) ||
     /^Status changed from .+ to .+$/i.test(t) ||
     /^Lead (assigned to|unassigned)/i.test(t) ||
+    /^Lead (reset to blank|marked as New)$/i.test(t) ||
     /\|\s*Ad:/i.test(t) ||
     /^Hello!\s*Can I get more info/i.test(t)
   );
@@ -547,6 +549,12 @@ function getLatestRemark(lead: Lead): string {
       const h = lead.history[i];
       if (!h || h.action === "created" || h.action === "assigned") continue;
       const n = h.notes;
+      if (n && /^Lead (reset to blank|marked as New)$/i.test(n.trim())) {
+        break;
+      }
+      if (h.action === "status_change" && h.toStatus === "new" && (!n || isNonRemarkSystemText(n))) {
+        break;
+      }
       if (n && !isNonRemarkSystemText(n)) {
         return n.trim();
       }
@@ -977,6 +985,13 @@ export function LeadActionsCell({
         >
           <Pencil className="mr-2 h-3.5 w-3.5 text-slate-600" />
           Edit Lead
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => onAction?.("blank", lead)}
+          className="cursor-pointer py-1.5 text-xs font-semibold"
+        >
+          <RotateCcw className="mr-2 h-3.5 w-3.5 text-slate-600" />
+          Blank Lead
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

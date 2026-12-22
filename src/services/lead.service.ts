@@ -129,16 +129,22 @@ export class LeadService {
 
     // 1. Text Search (across restaurantName, name, phone, city, email)
     if (search && search.trim()) {
-      const q = search.trim();
-      baseConditions.push({
-        $or: [
-          { restaurantName: { $regex: q, $options: "i" } },
-          { name: { $regex: q, $options: "i" } },
-          { phone: { $regex: q, $options: "i" } },
-          { city: { $regex: q, $options: "i" } },
-          { email: { $regex: q, $options: "i" } },
-        ],
-      });
+      const rawQ = search.trim();
+      const escapedQ = rawQ.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const digitsOnly = rawQ.replace(/\D/g, "");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const searchOr: any[] = [
+        { restaurantName: { $regex: escapedQ, $options: "i" } },
+        { name: { $regex: escapedQ, $options: "i" } },
+        { phone: { $regex: escapedQ, $options: "i" } },
+        { city: { $regex: escapedQ, $options: "i" } },
+        { email: { $regex: escapedQ, $options: "i" } },
+      ];
+      if (digitsOnly.length >= 4) {
+        const flexibleDigits = digitsOnly.split("").join("\\s*");
+        searchOr.push({ phone: { $regex: flexibleDigits } });
+      }
+      baseConditions.push({ $or: searchOr });
     }
 
     // 3. Filter by food-tech service(s) (comma-separated for multi-select)

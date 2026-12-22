@@ -152,18 +152,26 @@ export async function POST(request: NextRequest) {
 
 /**
  * PATCH /api/leads/batch
- * Bulk-assign selected leads to a team member (or Unassigned)
+ * Bulk-assign selected leads to a team member (or Unassigned), or blank/reset leads to New
  */
 export async function PATCH(request: NextRequest) {
   try {
     await connectDB();
     const body = await request.json();
     const ids: string[] = Array.isArray(body.ids) ? body.ids : [];
+    const action: string | undefined = body.action;
     const assignedTo = body.assignedTo;
 
-    if (ids.length === 0 || !assignedTo || typeof assignedTo.name !== "string") {
+    if (ids.length === 0) {
       return NextResponse.json(
-        { error: "ids array and assignedTo are required" },
+        { error: "ids array is required" },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
+    if (action !== "blank" && (!assignedTo || typeof assignedTo.name !== "string")) {
+      return NextResponse.json(
+        { error: "assignedTo or action='blank' is required" },
         { status: 400, headers: corsHeaders }
       );
     }
@@ -185,12 +193,23 @@ export async function PATCH(request: NextRequest) {
     let actorEmail: string | undefined = session?.email;
 
     if (session) {
+      let targetOrgId: string | undefined = body.organisationId;
+      if (!targetOrgId) {
+        const sampleLead = await LeadModel.findOne({ _id: { $in: validObjectIds } })
+          .select("organisationId")
+          .lean();
+        targetOrgId = sampleLead?.organisationId;
+      }
+
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const orConds: any[] = [];
       if (session.userId) orConds.push({ userId: session.userId });
       if (session.email) orConds.push({ email: session.email.toLowerCase() });
       if (orConds.length > 0) {
-        const member = await OrganizationMemberModel.findOne({ $or: orConds })
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const memberQuery: any = { $or: orConds };
+        if (targetOrgId) memberQuery.organisationId = targetOrgId;
+        const member = await OrganizationMemberModel.findOne(memberQuery)
           .select("_id name email")
           .lean();
         if (member) {
@@ -199,6 +218,63 @@ export async function PATCH(request: NextRequest) {
           actorEmail = member.email || actorEmail;
         }
       }
+    }
+
+    if (action === "blank") {
+      const existingLeads = await LeadModel.find({ _id: { $in: validObjectIds } })
+        .select("_id status")
+        .lean();
+
+      if (existingLeads.length === 0) {
+        return NextResponse.json(
+          { success: true, modifiedCount: 0 },
+          { headers: corsHeaders }
+        );
+      }
+
+      const now = new Date();
+      const bulkOps = existingLeads.map((leadDoc) => ({
+        updateOne: {
+          filter: { _id: leadDoc._id },
+          update: {
+            $set: {
+              status: "new",
+              notes: "",
+              notInterestedReason: "",
+              notInterestedNotes: "",
+              trustIssueReason: "",
+              trustIssueNotes: "",
+              assignedTo: {
+                id: "",
+                name: "Unassigned",
+                email: "",
+                initials: "--",
+              },
+            },
+            $unset: {
+              paymentDueDate: 1,
+            },
+            $push: {
+              history: {
+                action: "status_change",
+                fromStatus: leadDoc.status,
+                toStatus: "new",
+                changedBy: actorName,
+                changedById: actorId,
+                changedByEmail: actorEmail,
+                timestamp: now,
+              },
+            },
+          },
+        },
+      }));
+
+      const result = await LeadModel.bulkWrite(bulkOps);
+
+      return NextResponse.json(
+        { success: true, modifiedCount: result.modifiedCount },
+        { headers: corsHeaders }
+      );
     }
 
     const assignNote =

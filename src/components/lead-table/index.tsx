@@ -208,6 +208,26 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     }
   };
 
+  const handleBulkBlank = async () => {
+    if (selectedIds.size === 0) return;
+    try {
+      const res = await fetch("/api/leads/batch", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: Array.from(selectedIds),
+          action: "blank",
+        }),
+      });
+      if (res.ok) {
+        clearSelection();
+        refetch();
+      }
+    } catch (err) {
+      console.error("Bulk blank error:", err);
+    }
+  };
+
   const handleStatusChangeRequest = (newStatus: LeadStatus, lead: Lead) => {
     if (newStatus === "converted") {
       setActiveModalLead(lead);
@@ -251,6 +271,19 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     } else if (action === "in_discussion") {
       setActiveModalLead(lead);
       setIsInDiscussionModalOpen(true);
+    } else if (action === "blank") {
+      fetch("/api/leads/batch", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: [lead.id],
+          action: "blank",
+        }),
+      })
+        .then((res) => {
+          if (res.ok) refetch();
+        })
+        .catch((err) => console.error("Blank lead error:", err));
     } else if (action === "toggle_work_done") {
       const nextWorkDone = !lead.workDone;
       updateLead(lead.id, { workDone: nextWorkDone }).then((updated) => {
@@ -522,6 +555,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           onExport={handleExport}
           assignableMembers={assignableMembers}
           onBulkAssign={isAdmin ? handleBulkAssign : undefined}
+          onBulkBlank={handleBulkBlank}
         />
 
         {/* Combined Single Row Below Search: Status Tabs + Date Filters */}

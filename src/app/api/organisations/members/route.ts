@@ -46,14 +46,38 @@ export async function GET(request: NextRequest) {
       OrganizationInviteModel.find({ organisationId }).sort({ createdAt: -1 }).lean(),
     ]);
 
+    // Backfill missing avatars from the user's other org memberships using userId
+    const missingAvatarUserIds = Array.from(
+      new Set(
+        members
+          .filter((m) => !m.avatar && m.userId)
+          .map((m) => String(m.userId))
+      )
+    );
+    const fallbackAvatarByUserId = new Map<string, string>();
+    if (missingAvatarUserIds.length > 0) {
+      const otherDocs = await OrganizationMemberModel.find({
+        userId: { $in: missingAvatarUserIds },
+        avatar: { $exists: true, $nin: [null, ""] },
+      })
+        .select("userId avatar")
+        .lean();
+      for (const od of otherDocs) {
+        if (od.userId && od.avatar && !fallbackAvatarByUserId.has(String(od.userId))) {
+          fallbackAvatarByUserId.set(String(od.userId), od.avatar);
+        }
+      }
+    }
+
     const mappedMembers = members.map((m) => ({
       id: m._id.toString(),
+      userId: m.userId ? String(m.userId) : "",
       organisationId: m.organisationId,
       name: m.name,
       email: m.email,
       role: m.role,
       status: m.status,
-      avatar: m.avatar || "",
+      avatar: m.avatar || (m.userId ? fallbackAvatarByUserId.get(String(m.userId)) : "") || "",
       joinedAt: m.joinedAt ? new Date(m.joinedAt).toISOString() : new Date().toISOString(),
     }));
 

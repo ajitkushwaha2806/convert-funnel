@@ -44,6 +44,7 @@ import {
   MessageCircle,
   Radio,
   RefreshCw,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   Tag,
@@ -93,6 +94,7 @@ interface LeadTableToolbarProps {
   onExport?: (target: "selected" | "current" | "all", format: "csv" | "json") => void;
   assignableMembers?: AssignableMember[];
   onBulkAssign?: (member: AssignableMember) => void;
+  onBulkBlank?: () => void;
 }
 
 export function LeadTableActionButtons({
@@ -824,6 +826,7 @@ export function LeadTableToolbar({
   onExport,
   assignableMembers = [],
   onBulkAssign,
+  onBulkBlank,
 }: LeadTableToolbarProps) {
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   const [bulkAssignQuery, setBulkAssignQuery] = useState("");
@@ -855,6 +858,18 @@ export function LeadTableToolbar({
             </Button>
           </div>
           <div className="flex items-center gap-2">
+            {onBulkBlank && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onBulkBlank}
+                className="h-7 text-xs gap-1.5 border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-semibold cursor-pointer rounded-md"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-primary" />
+                <span>Blank Leads</span>
+              </Button>
+            )}
             {onBulkAssign && (
               <Popover
                 open={bulkAssignOpen}

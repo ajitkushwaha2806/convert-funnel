@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LeadService } from "@/services/lead.service";
 import { OrganisationService } from "@/services/organisation.service";
+import { LeadModel } from "@/models/Lead.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { getSessionFromCookies } from "@/lib/auth-session";
 import { AssignmentFilter, CreateLeadInput, LeadSource, LeadStatus, ServiceType, SortOrder } from "@/types/lead";
@@ -223,7 +224,15 @@ export async function PATCH(request: NextRequest) {
 
     const session = await getSessionFromCookies();
     const effectiveUpdates = updates || body;
-    const actor = await resolveActor(session, effectiveUpdates?.organisationId || body.organisationId);
+    let targetOrgId: string | undefined =
+      effectiveUpdates?.organisationId || body.organisationId;
+    if (!targetOrgId) {
+      const existingLead = await LeadModel.findById(id)
+        .select("organisationId")
+        .lean();
+      targetOrgId = existingLead?.organisationId;
+    }
+    const actor = await resolveActor(session, targetOrgId);
     const updated = await LeadService.updateLead(id, effectiveUpdates, actor);
 
     if (!updated) {
