@@ -58,6 +58,7 @@ export class LeadService {
       notes: doc.notes || "",
       score: doc.score || 50,
       assignedTo: doc.assignedTo || { name: "Staff", email: "staff@leadio.in", initials: "ST" },
+      assignedAt: doc.assignedAt ? doc.assignedAt.toISOString() : undefined,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       history: (doc.history || []).map((h: any) => ({
         id: h._id ? h._id.toString() : "",
@@ -209,8 +210,38 @@ export class LeadService {
     }
 
     // 5. Filter by Date (all, today, YYYY-MM-DD, or YYYY-MM-DD..YYYY-MM-DD)
-    // Strictly scopes leads & KPI counts to createdAt within the selected date or range
+    // For assigned member views / user-filtered views, include leads created OR assigned within the date/range
     const isSearching = Boolean(search && search.trim());
+    const includeAssignedDate = Boolean(
+      assignedTo || (assignedUser && assignedUser !== "all")
+    );
+    const buildDateCondition = (start: Date, end: Date) => {
+      const rangeExpr = { $gte: start, $lte: end };
+      if (!includeAssignedDate) {
+        return {
+          $or: [
+            { createdAt: rangeExpr },
+            { paymentDueDate: rangeExpr },
+          ],
+        };
+      }
+      return {
+        $or: [
+          { createdAt: rangeExpr },
+          { assignedAt: rangeExpr },
+          { paymentDueDate: rangeExpr },
+          {
+            history: {
+              $elemMatch: {
+                action: "assigned",
+                timestamp: rangeExpr,
+              },
+            },
+          },
+        ],
+      };
+    };
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let dateCondition: any = null;
     if (selectedDate && selectedDate !== "all" && !(isSearching && selectedDate === "today")) {
@@ -218,10 +249,7 @@ export class LeadService {
         const now = new Date();
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
         const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-
-        dateCondition = {
-          createdAt: { $gte: startOfToday, $lte: endOfToday },
-        };
+        dateCondition = buildDateCondition(startOfToday, endOfToday);
       } else if (selectedDate.includes("..")) {
         const [startStr, endStr] = selectedDate.split("..");
         const [sy, sm, sd] = (startStr || "").split("-").map(Number);
@@ -229,20 +257,14 @@ export class LeadService {
         if (!isNaN(sy) && !isNaN(sm) && !isNaN(sd) && !isNaN(ey) && !isNaN(em) && !isNaN(ed)) {
           const start = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
           const end = new Date(ey, em - 1, ed, 23, 59, 59, 999);
-
-          dateCondition = {
-            createdAt: { $gte: start, $lte: end },
-          };
+          dateCondition = buildDateCondition(start, end);
         }
       } else {
         const [year, month, day] = selectedDate.split("-").map(Number);
         if (!isNaN(year) && !isNaN(month) && !isNaN(day)) {
           const start = new Date(year, month - 1, day, 0, 0, 0, 0);
           const end = new Date(year, month - 1, day, 23, 59, 59, 999);
-
-          dateCondition = {
-            createdAt: { $gte: start, $lte: end },
-          };
+          dateCondition = buildDateCondition(start, end);
         }
       }
     }
@@ -438,6 +460,10 @@ export class LeadService {
       trustIssueNotes: input.trustIssueNotes,
       notes: input.notes,
       assignedTo: assigned,
+      assignedAt:
+        assigned && assigned.name && assigned.name !== "Unassigned"
+          ? new Date()
+          : undefined,
       score: 60,
       history: [initialHistoryItem],
     });
@@ -597,7 +623,13 @@ export class LeadService {
     if (updates.notInterestedNotes !== undefined) {
       lead.notInterestedNotes = updates.notInterestedNotes;
     }
-    if (updates.assignedTo) lead.assignedTo = updates.assignedTo;
+    if (updates.assignedTo) {
+      lead.assignedTo = updates.assignedTo;
+      lead.assignedAt =
+        updates.assignedTo.name && updates.assignedTo.name !== "Unassigned"
+          ? new Date()
+          : undefined;
+    }
 
     // Append to transaction history
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

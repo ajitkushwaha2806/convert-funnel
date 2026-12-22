@@ -37,6 +37,7 @@ export interface ILeadDocument extends Document {
   notes?: string;
   score: number;
   assignedTo: AssignedRep;
+  assignedAt?: Date;
   history: LeadHistoryItem[];
   createdAt: Date;
   updatedAt: Date;
@@ -149,6 +150,7 @@ const LeadSchema = new Schema<ILeadDocument>(
       email: { type: String, default: "aman@leadio.in" },
       initials: { type: String, default: "AV" },
     },
+    assignedAt: { type: Date },
     history: [HistoryItemSchema],
   },
   {

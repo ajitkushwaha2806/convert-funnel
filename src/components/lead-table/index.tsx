@@ -424,7 +424,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   return (
     <>
       {/* Top Filter Header (Search + Services + Action Icons + Date Filter) */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3 px-3 py-2.5 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 mb-3 p-2.5 sm:px-3 sm:py-2.5 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs">
         <LeadTableSearchAndService
           searchInput={searchInput}
           onSearchChange={setSearchInput}
@@ -440,7 +440,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           hasActiveFilters={hasActiveFilters}
           onResetFilters={resetFilters}
         />
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex items-center justify-between lg:justify-end gap-2 w-full lg:w-auto pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-zinc-800 shrink-0">
           <LeadTableActionButtons
             visibleColumnIds={visibleColumnIds}
             onToggleColumn={toggleColumnVisibility}
@@ -463,8 +463,8 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
       </div>
 
       {/* Summary KPI Cards (matching Members page style, scoped to active date/range) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-        <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 flex items-start justify-between">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3">
+        <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 sm:p-4 flex items-start justify-between">
           <div>
             <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
               Total Leads

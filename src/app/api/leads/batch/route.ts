@@ -253,6 +253,7 @@ export async function PATCH(request: NextRequest) {
             },
             $unset: {
               paymentDueDate: 1,
+              assignedAt: 1,
             },
             $push: {
               history: {
@@ -284,6 +285,7 @@ export async function PATCH(request: NextRequest) {
             assignedTo.email ? ` (${assignedTo.email})` : ""
           }`;
 
+    const isUnassign = assignedTo.name === "Unassigned";
     const result = await LeadModel.updateMany(
       { _id: { $in: validObjectIds } },
       {
@@ -294,7 +296,9 @@ export async function PATCH(request: NextRequest) {
             email: String(assignedTo.email || ""),
             initials: String(assignedTo.initials || "--"),
           },
+          ...(isUnassign ? {} : { assignedAt: new Date() }),
         },
+        ...(isUnassign ? { $unset: { assignedAt: 1 } } : {}),
         $push: {
           history: {
             action: "assigned",

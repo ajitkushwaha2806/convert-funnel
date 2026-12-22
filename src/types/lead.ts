@@ -103,6 +103,7 @@ export interface Lead {
   // Other details
   score: number;
   assignedTo: AssignedRep;
+  assignedAt?: string;
   history?: LeadHistoryItem[];
   createdAt: string;
   updatedAt: string;
