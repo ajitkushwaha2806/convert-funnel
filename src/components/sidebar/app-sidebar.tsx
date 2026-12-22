@@ -6,6 +6,7 @@ import {
   BarChart3,
   Download,
   PlusCircle,
+  Settings,
   Table2,
   TrendingUp,
   Users,
@@ -81,6 +82,13 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
       title: "Downloads",
       icon: Download,
       isActive: pathname.startsWith("/downloads"),
+    },
+    {
+      id: "settings",
+      href: "/settings",
+      title: "Settings",
+      icon: Settings,
+      isActive: pathname.startsWith("/settings"),
     },
   ];
 

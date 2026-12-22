@@ -119,3 +119,20 @@ export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   return verifySessionToken(token);
 }
+
+export async function getSessionTokenFromCookies(): Promise<string | undefined> {
+  const cookieStore = await cookies();
+  return cookieStore.get(SESSION_COOKIE_NAME)?.value;
+}
+
+export async function getSessionFromRequest(
+  request: Request
+): Promise<SessionPayload | null> {
+  const authHeader = request.headers.get("authorization") || "";
+  if (authHeader.toLowerCase().startsWith("bearer ")) {
+    const bearer = authHeader.slice(7).trim();
+    const verified = await verifySessionToken(bearer);
+    if (verified) return verified;
+  }
+  return getSessionFromCookies();
+}

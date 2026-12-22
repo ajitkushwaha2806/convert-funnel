@@ -16,6 +16,13 @@ export interface NativeCallEndedEvent {
 interface LeadioDialerPluginInterface {
   requestCallPermissions(): Promise<{ granted: boolean }>;
   placeCall(options: { phone: string; leadId: string }): Promise<{ started: boolean }>;
+  setBackgroundDialer?(options: {
+    enabled: boolean;
+    autoAccept: boolean;
+    serverUrl: string;
+    token: string;
+  }): Promise<{ ok: boolean }>;
+  openBackgroundCallSettings?(): Promise<{ ok: boolean }>;
   addListener(
     eventName: "callEnded",
     listenerFunc: (event: NativeCallEndedEvent) => void
@@ -68,6 +75,25 @@ export async function subscribeNativeCallEnded(
   return () => {
     handle.remove().catch(() => {});
   };
+}
+
+export async function syncNativeBackgroundDialer(options: {
+  enabled: boolean;
+  autoAccept: boolean;
+  serverUrl: string;
+  token: string;
+}): Promise<boolean> {
+  const plugin = window.Capacitor?.Plugins?.LeadioDialer;
+  if (!plugin?.setBackgroundDialer) return false;
+  const res = await plugin.setBackgroundDialer(options);
+  return Boolean(res?.ok);
+}
+
+export async function openNativeBackgroundSettings(): Promise<boolean> {
+  const plugin = window.Capacitor?.Plugins?.LeadioDialer;
+  if (!plugin?.openBackgroundCallSettings) return false;
+  const res = await plugin.openBackgroundCallSettings();
+  return Boolean(res?.ok);
 }
 
 export function base64ToBlob(base64: string, mimeType = "audio/mp4"): Blob {

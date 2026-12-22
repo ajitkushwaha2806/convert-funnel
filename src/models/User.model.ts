@@ -5,6 +5,7 @@ export interface IUserDocument extends Document {
   email: string;
   passwordHash: string;
   isVerified: boolean;
+  autoAcceptCall?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -15,6 +16,7 @@ const UserSchema = new Schema<IUserDocument>(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
     passwordHash: { type: String, required: true },
     isVerified: { type: Boolean, default: false },
+    autoAcceptCall: { type: Boolean, default: false },
   },
   {
     timestamps: true,

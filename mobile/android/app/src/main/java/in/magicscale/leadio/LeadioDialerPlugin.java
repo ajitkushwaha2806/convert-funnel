@@ -3,6 +3,7 @@ package in.magicscale.leadio;
 import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -11,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.CallLog;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.telephony.PhoneStateListener;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
@@ -78,6 +80,61 @@ public class LeadioDialerPlugin extends Plugin {
         boolean stateOk = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
         boolean logOk = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
         return callOk && stateOk && logOk;
+    }
+
+    @PluginMethod
+    public void setBackgroundDialer(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        boolean autoAccept = Boolean.TRUE.equals(call.getBoolean("autoAccept", false));
+        String serverUrl = call.getString("serverUrl");
+        String token = call.getString("token");
+
+        SharedPreferences prefs = getContext().getSharedPreferences(
+            LeadioDialerService.PREFS_NAME,
+            Context.MODE_PRIVATE
+        );
+        prefs.edit()
+            .putBoolean("enabled", enabled)
+            .putBoolean("autoAccept", autoAccept)
+            .putString("serverUrl", serverUrl != null ? serverUrl : "")
+            .putString("token", token != null ? token : "")
+            .apply();
+
+        Intent serviceIntent = new Intent(getContext(), LeadioDialerService.class);
+        if (enabled && autoAccept) {
+            ContextCompat.startForegroundService(getContext(), serviceIntent);
+        } else {
+            getContext().stopService(serviceIntent);
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openBackgroundCallSettings(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(getContext())) {
+                Intent overlayIntent = new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getContext().getPackageName())
+                );
+                overlayIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(overlayIntent);
+            } else {
+                Intent appIntent = new Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getContext().getPackageName())
+                );
+                appIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(appIntent);
+            }
+        } catch (Exception ignored) {}
+
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
     }
 
     @PluginMethod

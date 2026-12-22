@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { CallRecordingModel } from "@/models/CallRecording.model";
-import { getSessionFromCookies } from "@/lib/auth-session";
+import { getSessionFromRequest } from "@/lib/auth-session";
 
 export async function POST(request: NextRequest) {
   try {
     await connectDB();
-    const session = await getSessionFromCookies();
+    const session = await getSessionFromRequest(request);
     const formData = await request.formData();
 
     const file = formData.get("file") as File | null;

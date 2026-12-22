@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { CallCommandModel } from "@/models/CallCommand.model";
-import { getSessionFromCookies } from "@/lib/auth-session";
+import { getSessionFromRequest } from "@/lib/auth-session";
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSessionFromCookies();
+    const session = await getSessionFromRequest(request);
     if (!session?.email) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSessionFromCookies();
+    const session = await getSessionFromRequest(request);
     if (!session?.email) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -128,7 +128,7 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const session = await getSessionFromCookies();
+    const session = await getSessionFromRequest(request);
     if (!session?.email) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
