@@ -77,6 +77,8 @@ export class LeadService {
         trustIssueNotes: h.trustIssueNotes,
         notes: h.notes,
         reason: h.reason,
+        recordingUrl: h.recordingUrl,
+        callDurationSec: h.callDurationSec,
         changedBy: h.changedBy,
         changedById: h.changedById,
         changedByEmail: h.changedByEmail,
@@ -576,6 +578,8 @@ export class LeadService {
               }`
           : `Status changed from ${previousStatus} to ${targetStatus}`),
       reason: updates.notInterestedReason || lead.notInterestedReason,
+      recordingUrl: updates.recordingUrl,
+      callDurationSec: updates.callDurationSec,
       changedBy: actorObj.name || "Staff",
       changedById: actorObj.id,
       changedByEmail: actorObj.email,

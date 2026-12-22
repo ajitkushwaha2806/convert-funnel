@@ -711,6 +711,27 @@ export function LeadDetailSheet({
                           </div>
                         )}
 
+                        {/* Call Recording Audio Player */}
+                        {item.recordingUrl && (
+                          <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/40 p-2 space-y-1">
+                            <div className="flex items-center justify-between text-[10.5px] font-semibold text-slate-500 dark:text-zinc-400">
+                              <span>Call Recording</span>
+                              {item.callDurationSec !== undefined && item.callDurationSec > 0 && (
+                                <span className="tabular-nums">
+                                  {Math.floor(item.callDurationSec / 60)}:
+                                  {String(item.callDurationSec % 60).padStart(2, "0")}
+                                </span>
+                              )}
+                            </div>
+                            <audio
+                              controls
+                              preload="none"
+                              src={item.recordingUrl}
+                              className="w-full h-8"
+                            />
+                          </div>
+                        )}
+
                         {/* Single clean attribution footer with user profile avatar */}
                         <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-100/80 dark:border-zinc-800/80">
                           <div className="flex items-center gap-1.5 min-w-0">

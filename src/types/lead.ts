@@ -62,6 +62,8 @@ export interface LeadHistoryItem {
   trustIssueNotes?: string;
   notes?: string;
   reason?: string;
+  recordingUrl?: string;
+  callDurationSec?: number;
   changedBy?: string;
   changedById?: string;
   changedByEmail?: string;
@@ -157,6 +159,8 @@ export interface UpdateLeadInput {
   source?: LeadSource;
   adSource?: string;
   zomatoUrl?: string;
+  recordingUrl?: string;
+  callDurationSec?: number;
   notes?: string;
 }
 

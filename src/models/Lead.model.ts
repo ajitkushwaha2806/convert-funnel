@@ -77,6 +77,8 @@ const HistoryItemSchema = new Schema(
     trustIssueNotes: { type: String },
     notes: { type: String },
     reason: { type: String },
+    recordingUrl: { type: String },
+    callDurationSec: { type: Number },
     changedBy: { type: String, default: "Staff" },
     changedById: { type: String },
     changedByEmail: { type: String },

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Leadio CRM</string>
+    <string name="title_activity_main">Leadio CRM</string>
+    <string name="package_name">in.magicscale.leadio</string>
+    <string name="custom_url_scheme">in.magicscale.leadio</string>
+</resources>

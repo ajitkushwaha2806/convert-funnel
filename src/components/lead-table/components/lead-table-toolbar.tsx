@@ -42,6 +42,7 @@ import {
   Layers,
   Megaphone,
   MessageCircle,
+  PhoneCall,
   Radio,
   RefreshCw,
   RotateCcw,
@@ -105,6 +106,7 @@ export function LeadTableActionButtons({
   selectedCount = 0,
   onExport,
   onImport,
+  onOpenDialer,
 }: {
   visibleColumnIds: Set<string>;
   onToggleColumn: (id: string) => void;
@@ -113,9 +115,26 @@ export function LeadTableActionButtons({
   selectedCount?: number;
   onExport?: (scope: "selected" | "current" | "all", format: "csv" | "json") => void;
   onImport?: () => void;
+  onOpenDialer?: () => void;
 }) {
   return (
     <div className="flex items-center gap-1.5 shrink-0">
+      {/* Power Dialer */}
+      {onOpenDialer && (
+        <HoverTooltip label="Start Phone Dialer">
+          <Button
+            type="button"
+            size="sm"
+            onClick={onOpenDialer}
+            className="h-8 px-2.5 gap-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs cursor-pointer"
+            aria-label="Start Phone Dialer"
+          >
+            <PhoneCall className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Dialer</span>
+          </Button>
+        </HoverTooltip>
+      )}
+
       {/* Refresh */}
       <HoverTooltip label="Refresh leads">
         <Button
