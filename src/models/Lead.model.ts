@@ -80,6 +80,8 @@ const HistoryItemSchema = new Schema(
     reason: { type: String },
     recordingUrl: { type: String },
     callDurationSec: { type: Number },
+    ringingDurationSec: { type: Number },
+    callOutcome: { type: String },
     changedBy: { type: String, default: "Staff" },
     changedById: { type: String },
     changedByEmail: { type: String },

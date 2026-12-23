@@ -9,6 +9,7 @@ export interface NativeCallEndedEvent {
   phone: string;
   outcome: NativeCallOutcome;
   durationSec: number;
+  ringingDurationSec?: number;
   recordingBase64?: string;
   recordingMimeType?: string;
 }

@@ -9,7 +9,8 @@ import {
   subscribeNativeCallEnded,
   syncNativeBackgroundDialer,
 } from "@/lib/capacitor-dialer";
-import { Phone, PhoneCall, X } from "lucide-react";
+import { PhoneCall } from "lucide-react";
+import { IncomingCallOverlay } from "./incoming-call-overlay";
 
 interface ActiveRemoteCmd {
   id: string;
@@ -90,6 +91,7 @@ export function RemoteDialListener() {
             status: "completed",
             outcome: ev.outcome,
             durationSec: ev.durationSec,
+            ringingDurationSec: ev.ringingDurationSec || 0,
             ...(recordingUrl ? { recordingUrl } : {}),
           }),
         });
@@ -140,47 +142,39 @@ export function RemoteDialListener() {
     };
   }, [pendingPrompt]);
 
+  const handleAcceptCall = async () => {
+    const cmd = pendingPrompt;
+    if (!cmd) return;
+    setPendingPrompt(null);
+    const granted = await requestNativeDialerPermissions();
+    if (!granted) {
+      setBanner("Allow Phone & Call Log permissions to dial");
+      return;
+    }
+    activeCmdRef.current = cmd;
+    setBanner(`Dialing ${cmd.restaurantName || cmd.phone}...`);
+    await placeNativeCall(cmd.phone, cmd.leadId);
+  };
+
+  const handleRejectCall = async () => {
+    const cmd = pendingPrompt;
+    if (!cmd) return;
+    setPendingPrompt(null);
+    await fetch("/api/calls/commands", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: cmd.id, status: "cancelled" }),
+    });
+  };
+
   if (pendingPrompt) {
     return (
-      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 rounded-md border border-emerald-500/30 bg-white dark:bg-zinc-900 px-3.5 py-2.5 text-xs shadow-xl">
-        <div className="min-w-0">
-          <div className="font-bold text-slate-900 dark:text-zinc-100 truncate">
-            Dial {pendingPrompt.restaurantName || pendingPrompt.phone}?
-          </div>
-          <div className="text-[11px] text-slate-500">{pendingPrompt.phone}</div>
-        </div>
-        <button
-          type="button"
-          onClick={async () => {
-            const cmd = pendingPrompt;
-            setPendingPrompt(null);
-            const granted = await requestNativeDialerPermissions();
-            if (!granted) return;
-            activeCmdRef.current = cmd;
-            setBanner(`Dialing ${cmd.restaurantName || cmd.phone}...`);
-            await placeNativeCall(cmd.phone, cmd.leadId);
-          }}
-          className="inline-flex items-center gap-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 font-semibold cursor-pointer"
-        >
-          <Phone className="h-3.5 w-3.5" />
-          <span>Call</span>
-        </button>
-        <button
-          type="button"
-          onClick={async () => {
-            const cmd = pendingPrompt;
-            setPendingPrompt(null);
-            await fetch("/api/calls/commands", {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ id: cmd.id, status: "cancelled" }),
-            });
-          }}
-          className="p-1 text-slate-400 hover:text-rose-500 cursor-pointer"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      <IncomingCallOverlay
+        name={pendingPrompt.restaurantName || pendingPrompt.phone}
+        phone={pendingPrompt.phone}
+        onAccept={handleAcceptCall}
+        onDecline={handleRejectCall}
+      />
     );
   }
 

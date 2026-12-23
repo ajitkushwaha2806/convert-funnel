@@ -43,6 +43,7 @@ public class LeadioDialerPlugin extends Plugin {
     private String activeLeadId = "";
     private String activePhone = "";
     private long callStartedAtMs = 0L;
+    private long offhookAtMs = 0L;
     private boolean sawOffhook = false;
 
     private TelephonyManager telephonyManager;
@@ -157,6 +158,7 @@ public class LeadioDialerPlugin extends Plugin {
         activeLeadId = leadId;
         activePhone = phone;
         callStartedAtMs = System.currentTimeMillis();
+        offhookAtMs = 0L;
         sawOffhook = false;
 
         registerCallStateWatcher();
@@ -216,32 +218,50 @@ public class LeadioDialerPlugin extends Plugin {
 
     private void handleTelephonyState(int state) {
         if (state == TelephonyManager.CALL_STATE_OFFHOOK) {
-            sawOffhook = true;
+            if (!sawOffhook) {
+                sawOffhook = true;
+                offhookAtMs = System.currentTimeMillis();
+            }
         } else if (state == TelephonyManager.CALL_STATE_IDLE) {
             if (sawOffhook && !activeLeadId.isEmpty()) {
                 unregisterCallStateWatcher();
-                new Handler(Looper.getMainLooper()).postDelayed(this::emitCallEndedResult, 1500);
+                long idleAtMs = System.currentTimeMillis();
+                long baseMs = offhookAtMs > 0L ? offhookAtMs : callStartedAtMs;
+                int totalElapsedSec = (int) Math.max(0, Math.round((idleAtMs - baseMs) / 1000.0));
+                new Handler(Looper.getMainLooper()).postDelayed(() -> emitCallEndedResult(totalElapsedSec), 1800);
             }
         }
     }
 
-    private void emitCallEndedResult() {
+    private void emitCallEndedResult(int totalElapsedSec) {
         String leadId = activeLeadId;
         String phone = activePhone;
         long startMs = callStartedAtMs;
         activeLeadId = "";
 
-        int durationSec = queryLatestCallDuration(startMs);
-        String outcome = durationSec > 0 ? "answered" : "ringing_no_answer";
+        int talkDurationSec = queryLatestCallDuration(startMs);
+        int ringingDurationSec = talkDurationSec > 0
+            ? Math.max(0, totalElapsedSec - talkDurationSec)
+            : totalElapsedSec;
+        String outcome = talkDurationSec > 0
+            ? "answered"
+            : (totalElapsedSec <= 3 ? "busy" : "ringing_no_answer");
 
         JSObject payload = new JSObject();
         payload.put("leadId", leadId);
         payload.put("phone", phone);
         payload.put("outcome", outcome);
-        payload.put("durationSec", durationSec);
+        payload.put("durationSec", talkDurationSec);
+        payload.put("ringingDurationSec", ringingDurationSec);
 
         if ("answered".equals(outcome)) {
             String[] rec = findLatestCallRecording(startMs);
+            if (rec == null) {
+                try {
+                    Thread.sleep(1500);
+                } catch (InterruptedException ignored) {}
+                rec = findLatestCallRecording(startMs);
+            }
             if (rec != null) {
                 payload.put("recordingBase64", rec[0]);
                 payload.put("recordingMimeType", rec[1]);
@@ -281,22 +301,23 @@ public class LeadioDialerPlugin extends Plugin {
         }
         if (!hasAudioPerm) return null;
 
-        long sinceSec = (sinceMs - 3000) / 1000;
+        long sinceSec = (sinceMs - 5000) / 1000;
         String[] projection = new String[] {
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.MIME_TYPE,
             MediaStore.Audio.Media.DATA,
-            MediaStore.Audio.Media.DATE_ADDED
+            MediaStore.Audio.Media.DATE_ADDED,
+            MediaStore.Audio.Media.DATE_MODIFIED
         };
-        String selection = MediaStore.Audio.Media.DATE_ADDED + " >= ?";
-        String[] args = new String[] { String.valueOf(sinceSec) };
+        String selection = "(" + MediaStore.Audio.Media.DATE_ADDED + " >= ? OR " + MediaStore.Audio.Media.DATE_MODIFIED + " >= ?)";
+        String[] args = new String[] { String.valueOf(sinceSec), String.valueOf(sinceSec) };
 
         try (Cursor cursor = getContext().getContentResolver().query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 projection,
                 selection,
                 args,
-                MediaStore.Audio.Media.DATE_ADDED + " DESC")) {
+                MediaStore.Audio.Media.DATE_MODIFIED + " DESC")) {
             if (cursor == null) return null;
             int idIdx = cursor.getColumnIndex(MediaStore.Audio.Media._ID);
             int mimeIdx = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE);
@@ -307,6 +328,8 @@ public class LeadioDialerPlugin extends Plugin {
                 String lower = path != null ? path.toLowerCase() : "";
                 boolean looksLikeCallRec = lower.contains("call")
                     || lower.contains("record")
+                    || lower.contains("odialer")
+                    || lower.contains("sounds")
                     || lower.contains("miui/sound_recorder");
                 if (!looksLikeCallRec) continue;
 

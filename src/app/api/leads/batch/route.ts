@@ -170,6 +170,10 @@ export async function PATCH(request: NextRequest) {
     const ids: string[] = Array.isArray(body.ids) ? body.ids : [];
     const action: string | undefined = body.action;
     const assignedTo = body.assignedTo;
+    const assignees: Array<{ id?: string; name: string; email?: string; initials?: string }> =
+      Array.isArray(body.assignees)
+        ? body.assignees.filter((a: unknown) => a && typeof (a as { name?: unknown }).name === "string")
+        : [];
 
     if (ids.length === 0) {
       return NextResponse.json(
@@ -178,9 +182,13 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    if (action !== "blank" && (!assignedTo || typeof assignedTo.name !== "string")) {
+    if (
+      action !== "blank" &&
+      assignees.length === 0 &&
+      (!assignedTo || typeof assignedTo.name !== "string")
+    ) {
       return NextResponse.json(
-        { error: "assignedTo or action='blank' is required" },
+        { error: "assignedTo, assignees, or action='blank' is required" },
         { status: 400, headers: corsHeaders }
       );
     }
@@ -281,6 +289,54 @@ export async function PATCH(request: NextRequest) {
 
       const result = await LeadModel.bulkWrite(bulkOps);
 
+      return NextResponse.json(
+        { success: true, modifiedCount: result.modifiedCount },
+        { headers: corsHeaders }
+      );
+    }
+
+    // Round-robin distribution when multiple assignees are provided
+    if (assignees.length > 0) {
+      const now = new Date();
+      const bulkOps = validObjectIds.map((objId, idx) => {
+        const target = assignees[idx % assignees.length];
+        const isTargetUnassign = target.name === "Unassigned";
+        const note = isTargetUnassign
+          ? "Lead unassigned"
+          : `Lead assigned to ${target.name}${
+              target.email ? ` (${target.email})` : ""
+            }`;
+
+        return {
+          updateOne: {
+            filter: { _id: objId },
+            update: {
+              $set: {
+                assignedTo: {
+                  id: String(target.id || ""),
+                  name: String(target.name),
+                  email: String(target.email || ""),
+                  initials: String(target.initials || "--"),
+                },
+                ...(isTargetUnassign ? {} : { assignedAt: now }),
+              },
+              ...(isTargetUnassign ? { $unset: { assignedAt: 1 } } : {}),
+              $push: {
+                history: {
+                  action: "assigned",
+                  notes: note,
+                  changedBy: actorName,
+                  changedById: actorId,
+                  changedByEmail: actorEmail,
+                  timestamp: now,
+                },
+              },
+            },
+          },
+        };
+      });
+
+      const result = await LeadModel.bulkWrite(bulkOps);
       return NextResponse.json(
         { success: true, modifiedCount: result.modifiedCount },
         { headers: corsHeaders }

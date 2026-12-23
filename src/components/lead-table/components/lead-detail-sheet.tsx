@@ -711,24 +711,58 @@ export function LeadDetailSheet({
                           </div>
                         )}
 
-                        {/* Call Recording Audio Player */}
-                        {item.recordingUrl && (
-                          <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/40 p-2 space-y-1">
-                            <div className="flex items-center justify-between text-[10.5px] font-semibold text-slate-500 dark:text-zinc-400">
-                              <span>Call Recording</span>
-                              {item.callDurationSec !== undefined && item.callDurationSec > 0 && (
-                                <span className="tabular-nums">
-                                  {Math.floor(item.callDurationSec / 60)}:
-                                  {String(item.callDurationSec % 60).padStart(2, "0")}
-                                </span>
-                              )}
+                        {/* Call Telemetry & Recording Player */}
+                        {(item.recordingUrl ||
+                          item.callOutcome ||
+                          item.callDurationSec !== undefined ||
+                          item.ringingDurationSec !== undefined) && (
+                          <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/40 p-2.5 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              <div className="flex items-center gap-1.5">
+                                {item.callOutcome === "answered" ? (
+                                  <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                                    Picked Up
+                                  </span>
+                                ) : item.callOutcome === "busy" ? (
+                                  <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
+                                    Busy / Switch Off
+                                  </span>
+                                ) : item.callOutcome === "ringing_no_answer" ? (
+                                  <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800">
+                                    Ringing / No Answer
+                                  </span>
+                                ) : (
+                                  <span className="font-semibold text-slate-500 dark:text-zinc-400">
+                                    Call Log
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2.5 text-[10.5px] font-semibold text-slate-500 dark:text-zinc-400 tabular-nums">
+                                {item.ringingDurationSec !== undefined &&
+                                  item.ringingDurationSec > 0 && (
+                                    <span>Ring: {item.ringingDurationSec}s</span>
+                                  )}
+                                {item.callDurationSec !== undefined &&
+                                  item.callDurationSec > 0 && (
+                                    <span className="text-emerald-700 dark:text-emerald-400">
+                                      Talk:{" "}
+                                      {Math.floor(item.callDurationSec / 60)}:
+                                      {String(item.callDurationSec % 60).padStart(
+                                        2,
+                                        "0"
+                                      )}
+                                    </span>
+                                  )}
+                              </div>
                             </div>
-                            <audio
-                              controls
-                              preload="none"
-                              src={item.recordingUrl}
-                              className="w-full h-8"
-                            />
+                            {item.recordingUrl && (
+                              <audio
+                                controls
+                                preload="none"
+                                src={item.recordingUrl}
+                                className="w-full h-8"
+                              />
+                            )}
                           </div>
                         )}
 

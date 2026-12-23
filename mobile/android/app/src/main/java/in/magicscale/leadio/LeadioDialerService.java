@@ -50,6 +50,7 @@ public class LeadioDialerService extends Service {
     private volatile String activeLeadId = "";
     private volatile String activeOrgId = "";
     private volatile long callStartedAtMs = 0L;
+    private volatile long offhookAtMs = 0L;
     private volatile boolean sawOffhook = false;
 
     private TelephonyManager telephonyManager;
@@ -176,6 +177,7 @@ public class LeadioDialerService extends Service {
         activeLeadId = leadId;
         activeOrgId = orgId;
         callStartedAtMs = System.currentTimeMillis();
+        offhookAtMs = 0L;
         sawOffhook = false;
 
         mainHandler.post(() -> {
@@ -235,16 +237,22 @@ public class LeadioDialerService extends Service {
 
     private void handleTelephonyState(int state) {
         if (state == TelephonyManager.CALL_STATE_OFFHOOK) {
-            sawOffhook = true;
+            if (!sawOffhook) {
+                sawOffhook = true;
+                offhookAtMs = System.currentTimeMillis();
+            }
         } else if (state == TelephonyManager.CALL_STATE_IDLE) {
             if (sawOffhook && !activeCommandId.isEmpty()) {
                 unregisterCallStateWatcher();
-                mainHandler.postDelayed(() -> executor.execute(this::finishAndReportCall), 1500);
+                long idleAtMs = System.currentTimeMillis();
+                long baseMs = offhookAtMs > 0L ? offhookAtMs : callStartedAtMs;
+                int totalElapsedSec = (int) Math.max(0, Math.round((idleAtMs - baseMs) / 1000.0));
+                mainHandler.postDelayed(() -> executor.execute(() -> finishAndReportCall(totalElapsedSec)), 1800);
             }
         }
     }
 
-    private void finishAndReportCall() {
+    private void finishAndReportCall(int totalElapsedSec) {
         String cmdId = activeCommandId;
         String leadId = activeLeadId;
         String orgId = activeOrgId;
@@ -259,14 +267,25 @@ public class LeadioDialerService extends Service {
             String token = prefs.getString("token", "");
             if (serverUrl.isEmpty() || token.isEmpty() || cmdId.isEmpty()) return;
 
-            int durationSec = queryLatestCallDuration(startMs);
-            String outcome = durationSec > 0 ? "answered" : "ringing_no_answer";
+            int talkDurationSec = queryLatestCallDuration(startMs);
+            int ringingDurationSec = talkDurationSec > 0
+                ? Math.max(0, totalElapsedSec - talkDurationSec)
+                : totalElapsedSec;
+            String outcome = talkDurationSec > 0
+                ? "answered"
+                : (totalElapsedSec <= 3 ? "busy" : "ringing_no_answer");
             String recordingUrl = "";
 
             if ("answered".equals(outcome)) {
                 byte[] recBytes = findLatestCallRecordingBytes(startMs);
+                if (recBytes == null) {
+                    try {
+                        Thread.sleep(1500);
+                    } catch (InterruptedException ignored) {}
+                    recBytes = findLatestCallRecordingBytes(startMs);
+                }
                 if (recBytes != null && recBytes.length > 0) {
-                    recordingUrl = uploadRecording(serverUrl, token, leadId, orgId, durationSec, recBytes);
+                    recordingUrl = uploadRecording(serverUrl, token, leadId, orgId, talkDurationSec, recBytes);
                 }
             }
 
@@ -274,7 +293,8 @@ public class LeadioDialerService extends Service {
             patchBody.put("id", cmdId);
             patchBody.put("status", "completed");
             patchBody.put("outcome", outcome);
-            patchBody.put("durationSec", durationSec);
+            patchBody.put("durationSec", talkDurationSec);
+            patchBody.put("ringingDurationSec", ringingDurationSec);
             if (!recordingUrl.isEmpty()) patchBody.put("recordingUrl", recordingUrl);
 
             URL url = new URL(serverUrl + "/api/calls/commands");
@@ -372,21 +392,22 @@ public class LeadioDialerService extends Service {
             : ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
         if (!hasAudioPerm) return null;
 
-        long sinceSec = (sinceMs - 3000) / 1000;
+        long sinceSec = (sinceMs - 5000) / 1000;
         String[] projection = new String[] {
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.DATA,
-            MediaStore.Audio.Media.DATE_ADDED
+            MediaStore.Audio.Media.DATE_ADDED,
+            MediaStore.Audio.Media.DATE_MODIFIED
         };
-        String selection = MediaStore.Audio.Media.DATE_ADDED + " >= ?";
-        String[] args = new String[] { String.valueOf(sinceSec) };
+        String selection = "(" + MediaStore.Audio.Media.DATE_ADDED + " >= ? OR " + MediaStore.Audio.Media.DATE_MODIFIED + " >= ?)";
+        String[] args = new String[] { String.valueOf(sinceSec), String.valueOf(sinceSec) };
 
         try (Cursor cursor = getContentResolver().query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 projection,
                 selection,
                 args,
-                MediaStore.Audio.Media.DATE_ADDED + " DESC")) {
+                MediaStore.Audio.Media.DATE_MODIFIED + " DESC")) {
             if (cursor == null) return null;
             int idIdx = cursor.getColumnIndex(MediaStore.Audio.Media._ID);
             int dataIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DATA);
@@ -396,6 +417,8 @@ public class LeadioDialerService extends Service {
                 String lower = path != null ? path.toLowerCase() : "";
                 boolean looksLikeCallRec = lower.contains("call")
                     || lower.contains("record")
+                    || lower.contains("odialer")
+                    || lower.contains("sounds")
                     || lower.contains("miui/sound_recorder");
                 if (!looksLikeCallRec) continue;
 

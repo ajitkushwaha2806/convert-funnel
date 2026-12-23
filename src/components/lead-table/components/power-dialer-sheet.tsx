@@ -42,6 +42,7 @@ interface PowerDialerSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   leads: Lead[];
+  initialLeadId?: string | null;
   onUpdateLead: (id: string, updates: Partial<Lead>) => Promise<Lead | null | void>;
   onOpenConvertModal?: (lead: Lead) => void;
   onOpenNotInterestedModal?: (lead: Lead) => void;
@@ -57,6 +58,7 @@ export function PowerDialerSheet({
   open,
   onOpenChange,
   leads,
+  initialLeadId,
   onUpdateLead,
   onOpenConvertModal,
   onOpenNotInterestedModal,
@@ -85,6 +87,8 @@ export function PowerDialerSheet({
   const [nativeStatusMsg, setNativeStatusMsg] = useState<string>("");
   const [remoteCommandId, setRemoteCommandId] = useState<string>("");
   const [remoteRecordingUrl, setRemoteRecordingUrl] = useState<string>("");
+  const [ringingSeconds, setRingingSeconds] = useState<number>(0);
+  const [lastCallOutcome, setLastCallOutcome] = useState<string>("");
 
   // Audio recording state
   const [isRecording, setIsRecording] = useState(false);
@@ -108,6 +112,15 @@ export function PowerDialerSheet({
   }, []);
 
   useEffect(() => {
+    if (open && initialLeadId) {
+      const targetIdx = queue.findIndex((l) => l.id === initialLeadId);
+      if (targetIdx >= 0) {
+        setIndex(targetIdx);
+      }
+    }
+  }, [open, initialLeadId, queue]);
+
+  useEffect(() => {
     if (!open || !isNativeApp) return;
     let unsub: (() => void) | undefined;
 
@@ -118,6 +131,10 @@ export function PowerDialerSheet({
       if (ev.durationSec > 0) {
         setCallSeconds(ev.durationSec);
       }
+      if (ev.ringingDurationSec !== undefined) {
+        setRingingSeconds(ev.ringingDurationSec);
+      }
+      setLastCallOutcome(ev.outcome);
 
       if (ev.recordingBase64) {
         const blob = base64ToBlob(
@@ -131,14 +148,30 @@ export function PowerDialerSheet({
       }
 
       if (autoRingDispose && ev.outcome === "ringing_no_answer") {
-        setNativeStatusMsg("No answer detected — marking Ringing & moving next...");
-        await handleQuickDisposition("not_connected", "Ringing / No Answer");
+        const ringTag = ev.ringingDurationSec ? ` (${ev.ringingDurationSec}s ring)` : "";
+        setNativeStatusMsg(`No answer${ringTag} — marking Ringing & moving next...`);
+        await handleQuickDisposition(
+          "not_connected",
+          "Ringing / No Answer",
+          undefined,
+          0,
+          ev.ringingDurationSec,
+          "ringing_no_answer"
+        );
       } else if (autoRingDispose && ev.outcome === "busy") {
         setNativeStatusMsg("Busy detected — marking Busy & moving next...");
-        await handleQuickDisposition("not_connected", "Busy / Switched Off");
+        await handleQuickDisposition(
+          "not_connected",
+          "Busy / Switched Off",
+          undefined,
+          0,
+          ev.ringingDurationSec,
+          "busy"
+        );
       } else if (ev.outcome === "answered") {
+        const ringStr = ev.ringingDurationSec ? ` • Ring: ${ev.ringingDurationSec}s` : "";
         setNativeStatusMsg(
-          `Call ended (${formatTimer(ev.durationSec)}). Select disposition.`
+          `Picked up (${formatTimer(ev.durationSec)}${ringStr}). Select disposition.`
         );
       }
     }).then((fn) => {
@@ -173,22 +206,26 @@ export function PowerDialerSheet({
           setRemoteCommandId("");
           setIsCalling(false);
           if (cmd.durationSec > 0) setCallSeconds(cmd.durationSec);
+          if (cmd.ringingDurationSec !== undefined) setRingingSeconds(cmd.ringingDurationSec);
+          if (cmd.outcome) setLastCallOutcome(cmd.outcome);
           if (cmd.recordingUrl) {
             setRemoteRecordingUrl(cmd.recordingUrl);
             setAudioPreviewUrl(cmd.recordingUrl);
           }
 
-          if (autoRingDispose && cmd.outcome === "ringing_no_answer") {
-            setNativeStatusMsg("No answer — marking Ringing & moving next...");
-            await handleQuickDisposition(
-              "not_connected",
-              "Ringing / No Answer",
-              cmd.recordingUrl,
-              cmd.durationSec
-            );
-          } else if (cmd.outcome === "answered") {
+          if (autoRingDispose && (cmd.outcome === "ringing_no_answer" || cmd.outcome === "busy")) {
+            // /api/calls/commands PATCH already saved status + ringingDurationSec into Lead history
             setNativeStatusMsg(
-              `Answered (${formatTimer(cmd.durationSec || 0)}) — select disposition`
+              cmd.outcome === "busy"
+                ? "Busy — logged & moving next..."
+                : `No answer (${cmd.ringingDurationSec || 0}s ring) — logged & moving next...`
+            );
+            const nextIdx = index + 1 < queue.length ? index + 1 : 0;
+            setTimeout(() => resetForNextLead(nextIdx), 900);
+          } else if (cmd.outcome === "answered") {
+            const ringStr = cmd.ringingDurationSec ? ` • Ring: ${cmd.ringingDurationSec}s` : "";
+            setNativeStatusMsg(
+              `Picked up (${formatTimer(cmd.durationSec || 0)}${ringStr}) — select disposition`
             );
           } else {
             setNativeStatusMsg("Call ended — select disposition");
@@ -251,6 +288,8 @@ export function PowerDialerSheet({
     setNativeStatusMsg("");
     setRemoteCommandId("");
     setRemoteRecordingUrl("");
+    setRingingSeconds(0);
+    setLastCallOutcome("");
     stopRecording();
     clearAudio();
     setRemark("");
@@ -320,7 +359,9 @@ export function PowerDialerSheet({
     targetStatus: LeadStatus,
     defaultNote: string,
     overrideRecordingUrl?: string,
-    overrideDurationSec?: number
+    overrideDurationSec?: number,
+    overrideRingingSec?: number,
+    overrideOutcome?: string
   ) => {
     if (!currentLead || isSaving) return;
     setIsSaving(true);
@@ -340,12 +381,16 @@ export function PowerDialerSheet({
 
       const finalNote = remark.trim() || defaultNote;
       const finalDur = overrideDurationSec ?? (recordSeconds || callSeconds);
+      const finalRing = overrideRingingSec ?? ringingSeconds;
+      const finalOutcome = overrideOutcome || lastCallOutcome || undefined;
       const updates: Partial<Lead> = {
         status: targetStatus,
         notes: finalNote,
         ...(dueIso ? { paymentDueDate: dueIso } : {}),
         ...(recordingUrl ? { recordingUrl } : {}),
         ...(finalDur > 0 ? { callDurationSec: finalDur } : {}),
+        ...(finalRing > 0 ? { ringingDurationSec: finalRing } : {}),
+        ...(finalOutcome ? { callOutcome: finalOutcome } : {}),
       };
 
       await onUpdateLead(currentLead.id, updates);
@@ -693,14 +738,22 @@ export function PowerDialerSheet({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <DatePicker
-                  value={followUpDate}
-                  onChange={setFollowUpDate}
-                  placeholder="Callback date"
-                />
-                <TimePicker value={followUpTime} onChange={setFollowUpTime} />
-              </div>
+              {(currentLead.status === "in_discussion" ||
+                (currentLead.status === "converted" &&
+                  (currentLead.pendingAmount > 0 || Boolean(currentLead.paymentDueDate)))) && (
+                <div className="grid grid-cols-2 gap-2">
+                  <DatePicker
+                    value={followUpDate}
+                    onChange={setFollowUpDate}
+                    placeholder={
+                      currentLead.status === "converted"
+                        ? "Payment due date"
+                        : "Callback date"
+                    }
+                  />
+                  <TimePicker value={followUpTime} onChange={setFollowUpTime} />
+                </div>
+              )}
             </div>
 
             {/* 1-Tap Dispositions */}

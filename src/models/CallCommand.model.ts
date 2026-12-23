@@ -16,6 +16,7 @@ export interface ICallCommandDocument extends Document {
   status: CallCommandStatus;
   outcome?: CallCommandOutcome;
   durationSec?: number;
+  ringingDurationSec?: number;
   recordingUrl?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -39,6 +40,7 @@ const CallCommandSchema = new Schema<ICallCommandDocument>(
       enum: ["ringing_no_answer", "busy", "answered", "unknown"],
     },
     durationSec: { type: Number },
+    ringingDurationSec: { type: Number },
     recordingUrl: { type: String },
   },
   { timestamps: true }

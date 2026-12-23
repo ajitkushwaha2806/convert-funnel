@@ -94,7 +94,7 @@ interface LeadTableToolbarProps {
   onClearSelection: () => void;
   onExport?: (target: "selected" | "current" | "all", format: "csv" | "json") => void;
   assignableMembers?: AssignableMember[];
-  onBulkAssign?: (member: AssignableMember) => void;
+  onBulkAssign?: (members: AssignableMember[]) => void;
   onBulkBlank?: () => void;
 }
 
@@ -853,12 +853,21 @@ export function LeadTableToolbar({
 }: LeadTableToolbarProps) {
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   const [bulkAssignQuery, setBulkAssignQuery] = useState("");
+  const [selectedBulkIds, setSelectedBulkIds] = useState<string[]>([]);
   const bq = bulkAssignQuery.trim().toLowerCase();
   const filteredBulkMembers = bq
     ? assignableMembers.filter(
         (m) => m.name.toLowerCase().includes(bq) || m.email.toLowerCase().includes(bq)
       )
     : assignableMembers;
+  const selectedBulkMembers = assignableMembers.filter((m) =>
+    selectedBulkIds.includes(m.id)
+  );
+  const toggleBulkMember = (id: string) => {
+    setSelectedBulkIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
 
   if (selectedCount === 0) return null;
 
@@ -904,7 +913,10 @@ export function LeadTableToolbar({
                 open={bulkAssignOpen}
                 onOpenChange={(next) => {
                   setBulkAssignOpen(next);
-                  if (!next) setBulkAssignQuery("");
+                  if (!next) {
+                    setBulkAssignQuery("");
+                    setSelectedBulkIds([]);
+                  }
                 }}
               >
                 <PopoverTrigger asChild>
@@ -919,11 +931,18 @@ export function LeadTableToolbar({
                 </PopoverTrigger>
                 <PopoverContent
                   align="end"
-                  className="w-60 p-0 rounded-md shadow-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+                  className="w-64 p-0 rounded-md shadow-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900"
                 >
                   <div className="px-2.5 py-2 border-b border-slate-100 dark:border-zinc-800 space-y-1.5">
-                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
-                      Assign {selectedCount} selected to
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                        Assign {selectedCount} lead{selectedCount > 1 ? "s" : ""}
+                      </span>
+                      {selectedBulkMembers.length > 1 && (
+                        <span className="text-[10px] font-semibold text-primary">
+                          Round-robin ({selectedBulkMembers.length})
+                        </span>
+                      )}
                     </div>
                     <div className="relative">
                       <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
@@ -937,19 +956,22 @@ export function LeadTableToolbar({
                       />
                     </div>
                   </div>
-                  <div className="max-h-60 overflow-y-auto p-1 space-y-0.5">
+                  <div className="max-h-56 overflow-y-auto p-1 space-y-0.5">
                     {!bq && (
                       <button
                         type="button"
                         onClick={() => {
-                          onBulkAssign({
-                            id: "",
-                            name: "Unassigned",
-                            email: "",
-                            avatar: "",
-                            initials: "--",
-                          });
+                          onBulkAssign([
+                            {
+                              id: "",
+                              name: "Unassigned",
+                              email: "",
+                              avatar: "",
+                              initials: "--",
+                            },
+                          ]);
                           setBulkAssignOpen(false);
+                          setSelectedBulkIds([]);
                         }}
                         className="w-full text-left text-xs py-1.5 px-2 rounded-md text-slate-500 hover:bg-slate-50 dark:hover:bg-zinc-800/60 cursor-pointer"
                       >
@@ -961,29 +983,65 @@ export function LeadTableToolbar({
                         No members found
                       </div>
                     ) : (
-                      filteredBulkMembers.map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => {
-                            onBulkAssign(m);
-                            setBulkAssignOpen(false);
-                          }}
-                          className="w-full text-left text-xs py-1.5 px-2 rounded-md hover:bg-slate-50 dark:hover:bg-zinc-800/60 cursor-pointer flex items-center gap-2"
-                        >
-                          <MemberAvatar
-                            name={m.name}
-                            initials={m.initials}
-                            avatar={m.avatar}
-                            size="sm"
-                          />
-                          <span className="font-medium text-slate-800 dark:text-zinc-200 truncate">
-                            {m.name}
-                          </span>
-                        </button>
-                      ))
+                      filteredBulkMembers.map((m) => {
+                        const isChecked = selectedBulkIds.includes(m.id);
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => toggleBulkMember(m.id)}
+                            className={`w-full text-left text-xs py-1.5 px-2 rounded-md cursor-pointer flex items-center gap-2 transition-colors ${
+                              isChecked
+                                ? "bg-primary/10 text-primary font-semibold"
+                                : "hover:bg-slate-50 dark:hover:bg-zinc-800/60 text-slate-800 dark:text-zinc-200"
+                            }`}
+                          >
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                                isChecked
+                                  ? "bg-primary border-primary text-primary-foreground"
+                                  : "border-slate-300 dark:border-zinc-600 bg-white dark:bg-zinc-900"
+                              }`}
+                            >
+                              {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
+                            </span>
+                            <MemberAvatar
+                              name={m.name}
+                              initials={m.initials}
+                              avatar={m.avatar}
+                              size="sm"
+                            />
+                            <span className="truncate">{m.name}</span>
+                          </button>
+                        );
+                      })
                     )}
                   </div>
+                  {selectedBulkMembers.length > 0 && (
+                    <div className="p-2 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBulkIds([])}
+                        className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          onBulkAssign(selectedBulkMembers);
+                          setBulkAssignOpen(false);
+                          setSelectedBulkIds([]);
+                        }}
+                        className="h-7 px-3 text-xs font-semibold rounded-md bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
+                      >
+                        {selectedBulkMembers.length === 1
+                          ? `Assign to ${selectedBulkMembers[0].name.split(" ")[0]}`
+                          : `Assign (${selectedCount} → ${selectedBulkMembers.length})`}
+                      </Button>
+                    </div>
+                  )}
                 </PopoverContent>
               </Popover>
             )}

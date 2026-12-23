@@ -64,6 +64,8 @@ export interface LeadHistoryItem {
   reason?: string;
   recordingUrl?: string;
   callDurationSec?: number;
+  ringingDurationSec?: number;
+  callOutcome?: string;
   changedBy?: string;
   changedById?: string;
   changedByEmail?: string;
@@ -164,6 +166,8 @@ export interface UpdateLeadInput {
   zomatoUrl?: string;
   recordingUrl?: string;
   callDurationSec?: number;
+  ringingDurationSec?: number;
+  callOutcome?: string;
   notes?: string;
 }
 

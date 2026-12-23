@@ -112,6 +112,12 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const [isDetailSheetOpen, setIsDetailSheetOpen] = useState(false);
   const [isImportSheetOpen, setIsImportSheetOpen] = useState(false);
   const [isDialerOpen, setIsDialerOpen] = useState(false);
+  const [dialTargetLeadId, setDialTargetLeadId] = useState<string | null>(null);
+
+  const handleDialLead = (lead: Lead) => {
+    setDialTargetLeadId(lead.id);
+    setIsDialerOpen(true);
+  };
 
   useEffect(() => {
     if (refreshTrigger) {
@@ -190,15 +196,15 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     await updateLead(lead.id, { assignedTo: member });
   };
 
-  const handleBulkAssign = async (member: AssignableMember) => {
-    if (selectedIds.size === 0) return;
+  const handleBulkAssign = async (members: AssignableMember[]) => {
+    if (selectedIds.size === 0 || members.length === 0) return;
     try {
       const res = await fetch("/api/leads/batch", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ids: Array.from(selectedIds),
-          assignedTo: member,
+          assignees: members,
         }),
       });
       if (res.ok) {
@@ -442,7 +448,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           hasActiveFilters={hasActiveFilters}
           onResetFilters={resetFilters}
         />
-        <div className="flex items-center justify-between lg:justify-end gap-2 w-full lg:w-auto pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-zinc-800 shrink-0">
+        <div className="flex items-center justify-between lg:justify-end gap-1.5 w-full lg:w-auto pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-zinc-800 overflow-x-auto scrollbar-none shrink-0">
           <LeadTableActionButtons
             visibleColumnIds={visibleColumnIds}
             onToggleColumn={toggleColumnVisibility}
@@ -451,7 +457,10 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
             selectedCount={selectedIds.size}
             onExport={handleExport}
             onImport={() => setIsImportSheetOpen(true)}
-            onOpenDialer={() => setIsDialerOpen(true)}
+            onOpenDialer={() => {
+              setDialTargetLeadId(null);
+              setIsDialerOpen(true);
+            }}
           />
           <DateStripBar
             selectedDate={selectedDate}
@@ -467,75 +476,75 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
 
       {/* Summary KPI Cards (matching Members page style, scoped to active date/range) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3">
-        <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 sm:p-4 flex items-start justify-between">
-          <div>
-            <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+        <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2.5 sm:p-4 flex items-center sm:items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400">
               Total Leads
             </span>
-            <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
+            <div className="mt-0.5 sm:mt-1.5 text-lg sm:text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
               {showCardSkeleton ? (
-                <div className="h-7 w-10 rounded bg-slate-200/80 dark:bg-zinc-800 animate-pulse" />
+                <div className="h-6 sm:h-7 w-10 rounded bg-slate-200/80 dark:bg-zinc-800 animate-pulse" />
               ) : (
                 totalLeadsCount
               )}
             </div>
           </div>
-          <div className="flex size-8 items-center justify-center rounded-md border border-slate-200/80 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400">
-            <Users className="size-4" />
+          <div className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-md border border-slate-200/80 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400">
+            <Users className="size-3.5 sm:size-4" />
           </div>
         </div>
 
-        <div className="rounded-md border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/40 dark:bg-sky-950/20 p-4 flex items-start justify-between">
-          <div>
-            <span className="text-xs font-medium text-slate-600 dark:text-zinc-300">
+        <div className="rounded-md border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/40 dark:bg-sky-950/20 p-2.5 sm:p-4 flex items-center sm:items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-zinc-300">
               Calls Done
             </span>
-            <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
+            <div className="mt-0.5 sm:mt-1.5 text-lg sm:text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
               {showCardSkeleton ? (
-                <div className="h-7 w-10 rounded bg-sky-200/60 dark:bg-sky-900/40 animate-pulse" />
+                <div className="h-6 sm:h-7 w-10 rounded bg-sky-200/60 dark:bg-sky-900/40 animate-pulse" />
               ) : (
                 callsDoneCount
               )}
             </div>
           </div>
-          <div className="flex size-8 items-center justify-center rounded-md border border-sky-200/80 dark:border-sky-800/60 bg-white/80 dark:bg-zinc-900 text-sky-600 dark:text-sky-400">
-            <PhoneCall className="size-4" />
+          <div className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-md border border-sky-200/80 dark:border-sky-800/60 bg-white/80 dark:bg-zinc-900 text-sky-600 dark:text-sky-400">
+            <PhoneCall className="size-3.5 sm:size-4" />
           </div>
         </div>
 
-        <div className="rounded-md border border-purple-200/70 dark:border-purple-900/50 bg-purple-50/40 dark:bg-purple-950/20 p-4 flex items-start justify-between">
-          <div>
-            <span className="text-xs font-medium text-slate-600 dark:text-zinc-300">
+        <div className="rounded-md border border-purple-200/70 dark:border-purple-900/50 bg-purple-50/40 dark:bg-purple-950/20 p-2.5 sm:p-4 flex items-center sm:items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-zinc-300">
               Connected
             </span>
-            <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
+            <div className="mt-0.5 sm:mt-1.5 text-lg sm:text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
               {showCardSkeleton ? (
-                <div className="h-7 w-10 rounded bg-purple-200/60 dark:bg-purple-900/40 animate-pulse" />
+                <div className="h-6 sm:h-7 w-10 rounded bg-purple-200/60 dark:bg-purple-900/40 animate-pulse" />
               ) : (
                 connectedCount
               )}
             </div>
           </div>
-          <div className="flex size-8 items-center justify-center rounded-md border border-purple-200/70 dark:border-purple-800/60 bg-white/80 dark:bg-zinc-900 text-purple-600 dark:text-purple-400">
-            <MessagesSquare className="size-4" />
+          <div className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-md border border-purple-200/70 dark:border-purple-800/60 bg-white/80 dark:bg-zinc-900 text-purple-600 dark:text-purple-400">
+            <MessagesSquare className="size-3.5 sm:size-4" />
           </div>
         </div>
 
-        <div className="rounded-md border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 p-4 flex items-start justify-between">
-          <div>
-            <span className="text-xs font-medium text-slate-600 dark:text-zinc-300">
+        <div className="rounded-md border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 p-2.5 sm:p-4 flex items-center sm:items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-zinc-300">
               Converted
             </span>
-            <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
+            <div className="mt-0.5 sm:mt-1.5 text-lg sm:text-2xl font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
               {showCardSkeleton ? (
-                <div className="h-7 w-10 rounded bg-emerald-200/60 dark:bg-emerald-900/40 animate-pulse" />
+                <div className="h-6 sm:h-7 w-10 rounded bg-emerald-200/60 dark:bg-emerald-900/40 animate-pulse" />
               ) : (
                 convertedCount
               )}
             </div>
           </div>
-          <div className="flex size-8 items-center justify-center rounded-md border border-emerald-200/80 dark:border-emerald-800/60 bg-white/80 dark:bg-zinc-900 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="size-4" />
+          <div className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-md border border-emerald-200/80 dark:border-emerald-800/60 bg-white/80 dark:bg-zinc-900 text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="size-3.5 sm:size-4" />
           </div>
         </div>
       </div>
@@ -715,14 +724,27 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                     {/* Phone & Services & Admin Source */}
                     <div className="flex flex-wrap items-center gap-1.5 pl-6">
                       {lead.phone && (
-                        <a
-                          href={`tel:${lead.phone.replace(/\s+/g, "")}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-semibold border border-primary/20"
-                        >
-                          <PhoneCall className="h-2.5 w-2.5" />
-                          <span>{lead.phone}</span>
-                        </a>
+                        <>
+                          <a
+                            href={`tel:${lead.phone.replace(/\s+/g, "")}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-semibold border border-primary/20"
+                          >
+                            <PhoneCall className="h-2.5 w-2.5" />
+                            <span>{lead.phone}</span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDialLead(lead);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-[11px] font-semibold cursor-pointer"
+                          >
+                            <PhoneCall className="h-2.5 w-2.5" />
+                            <span>Dial</span>
+                          </button>
+                        </>
                       )}
                       {isAdmin && (
                         <LeadSourceCell
@@ -872,7 +894,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                           case "name":
                             return (
                               <TableCell key="name">
-                                <LeadContactCell lead={lead} />
+                                <LeadContactCell lead={lead} onDial={handleDialLead} />
                               </TableCell>
                             );
                           case "services":
@@ -1108,8 +1130,12 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
       {/* Sequential Phone Dialer & Call Recording Sheet */}
       <PowerDialerSheet
         open={isDialerOpen}
-        onOpenChange={setIsDialerOpen}
+        onOpenChange={(next) => {
+          setIsDialerOpen(next);
+          if (!next) setDialTargetLeadId(null);
+        }}
         leads={data}
+        initialLeadId={dialTargetLeadId}
         onUpdateLead={updateLead}
         onOpenConvertModal={(l) => {
           setActiveModalLead(l);

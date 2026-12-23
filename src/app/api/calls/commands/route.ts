@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { CallCommandModel } from "@/models/CallCommand.model";
+import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
+import { LeadService } from "@/services/lead.service";
 import { getSessionFromRequest } from "@/lib/auth-session";
 
 export async function POST(request: NextRequest) {
@@ -114,6 +116,7 @@ export async function GET(request: NextRequest) {
           status: cmd.status,
           outcome: cmd.outcome,
           durationSec: cmd.durationSec,
+          ringingDurationSec: cmd.ringingDurationSec,
           recordingUrl: cmd.recordingUrl,
         },
       });
@@ -144,6 +147,9 @@ export async function PATCH(request: NextRequest) {
     if (body.status) updates.status = body.status;
     if (body.outcome) updates.outcome = body.outcome;
     if (body.durationSec !== undefined) updates.durationSec = Number(body.durationSec);
+    if (body.ringingDurationSec !== undefined) {
+      updates.ringingDurationSec = Number(body.ringingDurationSec);
+    }
     if (body.recordingUrl) updates.recordingUrl = String(body.recordingUrl);
 
     const updated = await CallCommandModel.findOneAndUpdate(
@@ -156,6 +162,75 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Command not found" }, { status: 404 });
     }
 
+    // Persist call outcome, ringing duration, talk duration & recording into Lead transaction history
+    if (updated.status === "completed" && updated.leadId) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const orConds: any[] = [];
+        if (session.userId) orConds.push({ userId: session.userId });
+        if (session.email) orConds.push({ email: session.email.toLowerCase() });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const memberQuery: any = orConds.length > 0 ? { $or: orConds } : {};
+        if (updated.organisationId) memberQuery.organisationId = updated.organisationId;
+        const member =
+          orConds.length > 0
+            ? await OrganizationMemberModel.findOne(memberQuery)
+                .select("_id name email")
+                .lean()
+            : null;
+        const actor = member
+          ? {
+              id: member._id.toString(),
+              name: member.name || session.name || session.email,
+              email: member.email || session.email,
+            }
+          : {
+              id: session.userId,
+              name: session.name || session.email,
+              email: session.email,
+            };
+
+        const dur = Number(updated.durationSec || 0);
+        const ring = Number(updated.ringingDurationSec || 0);
+
+        if (updated.outcome === "ringing_no_answer" || updated.outcome === "busy") {
+          await LeadService.updateLead(
+            updated.leadId,
+            {
+              id: updated.leadId,
+              status: "not_connected",
+              notes:
+                updated.outcome === "busy"
+                  ? "Busy / Switched Off"
+                  : "Ringing / No Answer",
+              callOutcome: updated.outcome,
+              ringingDurationSec: ring,
+              callDurationSec: 0,
+            },
+            actor
+          );
+        } else if (updated.outcome === "answered") {
+          const mins = Math.floor(dur / 60);
+          const secs = dur % 60;
+          const talkStr = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+          await LeadService.updateLead(
+            updated.leadId,
+            {
+              id: updated.leadId,
+              notes: `Call picked up (${talkStr} talk${ring > 0 ? `, ${ring}s ring` : ""})`,
+              callOutcome: "answered",
+              callDurationSec: dur,
+              ringingDurationSec: ring,
+              ...(updated.recordingUrl ? { recordingUrl: updated.recordingUrl } : {}),
+            },
+            actor
+          );
+        }
+      } catch (leadErr) {
+        console.error("Failed to log call into lead history:", leadErr);
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       command: {
@@ -163,6 +238,7 @@ export async function PATCH(request: NextRequest) {
         status: updated.status,
         outcome: updated.outcome,
         durationSec: updated.durationSec,
+        ringingDurationSec: updated.ringingDurationSec,
         recordingUrl: updated.recordingUrl,
       },
     });

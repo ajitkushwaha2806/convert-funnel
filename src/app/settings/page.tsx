@@ -9,7 +9,14 @@ import {
   requestNativeDialerPermissions,
   syncNativeBackgroundDialer,
 } from "@/lib/capacitor-dialer";
-import { CheckCircle2, PhoneCall, Settings2, ShieldCheck, Smartphone } from "lucide-react";
+import {
+  CheckCircle2,
+  PhoneCall,
+  Settings2,
+  ShieldCheck,
+  Smartphone,
+} from "lucide-react";
+import { IncomingCallOverlay } from "@/components/dialer/incoming-call-overlay";
 
 export default function SettingsPage() {
   const [autoAcceptCall, setAutoAcceptCall] = useState(false);
@@ -18,6 +25,7 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const [isNativeApp, setIsNativeApp] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
 
   useEffect(() => {
     setIsNativeApp(isNativeCapacitorDialer());
@@ -83,12 +91,23 @@ export default function SettingsPage() {
                 </p>
               </div>
             </div>
-            {savedMsg && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                <CheckCircle2 className="size-3" />
-                <span>{savedMsg}</span>
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowPreview(true)}
+                className="h-7 px-2.5 text-[11px] font-semibold rounded-md cursor-pointer"
+              >
+                Preview Call UI
+              </Button>
+              {savedMsg && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="size-3" />
+                  <span>{savedMsg}</span>
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center justify-between gap-4 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 p-4">
@@ -157,6 +176,16 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
+
+      {showPreview && (
+        <IncomingCallOverlay
+          name="Charcoal Biryani House"
+          phone="+91 98765 43210"
+          badgeText="Laptop Dial Request (Preview)"
+          onAccept={() => setShowPreview(false)}
+          onDecline={() => setShowPreview(false)}
+        />
+      )}
     </WorkspaceShell>
   );
 }

@@ -99,7 +99,13 @@ export function ServiceSolidIcon({
   }
 }
 
-export function LeadContactCell({ lead }: { lead: Lead }) {
+export function LeadContactCell({
+  lead,
+  onDial,
+}: {
+  lead: Lead;
+  onDial?: (lead: Lead) => void;
+}) {
   const [copied, setCopied] = useState(false);
 
   const handleCopyPhone = (e: React.MouseEvent) => {
@@ -154,6 +160,21 @@ export function LeadContactCell({ lead }: { lead: Lead }) {
                 <Copy className="h-3 w-3" />
               )}
             </button>
+            {onDial && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDial(lead);
+                }}
+                title="Dial this lead"
+                aria-label={`Dial ${lead.restaurantName || lead.name}`}
+                className="inline-flex items-center gap-1 h-5 px-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 text-[10px] font-semibold transition-colors cursor-pointer"
+              >
+                <PhoneCall className="h-2.5 w-2.5" />
+                <span>Dial</span>
+              </button>
+            )}
           </div>
         )}
         {lead.email && (
@@ -415,55 +436,6 @@ export function QuickLogTalkPopover({
             />
           </div>
 
-          {/* Next Follow-up / Callback */}
-          <div className="space-y-2 rounded-md border border-slate-200/70 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 p-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                <Clock className="h-3 w-3 text-primary" />
-                <span>Next Callback</span>
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const now = new Date();
-                    const dStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-                      now.getDate()
-                    ).padStart(2, "0")}`;
-                    setFollowUpDate(dStr);
-                    setFollowUpTime("17:00");
-                  }}
-                  className="text-[10px] px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 hover:border-primary/40 hover:text-primary border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 font-semibold cursor-pointer transition-colors"
-                >
-                  Today 5 PM
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const tom = new Date();
-                    tom.setDate(tom.getDate() + 1);
-                    const dStr = `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, "0")}-${String(
-                      tom.getDate()
-                    ).padStart(2, "0")}`;
-                    setFollowUpDate(dStr);
-                    setFollowUpTime("11:00");
-                  }}
-                  className="text-[10px] px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 hover:border-primary/40 hover:text-primary border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 font-semibold cursor-pointer transition-colors"
-                >
-                  Tom 11 AM
-                </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <DatePicker
-                value={followUpDate}
-                onChange={setFollowUpDate}
-                placeholder="Next date"
-              />
-              <TimePicker value={followUpTime} onChange={setFollowUpTime} />
-            </div>
-          </div>
-
           {/* Move status */}
           <div className="space-y-1.5">
             <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
@@ -488,6 +460,62 @@ export function QuickLogTalkPopover({
               </SelectContent>
             </Select>
           </div>
+
+          {/* Next Follow-up / Callback — only when In Discussion or Converted */}
+          {((nextStepStatus || lead.status) === "in_discussion" ||
+            (nextStepStatus || lead.status) === "converted") && (
+            <div className="space-y-2 rounded-md border border-slate-200/70 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 p-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                  <Clock className="h-3 w-3 text-primary" />
+                  <span>
+                    {(nextStepStatus || lead.status) === "converted"
+                      ? "Payment / Follow-up Date"
+                      : "Next Callback"}
+                  </span>
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      const dStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+                        now.getDate()
+                      ).padStart(2, "0")}`;
+                      setFollowUpDate(dStr);
+                      setFollowUpTime("17:00");
+                    }}
+                    className="text-[10px] px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 hover:border-primary/40 hover:text-primary border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 font-semibold cursor-pointer transition-colors"
+                  >
+                    Today 5 PM
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const tom = new Date();
+                      tom.setDate(tom.getDate() + 1);
+                      const dStr = `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, "0")}-${String(
+                        tom.getDate()
+                      ).padStart(2, "0")}`;
+                      setFollowUpDate(dStr);
+                      setFollowUpTime("11:00");
+                    }}
+                    className="text-[10px] px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 hover:border-primary/40 hover:text-primary border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 font-semibold cursor-pointer transition-colors"
+                  >
+                    Tom 11 AM
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <DatePicker
+                  value={followUpDate}
+                  onChange={setFollowUpDate}
+                  placeholder="Next date"
+                />
+                <TimePicker value={followUpTime} onChange={setFollowUpTime} />
+              </div>
+            </div>
+          )}
 
           {/* Submit footer */}
           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
