@@ -134,12 +134,13 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const body: CreateLeadInput = await request.json();
+    const body = (await request.json()) as CreateLeadInput & { account?: string };
 
     const name = (body.name || body.restaurantName || "WhatsApp Contact").trim();
     const restaurantName = (body.restaurantName || body.name || "Restaurant").trim();
     const phone = (body.phone || "").trim();
     const city = (body.city || "Unspecified").trim();
+    const sourceAccount = (body.sourceAccount || body.account || "").trim();
 
     if (!phone) {
       return NextResponse.json(
@@ -191,6 +192,7 @@ export async function POST(request: NextRequest) {
       phone,
       city,
       source: body.source || "whatsapp",
+      sourceAccount,
       services: Array.isArray(body.services) ? body.services : [],
       status: body.status || "new",
       assignedTo: autoAssignedTo,

@@ -83,6 +83,7 @@ export interface Lead {
   status: LeadStatus;
   source: LeadSource;
   adSource?: string;
+  sourceAccount?: string;
   zomatoUrl?: string;
   // Converted payment details
   dealAmount: number;
@@ -125,6 +126,7 @@ export interface CreateLeadInput {
   paymentDueDate?: string;
   source?: LeadSource;
   adSource?: string;
+  sourceAccount?: string;
   zomatoUrl?: string;
   assignedTo?: AssignedRep;
   customerBudget?: number;
@@ -158,6 +160,7 @@ export interface UpdateLeadInput {
   assignedTo?: AssignedRep;
   source?: LeadSource;
   adSource?: string;
+  sourceAccount?: string;
   zomatoUrl?: string;
   recordingUrl?: string;
   callDurationSec?: number;

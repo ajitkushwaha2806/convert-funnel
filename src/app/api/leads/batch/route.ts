@@ -108,6 +108,14 @@ export async function POST(request: NextRequest) {
       const city = (item.city || "Unspecified").trim();
       const assigned = item.assignedTo || body.assignedTo || memberAutoAssign;
 
+      const sourceAccount = (
+        (item as CreateLeadInput & { account?: string }).sourceAccount ||
+        (item as CreateLeadInput & { account?: string }).account ||
+        body.sourceAccount ||
+        body.account ||
+        ""
+      ).trim();
+
       const payload: CreateLeadInput = {
         organisationId: item.organisationId || body.organisationId,
         name,
@@ -117,6 +125,7 @@ export async function POST(request: NextRequest) {
         city,
         source: item.source || body.source || "whatsapp",
         adSource: item.adSource || body.adSource || "",
+        sourceAccount,
         status: item.status || "new",
         services: Array.isArray(item.services) ? item.services : [],
         dealAmount: item.dealAmount || 0,

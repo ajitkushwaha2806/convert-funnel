@@ -41,6 +41,7 @@ export class LeadService {
       status: doc.status as LeadStatus,
       source: doc.source,
       adSource: doc.adSource || "",
+      sourceAccount: doc.sourceAccount || "",
       zomatoUrl: doc.zomatoUrl || "",
       dealAmount: doc.dealAmount || 0,
       receivedAmount: doc.receivedAmount || 0,
@@ -450,6 +451,7 @@ export class LeadService {
       status: initialStatus,
       source: input.source || "whatsapp",
       adSource: input.adSource ? input.adSource.trim() : "",
+      sourceAccount: input.sourceAccount ? input.sourceAccount.trim() : "",
       zomatoUrl: input.zomatoUrl ? input.zomatoUrl.trim() : "",
       dealAmount,
       receivedAmount,
@@ -614,6 +616,7 @@ export class LeadService {
     if (updates.notes !== undefined) lead.notes = updates.notes;
     if (updates.source !== undefined) lead.source = updates.source;
     if (updates.adSource !== undefined) lead.adSource = updates.adSource.trim();
+    if (updates.sourceAccount !== undefined) lead.sourceAccount = updates.sourceAccount.trim();
 
     if (updates.paymentDueDate !== undefined) {
       lead.paymentDueDate = updates.paymentDueDate

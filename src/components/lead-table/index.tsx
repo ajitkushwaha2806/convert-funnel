@@ -725,7 +725,11 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                         </a>
                       )}
                       {isAdmin && (
-                        <LeadSourceCell source={lead.source} adSource={lead.adSource} />
+                        <LeadSourceCell
+                          source={lead.source}
+                          adSource={lead.adSource}
+                          sourceAccount={lead.sourceAccount}
+                        />
                       )}
                       {lead.services && lead.services.length > 0 && (
                         <div
@@ -940,6 +944,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                                 <LeadSourceCell
                                   source={lead.source}
                                   adSource={lead.adSource}
+                                  sourceAccount={lead.sourceAccount}
                                 />
                               </TableCell>
                             );

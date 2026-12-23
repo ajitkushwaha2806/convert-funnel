@@ -1053,9 +1053,11 @@ export function MemberAvatar({
 export function LeadSourceCell({
   source,
   adSource,
+  sourceAccount,
 }: {
   source: LeadSource;
   adSource?: string;
+  sourceAccount?: string;
 }) {
   const label = SOURCE_LABELS[source] || source || "WhatsApp";
   const badgeStyle =
@@ -1068,7 +1070,7 @@ export function LeadSourceCell({
       : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700";
 
   return (
-    <div className="flex flex-col items-start gap-1 max-w-[180px]">
+    <div className="flex flex-col items-start gap-1 max-w-[190px]">
       <span
         className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap ${badgeStyle}`}
       >
@@ -1081,6 +1083,14 @@ export function LeadSourceCell({
         >
           <Megaphone className="h-2.5 w-2.5 shrink-0" />
           <span className="truncate">{adSource}</span>
+        </span>
+      )}
+      {sourceAccount && (
+        <span
+          title={`Account: ${sourceAccount}`}
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200/80 dark:border-zinc-700 text-[10px] font-medium max-w-full truncate"
+        >
+          <span className="truncate">{sourceAccount}</span>
         </span>
       )}
     </div>
