@@ -307,6 +307,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         onLeadAction?.(action, (updated || { ...lead, workDone: nextWorkDone }) as Lead);
       });
     } else if (action === "history") {
+      if (!isAdmin) return;
       setActiveHistoryLead(lead);
       setIsHistoryModalOpen(true);
       onLeadAction?.(action, lead);
@@ -1076,15 +1077,17 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         onConfirm={handleConfirmInDiscussion}
       />
 
-      {/* Lead Transaction & Transition History Modal */}
-      <LeadHistoryModal
-        lead={activeHistoryLead}
-        isOpen={isHistoryModalOpen}
-        onClose={() => {
-          setIsHistoryModalOpen(false);
-          setActiveHistoryLead(null);
-        }}
-      />
+      {/* Lead Transaction & Transition History Modal (Admin only) */}
+      {isAdmin && (
+        <LeadHistoryModal
+          lead={activeHistoryLead}
+          isOpen={isHistoryModalOpen}
+          onClose={() => {
+            setIsHistoryModalOpen(false);
+            setActiveHistoryLead(null);
+          }}
+        />
+      )}
 
       {/* Complete Lead Detail & Conversation Talk Sheet */}
       <LeadDetailSheet

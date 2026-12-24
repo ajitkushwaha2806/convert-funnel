@@ -493,7 +493,8 @@ export function LeadDetailSheet({
             </div>
           )}
 
-          {/* Conversation & Step-by-Step History Timeline */}
+          {/* Conversation & Step-by-Step History Timeline (Admin only) */}
+          {isAdmin && (
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
               <div className="flex items-center gap-2">
@@ -792,6 +793,7 @@ export function LeadDetailSheet({
               </div>
             )}
           </div>
+          )}
         </div>
       </SheetContent>
     </Sheet>

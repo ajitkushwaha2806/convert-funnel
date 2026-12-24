@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useOrganisation } from "@/contexts/organisation-context";
 import {
   Dialog,
   DialogContent,
@@ -62,6 +63,8 @@ interface EditLeadModalProps {
 }
 
 export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalProps) {
+  const { activeOrg } = useOrganisation();
+  const isAdmin = activeOrg?.role !== "Member";
   const [restaurantName, setRestaurantName] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -624,8 +627,8 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
               />
             </div>
 
-            {/* Past Transactions Log Preview */}
-            {lead.history && lead.history.length > 0 && (
+            {/* Past Transactions Log Preview (Admin only) */}
+            {isAdmin && lead.history && lead.history.length > 0 && (
               <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
                   <History className="h-3 w-3 text-primary" />

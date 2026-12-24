@@ -74,6 +74,7 @@ export async function GET(request: NextRequest) {
     const organisationId = searchParams.get("organisationId") || undefined;
 
     let assignedToFilter: { id?: string; email?: string } | undefined;
+    let isMember = false;
     if (organisationId) {
       const session = await getSessionFromCookies();
       if (session) {
@@ -83,6 +84,7 @@ export async function GET(request: NextRequest) {
           session.email
         );
         if (role === "Member") {
+          isMember = true;
           const member = await OrganizationMemberModel.findOne({
             organisationId,
             status: "Active",
@@ -116,6 +118,10 @@ export async function GET(request: NextRequest) {
       selectedDate,
       assignedTo: assignedToFilter,
     });
+
+    if (isMember && Array.isArray(result.leads)) {
+      result.leads = result.leads.map((l) => ({ ...l, history: [] }));
+    }
 
     return NextResponse.json(result, { headers: corsHeaders });
   } catch (error: unknown) {
