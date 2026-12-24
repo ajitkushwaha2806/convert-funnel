@@ -11,7 +11,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DEFAULT_COLUMNS, QUICK_STATUS_TABS, SERVICES_CONFIG, formatINR } from "./constants/lead-table.constants";
-import { CalendarDays, Check, CheckCircle2, Copy, MapPin, MessagesSquare, PhoneCall, Users } from "lucide-react";
+import { SOURCE_LABELS } from "@/constants/lead.constants";
+import { CalendarDays, Check, CheckCircle2, ListFilter, MessagesSquare, PhoneCall, RotateCcw, Search, Users } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { MobileLeadCard } from "./components/mobile-lead-card";
 import { useLeadTable } from "./hooks/use-lead-table";
 import { LeadTableHeaderCell } from "./components/lead-table-header-cell";
 import {
@@ -27,6 +30,7 @@ import {
   LeadServicesCell,
   LeadSourceCell,
   LeadStatusCell,
+  MemberAvatar,
   StatusSolidIcon,
 } from "./components/lead-table-cell-renderers";
 import { LeadTableActionButtons, LeadTableSearchAndService, LeadTableToolbar } from "./components/lead-table-toolbar";
@@ -44,7 +48,7 @@ import { LeadHistoryModal } from "./components/lead-history-modal";
 import { EditLeadModal } from "./components/edit-lead-modal";
 import { LeadDetailSheet } from "./components/lead-detail-sheet";
 import { DateStripBar } from "./components/date-strip-bar";
-import { Lead, LeadApiResponse, LeadStatus } from "@/types/lead";
+import { Lead, LeadApiResponse, LeadSource, LeadStatus, ServiceType } from "@/types/lead";
 import { useOrganisation } from "@/contexts/organisation-context";
 
 interface LeadTableProps {
@@ -106,7 +110,9 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const [isInDiscussionModalOpen, setIsInDiscussionModalOpen] = useState(false);
   const [activeHistoryLead, setActiveHistoryLead] = useState<Lead | null>(null);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
-  const [copiedLeadId, setCopiedLeadId] = useState<string | null>(null);
+  const [expandedMobileLeadId, setExpandedMobileLeadId] = useState<string | null>(null);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [mobileMemberQuery, setMobileMemberQuery] = useState("");
   const [activeEditLead, setActiveEditLead] = useState<Lead | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [activeDetailLead, setActiveDetailLead] = useState<Lead | null>(null);
@@ -437,10 +443,442 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const connectedCount = inDiscussionCount + convertedCount + notInterestedCount;
   const showCardSkeleton = isLoading && !summary;
 
+  const todayObj = new Date();
+  const yestObj = new Date(todayObj);
+  yestObj.setDate(yestObj.getDate() - 1);
+  const weekStartObj = new Date(todayObj);
+  weekStartObj.setDate(weekStartObj.getDate() - 6);
+  const toIso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      d.getDate()
+    ).padStart(2, "0")}`;
+  const yesterdayIso = toIso(yestObj);
+  const thisWeekRange = `${toIso(weekStartObj)}..${toIso(todayObj)}`;
+
   return (
     <>
-      {/* Top Filter Header (Search + Services + Action Icons + Date Filter) */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 mb-3 p-2.5 sm:px-3 sm:py-2.5 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs">
+      {/* Mobile Search, Segmented Date Strip & KPI/Call Card (< md) */}
+      <div className="flex md:hidden flex-col gap-2.5 mb-3">
+        {/* Search + Filter */}
+        <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0">
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Name, phone or city"
+              className="w-full h-11 py-2.5 px-3.5 rounded-md border border-slate-200/90 dark:border-zinc-800 bg-slate-50/90 dark:bg-zinc-900 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/15"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsMobileFilterOpen(true)}
+            aria-label="Open filters"
+            className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+              hasActiveFilters
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-slate-200/90 dark:border-zinc-800 bg-slate-50/90 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200"
+            }`}
+          >
+            <ListFilter className="h-4 w-4" />
+            {hasActiveFilters && (
+              <span className="absolute top-2 right-2 size-1.5 rounded-full bg-primary" />
+            )}
+          </button>
+        </div>
+
+        {/* Segmented Date Strip: Today | Yesterday | This week | Calendar */}
+        <div className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-1 p-1 rounded-md border border-slate-200/70 dark:border-zinc-800 bg-slate-50/90 dark:bg-zinc-900/80">
+          {[
+            { label: "Today", value: "today" },
+            { label: "Yesterday", value: yesterdayIso },
+            { label: "This week", value: thisWeekRange },
+          ].map((item) => {
+            const isActive = selectedDate === item.value;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => {
+                  setSelectedDate(item.value);
+                  setPage(1);
+                }}
+                className={`h-9 rounded-sm text-xs transition-all cursor-pointer ${
+                  isActive
+                    ? "bg-white dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-primary font-bold shadow-2xs"
+                    : "text-slate-600 dark:text-zinc-400 font-medium hover:text-slate-900"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          <div className="pl-1 border-l border-slate-200/70 dark:border-zinc-800">
+            <DateStripBar
+              selectedDate={selectedDate}
+              onSelectDate={(d) => {
+                setSelectedDate(d);
+                setPage(1);
+              }}
+              availableDates={summary?.availableDates}
+              embedded
+              iconOnly
+            />
+          </div>
+        </div>
+
+        {/* 4-Column KPI Summary + Full-Width Start Calling Card */}
+        <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/75 dark:bg-zinc-900/70 p-3.5 space-y-3.5">
+          <div className="grid grid-cols-4 gap-1 text-center">
+            <div className="flex flex-col items-center">
+              <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary/10 text-primary">
+                <Users className="h-4 w-4" />
+              </span>
+              <span className="mt-1.5 text-lg font-bold text-slate-900 dark:text-zinc-100 tabular-nums leading-none">
+                {showCardSkeleton ? "–" : totalLeadsCount}
+              </span>
+              <span className="mt-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                Leads
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400">
+                <PhoneCall className="h-4 w-4" />
+              </span>
+              <span className="mt-1.5 text-lg font-bold text-slate-900 dark:text-zinc-100 tabular-nums leading-none">
+                {showCardSkeleton ? "–" : callsDoneCount}
+              </span>
+              <span className="mt-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                Calls done
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400">
+                <MessagesSquare className="h-4 w-4" />
+              </span>
+              <span className="mt-1.5 text-lg font-bold text-slate-900 dark:text-zinc-100 tabular-nums leading-none">
+                {showCardSkeleton ? "–" : connectedCount}
+              </span>
+              <span className="mt-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                Connected
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+                <Check className="h-4 w-4" />
+              </span>
+              <span className="mt-1.5 text-lg font-bold text-slate-900 dark:text-zinc-100 tabular-nums leading-none">
+                {showCardSkeleton ? "–" : convertedCount}
+              </span>
+              <span className="mt-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                Converted
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDialTargetLeadId(null);
+              setIsDialerOpen(true);
+            }}
+            className="w-full h-11 rounded-md bg-[#0F6E43] hover:bg-[#0c5936] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer"
+          >
+            <PhoneCall className="h-4 w-4" />
+            <span>Start calling</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Filters Bottom Sheet */}
+      <Sheet
+        open={isMobileFilterOpen}
+        onOpenChange={(next) => {
+          setIsMobileFilterOpen(next);
+          if (!next) setMobileMemberQuery("");
+        }}
+      >
+        <SheetContent
+          side="right"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          className="!inset-0 !w-full !max-w-none h-dvh p-0 rounded-none border-0 flex flex-col bg-white dark:bg-zinc-950"
+        >
+          <SheetHeader className="px-4 py-3.5 border-b border-slate-100 dark:border-zinc-800 text-left shrink-0">
+            <div className="flex items-center gap-2.5 pr-8">
+              <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-primary/10 text-primary">
+                <ListFilter className="h-4 w-4" />
+              </div>
+              <SheetTitle className="text-base font-bold text-slate-900 dark:text-zinc-100">
+                Filters
+              </SheetTitle>
+            </div>
+          </SheetHeader>
+
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 focus:outline-none">
+            {/* Services (Multi-select) */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                  Services
+                </span>
+                {serviceFilters.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setServiceFilters([])}
+                    className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    Clear ({serviceFilters.length})
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(SERVICES_CONFIG) as ServiceType[]).map((svcKey) => {
+                  const cfg = SERVICES_CONFIG[svcKey];
+                  const isActive = serviceFilters.includes(svcKey);
+                  return (
+                    <button
+                      key={svcKey}
+                      type="button"
+                      onClick={() => {
+                        setServiceFilters(
+                          isActive
+                            ? serviceFilters.filter((s) => s !== svcKey)
+                            : [...serviceFilters, svcKey]
+                        );
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-medium transition-colors cursor-pointer focus:outline-none ${
+                        isActive
+                          ? "border-primary bg-primary/10 text-primary font-semibold"
+                          : "border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 hover:bg-slate-50"
+                      }`}
+                    >
+                      {isActive && <Check className="h-3 w-3 shrink-0" />}
+                      <span>{cfg.short || cfg.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Source */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-bold text-slate-800 dark:text-zinc-200 block">
+                Source
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(SOURCE_LABELS) as LeadSource[]).map((srcKey) => {
+                  const isActive = sourceFilter === srcKey;
+                  return (
+                    <button
+                      key={srcKey}
+                      type="button"
+                      onClick={() => setSourceFilter(isActive ? "all" : srcKey)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-medium transition-colors cursor-pointer focus:outline-none ${
+                        isActive
+                          ? "border-primary bg-primary/10 text-primary font-semibold"
+                          : "border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 hover:bg-slate-50"
+                      }`}
+                    >
+                      {isActive && <Check className="h-3 w-3 shrink-0" />}
+                      <span>{SOURCE_LABELS[srcKey]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Assignment Status (Admin only) */}
+            {isAdmin && (
+              <div className="space-y-2.5">
+                <span className="text-xs font-bold text-slate-800 dark:text-zinc-200 block">
+                  Assignment
+                </span>
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/90 dark:bg-zinc-950/50">
+                  {[
+                    { key: "all" as const, label: "All" },
+                    { key: "assigned" as const, label: "Assigned" },
+                    { key: "unassigned" as const, label: "Unassigned" },
+                  ].map((opt) => {
+                    const isActive = assignmentFilter === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setAssignmentFilter(opt.key)}
+                        className={`h-8 rounded-sm text-xs transition-all cursor-pointer focus:outline-none ${
+                          isActive
+                            ? "bg-white dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-primary font-bold shadow-2xs"
+                            : "text-slate-600 dark:text-zinc-400 font-medium"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Team Members Multi-Select (Admin only) */}
+            {isAdmin && assignableMembers.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                    Team Members
+                  </span>
+                  {assignedUserFilters.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setAssignedUserFilters([])}
+                      className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      Clear ({assignedUserFilters.length})
+                    </button>
+                  )}
+                </div>
+
+                <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 overflow-hidden">
+                  {assignableMembers.length > 4 && (
+                    <div className="relative p-2 border-b border-slate-200/70 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                      <Search className="absolute left-4.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                      <input
+                        type="text"
+                        value={mobileMemberQuery}
+                        onChange={(e) => setMobileMemberQuery(e.target.value)}
+                        placeholder="Search member..."
+                        className="w-full h-8 pl-7 pr-2.5 rounded-sm border border-slate-200/80 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950 text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:border-primary"
+                      />
+                    </div>
+                  )}
+
+                  <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/80 bg-white dark:bg-zinc-900">
+                    {assignableMembers
+                      .filter((m) => {
+                        const q = mobileMemberQuery.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          m.name.toLowerCase().includes(q) ||
+                          m.email.toLowerCase().includes(q)
+                        );
+                      })
+                      .map((m) => {
+                        const isActive = assignedUserFilters.includes(m.email);
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => {
+                              setAssignedUserFilters(
+                                isActive
+                                  ? assignedUserFilters.filter((e) => e !== m.email)
+                                  : [...assignedUserFilters, m.email]
+                              );
+                            }}
+                            className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                              isActive
+                                ? "bg-primary/[0.06]"
+                                : "hover:bg-slate-50 dark:hover:bg-zinc-800/60"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <MemberAvatar
+                                name={m.name}
+                                initials={m.initials}
+                                avatar={m.avatar}
+                                size="sm"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate">
+                                  {m.name}
+                                </div>
+                                <div className="text-[10.5px] text-slate-400 truncate">
+                                  {m.email}
+                                </div>
+                              </div>
+                            </div>
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border transition-colors ${
+                                isActive
+                                  ? "bg-primary border-primary text-primary-foreground"
+                                  : "border-slate-300 dark:border-zinc-600 bg-white dark:bg-zinc-900"
+                              }`}
+                            >
+                              {isActive && <Check className="h-3 w-3" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Quick Utility Actions: Refresh | Import | Export */}
+            <div className="grid grid-cols-3 pt-3 border-t border-slate-100 dark:border-zinc-800 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  refetch();
+                  setIsMobileFilterOpen(false);
+                }}
+                className="py-2 text-xs font-bold text-primary hover:underline cursor-pointer"
+              >
+                Refresh
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileFilterOpen(false);
+                  setIsImportSheetOpen(true);
+                }}
+                className="py-2 text-xs font-bold text-primary hover:underline cursor-pointer"
+              >
+                Import
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileFilterOpen(false);
+                  handleExport("current", "csv");
+                }}
+                className="py-2 text-xs font-bold text-primary hover:underline cursor-pointer"
+              >
+                Export
+              </button>
+            </div>
+          </div>
+
+          {/* Bottom Footer: Clear all | Apply filters (50% each) */}
+          <div className="px-4 py-4 border-t border-slate-100 dark:border-zinc-800 grid grid-cols-2 gap-3 bg-white dark:bg-zinc-900 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                resetFilters();
+                setMobileMemberQuery("");
+                setIsMobileFilterOpen(false);
+              }}
+              className="h-12 py-3 px-4 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-semibold text-slate-800 dark:text-zinc-200 hover:bg-slate-50 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+              <span>Clear all</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsMobileFilterOpen(false)}
+              className="h-12 py-3 px-4 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-2xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Check className="h-4 w-4" />
+              <span>Apply filters</span>
+            </button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Desktop Top Filter Header (>= md) */}
+      <div className="hidden md:flex flex-col lg:flex-row lg:items-center justify-between gap-2 mb-3 p-2.5 sm:px-3 sm:py-2.5 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs">
         <LeadTableSearchAndService
           searchInput={searchInput}
           onSearchChange={setSearchInput}
@@ -483,8 +921,8 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         </div>
       </div>
 
-      {/* Summary KPI Cards (matching Members page style, scoped to active date/range) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3">
+      {/* Summary KPI Cards (Desktop >= md) */}
+      <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3">
         <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2.5 sm:p-4 flex items-center sm:items-start justify-between gap-2">
           <div className="min-w-0">
             <span className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400">
@@ -673,209 +1111,31 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
               onAddLead={onAddLead}
             />
           ) : (
-            <div className="p-2.5 space-y-2.5 bg-slate-50/40 dark:bg-zinc-950/40">
-              {data.map((lead) => {
-                const isSelected = selectedIds.has(lead.id);
-                const showOwnerSub =
-                  lead.name &&
-                  lead.name.trim().toLowerCase() !==
-                    lead.restaurantName.trim().toLowerCase();
-                const showCity =
-                  lead.city && lead.city.trim().toLowerCase() !== "unspecified";
-                const sourceLabel =
-                  lead.adSource?.trim() ||
-                  (lead.source === "other"
-                    ? "Manual"
-                    : lead.source.charAt(0).toUpperCase() + lead.source.slice(1));
-
+            <div className="divide-y divide-slate-100 dark:divide-zinc-800/80 bg-white dark:bg-zinc-950">
+              {data.map((lead, idx) => {
+                const isExpanded =
+                  expandedMobileLeadId !== null
+                    ? expandedMobileLeadId === lead.id
+                    : idx === 0;
                 return (
-                  <div
+                  <MobileLeadCard
                     key={lead.id}
-                    onClick={() => handleRowClick(lead)}
-                    className={`rounded-md border p-3.5 bg-white dark:bg-zinc-900 shadow-2xs transition-all active:scale-[0.99] cursor-pointer space-y-3 ${
-                      isSelected
-                        ? "border-primary/60 bg-primary/[0.02]"
-                        : "border-slate-200/80 dark:border-zinc-800"
-                    }`}
-                  >
-                    {/* Card Top: Checkbox + Title/Subtitle + Actions */}
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                        <div
-                          className="pt-0.5 shrink-0"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Checkbox
-                            checked={isSelected}
-                            onCheckedChange={() => toggleRowSelection(lead.id)}
-                            aria-label={`Select ${lead.restaurantName}`}
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[15px] font-bold text-slate-900 dark:text-zinc-100 truncate leading-tight">
-                            {lead.restaurantName}
-                          </div>
-                          {(showOwnerSub || showCity) && (
-                            <div className="flex items-center gap-1.5 text-[11.5px] text-slate-500 mt-1 truncate">
-                              {showOwnerSub && (
-                                <span className="truncate font-medium text-slate-600 dark:text-zinc-300">
-                                  {lead.name}
-                                </span>
-                              )}
-                              {showOwnerSub && showCity && <span>•</span>}
-                              {showCity && (
-                                <span className="inline-flex items-center gap-0.5 truncate">
-                                  <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
-                                  {lead.city}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {isAdmin && (
-                        <div
-                          className="shrink-0 -mr-1 -mt-1"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <LeadActionsCell lead={lead} onAction={handleLeadAction} />
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Phone & Quick Call Bar: [ Phone ] [ Call ] */}
-                    {lead.phone && (
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 min-w-0 h-10 px-3 rounded-md bg-slate-50/90 dark:bg-zinc-950/60 border border-slate-200/80 dark:border-zinc-800 flex items-center justify-between gap-2">
-                          <a
-                            href={`tel:${lead.phone.replace(/\s+/g, "")}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-800 dark:text-zinc-200 tabular-nums truncate min-w-0"
-                          >
-                            <PhoneCall className="h-3.5 w-3.5 text-primary shrink-0" />
-                            <span className="truncate">{lead.phone}</span>
-                          </a>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigator.clipboard?.writeText(lead.phone);
-                              setCopiedLeadId(lead.id);
-                              setTimeout(() => {
-                                setCopiedLeadId((prev) => (prev === lead.id ? null : prev));
-                              }, 1500);
-                            }}
-                            title="Copy phone number"
-                            className="p-1.5 -mr-1 rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition-colors shrink-0 cursor-pointer"
-                          >
-                            {copiedLeadId === lead.id ? (
-                              <Check className="h-3.5 w-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="h-3.5 w-3.5" />
-                            )}
-                          </button>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDialLead(lead);
-                          }}
-                          className="h-10 px-4 rounded-md bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 shadow-2xs cursor-pointer transition-colors"
-                        >
-                          <PhoneCall className="h-3.5 w-3.5" />
-                          <span>Call</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Single Horizontal Wrapping Tags Row: Source + Services */}
-                    {(isAdmin || (lead.services && lead.services.length > 0)) && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {isAdmin && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[11px] font-medium border border-slate-200/70 dark:border-zinc-700">
-                            {sourceLabel}
-                          </span>
-                        )}
-                        {(lead.services || []).slice(0, 3).map((s) => {
-                          const cfg = SERVICES_CONFIG[s];
-                          if (!cfg) return null;
-                          return (
-                            <span
-                              key={s}
-                              className={`inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium border ${cfg.color}`}
-                            >
-                              {cfg.short || cfg.label}
-                            </span>
-                          );
-                        })}
-                        {(lead.services || []).length > 3 && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-slate-50 dark:bg-zinc-800 text-slate-500 text-[11px] font-semibold border border-slate-200/70 dark:border-zinc-700">
-                            +{lead.services.length - 3}
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Latest Remark Snippet */}
-                    {lead.notes && lead.notes.trim() && (
-                      <p className="text-[11.5px] text-slate-600 dark:text-zinc-400 bg-slate-50/70 dark:bg-zinc-950/40 rounded-sm px-2.5 py-1.5 border border-slate-100 dark:border-zinc-800 line-clamp-2 leading-relaxed">
-                        {lead.notes}
-                      </p>
-                    )}
-
-                    {/* Deal / Payment 3-Column Mini-Grid */}
-                    {(lead.dealAmount > 0 || lead.status === "converted") && (
-                      <div className="grid grid-cols-3 divide-x divide-emerald-200/60 dark:divide-emerald-900/50 rounded-md bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/50 py-2 px-1 text-center">
-                        <div>
-                          <div className="text-[10px] font-medium uppercase tracking-wider text-emerald-700/80 dark:text-emerald-400/80">
-                            Deal
-                          </div>
-                          <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200 tabular-nums mt-0.5">
-                            {formatINR(lead.dealAmount)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-medium uppercase tracking-wider text-emerald-700/80 dark:text-emerald-400/80">
-                            Paid
-                          </div>
-                          <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
-                            {formatINR(lead.receivedAmount)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-medium uppercase tracking-wider text-amber-700/80 dark:text-amber-400/80">
-                            Due
-                          </div>
-                          <div className="text-xs font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
-                            {formatINR(lead.pendingAmount)}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Bottom Controls: Status + Assign */}
-                    <div
-                      className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-zinc-800"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <LeadStatusCell
-                        lead={lead}
-                        onChangeStatus={handleStatusChangeRequest}
-                        onLogTalk={async (id, updates) => {
-                          await updateLead(id, updates);
-                        }}
-                      />
-                      {isAdmin && (
-                        <LeadAssignCell
-                          lead={lead}
-                          members={assignableMembers}
-                          onAssign={handleAssignLead}
-                        />
-                      )}
-                    </div>
-                  </div>
+                    lead={lead}
+                    isExpanded={isExpanded}
+                    onToggleExpand={() =>
+                      setExpandedMobileLeadId((prev) =>
+                        (prev ?? data[0]?.id) === lead.id ? "" : lead.id
+                      )
+                    }
+                    isAdmin={isAdmin}
+                    assignableMembers={assignableMembers}
+                    onDialLead={handleDialLead}
+                    onUpdateLead={updateLead}
+                    onStatusChangeRequest={handleStatusChangeRequest}
+                    onAssignLead={handleAssignLead}
+                    onLeadAction={handleLeadAction}
+                    onOpenDetail={handleRowClick}
+                  />
                 );
               })}
             </div>

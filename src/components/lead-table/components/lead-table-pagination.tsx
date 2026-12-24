@@ -59,49 +59,46 @@ export function LeadTablePagination({
   };
 
   return (
-    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-4 sm:py-3 border-t border-slate-200/80 bg-slate-50/50 text-xs dark:bg-zinc-900/40 dark:border-zinc-800 overflow-x-auto scrollbar-none">
+    <div className="flex items-center justify-between gap-2 px-3.5 py-3 sm:px-4 border-t border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs overflow-x-auto scrollbar-none">
       {/* Left: Record summary & Per page */}
-      <div className="flex items-center gap-3 shrink-0">
-        <div className="text-xs text-muted-foreground whitespace-nowrap">
-          Showing{" "}
-          <span className="font-semibold text-foreground">{startRecord}</span>–
-          <span className="font-semibold text-foreground">{endRecord}</span> of{" "}
-          <span className="font-semibold text-foreground">{totalCount}</span>
-        </div>
-
-        <div className="h-3.5 w-px bg-slate-200 dark:bg-zinc-700" />
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline">
-            Rows per page
+      <div className="flex items-center gap-2.5 shrink-0">
+        <div className="text-xs text-slate-500 dark:text-zinc-400 whitespace-nowrap tabular-nums">
+          <span className="hidden sm:inline">Showing </span>
+          <span className="font-semibold text-slate-900 dark:text-zinc-100">
+            {startRecord}–{endRecord}
+          </span>{" "}
+          of{" "}
+          <span className="font-semibold text-slate-900 dark:text-zinc-100">
+            {totalCount}
           </span>
-          <Select
-            value={String(pageSize)}
-            onValueChange={(val) => onPageSizeChange(Number(val))}
-            disabled={isLoading}
-          >
-            <SelectTrigger className="h-7 sm:h-8 w-16 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              {PAGE_SIZE_OPTIONS.map((size: number) => (
-                <SelectItem key={size} value={String(size)}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
+
+        <Select
+          value={String(pageSize)}
+          onValueChange={(val) => onPageSizeChange(Number(val))}
+          disabled={isLoading}
+        >
+          <SelectTrigger className="h-8 w-auto min-w-[68px] gap-1 px-2.5 text-xs font-medium rounded-sm bg-slate-50/80 dark:bg-zinc-800/70 border-slate-200/80 dark:border-zinc-700">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start">
+            {PAGE_SIZE_OPTIONS.map((size: number) => (
+              <SelectItem key={size} value={String(size)} className="text-xs">
+                {size} / page
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Right: < 1 2 3 4 5 > */}
+      {/* Right: < 1 2 3 ... > */}
       <div className="flex items-center gap-1 shrink-0">
         <Button
           variant="outline"
           size="icon"
           onClick={() => onPageChange(page - 1)}
           disabled={!hasPreviousPage || isLoading}
-          className="h-7 w-7 sm:h-8 sm:w-8 cursor-pointer"
+          className="h-8 w-8 rounded-sm border-slate-200/80 dark:border-zinc-700 bg-white dark:bg-zinc-900 cursor-pointer"
           title="Previous page"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -111,9 +108,9 @@ export function LeadTablePagination({
           p === "ellipsis" ? (
             <span
               key={`ellipsis-${idx}`}
-              className="px-1.5 text-xs text-muted-foreground select-none"
+              className="px-1.5 text-xs text-slate-400 select-none"
             >
-              ...
+              …
             </span>
           ) : (
             <Button
@@ -122,7 +119,11 @@ export function LeadTablePagination({
               size="icon"
               onClick={() => onPageChange(p)}
               disabled={isLoading}
-              className="h-7 w-7 sm:h-8 sm:w-8 text-xs cursor-pointer"
+              className={`h-8 w-8 rounded-sm text-xs font-semibold tabular-nums cursor-pointer ${
+                p === page
+                  ? "bg-primary text-primary-foreground shadow-2xs"
+                  : "border-slate-200/80 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300"
+              }`}
             >
               {p}
             </Button>
@@ -134,7 +135,7 @@ export function LeadTablePagination({
           size="icon"
           onClick={() => onPageChange(page + 1)}
           disabled={!hasNextPage || isLoading}
-          className="h-7 w-7 sm:h-8 sm:w-8 cursor-pointer"
+          className="h-8 w-8 rounded-sm border-slate-200/80 dark:border-zinc-700 bg-white dark:bg-zinc-900 cursor-pointer"
           title="Next page"
         >
           <ChevronRight className="h-4 w-4" />

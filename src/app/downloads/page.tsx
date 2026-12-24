@@ -7,8 +7,9 @@ import { Download, Globe, Smartphone } from "lucide-react";
 export default function DownloadsPage() {
   return (
     <WorkspaceShell>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+      <div className="w-full rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 sm:p-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/70 p-5 space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Globe className="size-4" />
@@ -39,7 +40,7 @@ export default function DownloadsPage() {
           </div>
         </div>
 
-        <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+        <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/70 p-5 space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white">
               <Smartphone className="size-4" />
@@ -68,6 +69,7 @@ export default function DownloadsPage() {
               </Button>
             </a>
           </div>
+        </div>
         </div>
       </div>
     </WorkspaceShell>

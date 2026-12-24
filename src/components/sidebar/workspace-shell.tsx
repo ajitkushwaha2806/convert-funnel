@@ -92,41 +92,68 @@ export function WorkspaceShell({
     <SidebarProvider>
       <AppSidebar onAddLead={() => setIsAddLeadOpen(true)} />
 
-      <SidebarInset className="flex-1 flex flex-col min-w-0 overflow-x-clip bg-slate-50/40 dark:bg-zinc-950 relative">
+      <SidebarInset className="flex-1 flex flex-col min-w-0 overflow-x-clip bg-white dark:bg-zinc-950 relative">
         {/* Top Header Bar */}
-        <header className="sticky top-0 z-20 flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-slate-200/60 dark:border-zinc-800 px-3 sm:px-5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
-          <div className="flex items-center gap-1.5 min-w-0 py-2">
-            <SidebarTrigger className="-ml-1 shrink-0" />
-            <div className="h-3.5 w-px bg-slate-200 dark:bg-zinc-700 mx-1 shrink-0" />
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs min-w-0 truncate">
-              <Link
-                href="/"
-                className="text-slate-400 hover:text-slate-700 transition-colors cursor-pointer hidden sm:inline"
-              >
-                Home
-              </Link>
-              <ChevronRight className="size-3.5 text-slate-300 shrink-0 hidden sm:inline" />
-              <span className="text-slate-400 hidden sm:inline">Workspace</span>
-              <ChevronRight className="size-3.5 text-slate-300 shrink-0 hidden sm:inline" />
-              <span className="font-semibold text-slate-800 dark:text-zinc-100 truncate">
-                {pageTitle}
-              </span>
-            </nav>
+        <header className="sticky top-0 z-20 border-b border-slate-200/60 dark:border-zinc-800 px-3.5 sm:px-5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
+          {/* Mobile App Header (< md) */}
+          <div className="flex md:hidden items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0 flex flex-col">
+              <h1 className="text-xl font-bold text-slate-900 dark:text-zinc-100 leading-tight truncate">
+                {isLeads ? "Leads" : pageTitle}
+              </h1>
+              <OrgSwitcher variant="subtitle" />
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <ThemeToggle />
+              {isLeads && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddLeadOpen(true)}
+                  aria-label="Add Lead"
+                  className="flex h-9 w-9 items-center justify-center rounded-md bg-primary hover:bg-primary/90 active:scale-95 text-primary-foreground shadow-2xs transition-all cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 py-1.5">
-            {isLeads && (
-              <Button
-                size="sm"
-                className="hidden sm:inline-flex gap-1.5 shadow-2xs bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer h-8 px-3 rounded-md"
-                onClick={() => setIsAddLeadOpen(true)}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Add Lead</span>
-              </Button>
-            )}
-            <ThemeToggle />
-            <OrgSwitcher />
+          {/* Desktop Header (>= md) */}
+          <div className="hidden md:flex min-h-13 shrink-0 items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0 py-2">
+              <SidebarTrigger className="-ml-1 shrink-0" />
+              <div className="h-3.5 w-px bg-slate-200 dark:bg-zinc-700 mx-1 shrink-0" />
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs min-w-0 truncate">
+                <Link
+                  href="/"
+                  className="text-slate-400 hover:text-slate-700 transition-colors cursor-pointer hidden sm:inline"
+                >
+                  Home
+                </Link>
+                <ChevronRight className="size-3.5 text-slate-300 shrink-0 hidden sm:inline" />
+                <span className="text-slate-400 hidden sm:inline">Workspace</span>
+                <ChevronRight className="size-3.5 text-slate-300 shrink-0 hidden sm:inline" />
+                <span className="font-semibold text-slate-800 dark:text-zinc-100 truncate">
+                  {pageTitle}
+                </span>
+              </nav>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 py-1.5">
+              {isLeads && (
+                <Button
+                  size="sm"
+                  className="inline-flex gap-1.5 shadow-2xs bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer h-8 px-3 rounded-md"
+                  onClick={() => setIsAddLeadOpen(true)}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Lead</span>
+                </Button>
+              )}
+              <ThemeToggle />
+              <OrgSwitcher />
+            </div>
           </div>
         </header>
 

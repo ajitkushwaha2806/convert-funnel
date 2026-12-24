@@ -26,11 +26,18 @@ function OrgLogo({ logo, name }: { logo?: string; name: string }) {
   );
 }
 
-export function OrgSwitcher() {
+export function OrgSwitcher({
+  variant = "default",
+}: {
+  variant?: "default" | "subtitle";
+}) {
   const router = useRouter();
   const { organisations, activeOrg, isLoading, switchOrganisation } = useOrganisation();
 
   if (isLoading) {
+    if (variant === "subtitle") {
+      return <span className="inline-block w-20 h-3 bg-slate-200/70 rounded animate-pulse" />;
+    }
     return (
       <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-slate-200/70 bg-slate-100/50 animate-pulse text-xs text-slate-400">
         <Building2 className="size-3.5 opacity-50" />
@@ -45,22 +52,33 @@ export function OrgSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="group flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200/80 dark:border-zinc-800 hover:border-primary/40 bg-white dark:bg-zinc-900 hover:bg-primary/5 transition-all shadow-2xs cursor-pointer max-w-[180px] sm:max-w-[240px]"
-          title="Switch or add organization"
-        >
-          <OrgLogo logo={orgLogo} name={orgName} />
+        {variant === "subtitle" ? (
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 hover:text-primary transition-colors cursor-pointer"
+            title="Switch or add organization"
+          >
+            <span className="truncate max-w-[190px]">{orgName}</span>
+            <span className="text-[9px] leading-none">▾</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="group flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200/80 dark:border-zinc-800 hover:border-primary/40 bg-white dark:bg-zinc-900 hover:bg-primary/5 transition-all shadow-2xs cursor-pointer max-w-[180px] sm:max-w-[240px]"
+            title="Switch or add organization"
+          >
+            <OrgLogo logo={orgLogo} name={orgName} />
 
-          <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            <span className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate group-hover:text-primary transition-colors">
-              {orgName}
-            </span>
-            <span className="size-1.5 rounded-full bg-emerald-500 shrink-0" />
-          </div>
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              <span className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate group-hover:text-primary transition-colors">
+                {orgName}
+              </span>
+              <span className="size-1.5 rounded-full bg-emerald-500 shrink-0" />
+            </div>
 
-          <ChevronsUpDown className="size-3.5 text-slate-400 group-hover:text-primary shrink-0" />
-        </button>
+            <ChevronsUpDown className="size-3.5 text-slate-400 group-hover:text-primary shrink-0" />
+          </button>
+        )}
       </DropdownMenuTrigger>
 
       <DropdownMenuContent

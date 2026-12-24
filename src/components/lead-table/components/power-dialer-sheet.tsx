@@ -112,6 +112,14 @@ export function PowerDialerSheet({
   }, []);
 
   useEffect(() => {
+    if (!isCalling) return;
+    const t = setInterval(() => {
+      setCallSeconds((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(t);
+  }, [isCalling]);
+
+  useEffect(() => {
     if (open && initialLeadId) {
       const targetIdx = queue.findIndex((l) => l.id === initialLeadId);
       if (targetIdx >= 0) {
@@ -408,40 +416,86 @@ export function PowerDialerSheet({
     ? STATUS_CONFIG[currentLead.status] || STATUS_CONFIG.new
     : STATUS_CONFIG.new;
 
+  const handleCutCall = () => {
+    setIsCalling(false);
+    setRemoteCommandId("");
+    setNativeStatusMsg("Call cut — select disposition");
+  };
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-[460px] p-0 flex flex-col bg-white dark:bg-zinc-900 border-l border-slate-200 dark:border-zinc-800"
+        hideCloseButton
+        className="!inset-0 !w-full !max-w-none sm:!max-w-none h-dvh p-0 flex flex-col bg-slate-50 dark:bg-zinc-950 border-0"
       >
-        <SheetHeader className="px-4 py-3.5 border-b border-slate-100 dark:border-zinc-800">
-          <div className="flex items-center justify-between pr-7">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-2xs">
+        <SheetHeader className="px-4 sm:px-6 py-3 border-b border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 shrink-0">
+          <div className="max-w-2xl mx-auto w-full flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-2xs">
                 <PhoneCall className="h-4 w-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <SheetTitle className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                   <span>Phone Dialer</span>
                   {isNativeApp && (
-                    <span className="inline-flex items-center gap-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold">
+                    <span className="inline-flex items-center gap-1 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold">
                       <Smartphone className="h-2.5 w-2.5" />
                       Android Auto
                     </span>
                   )}
                 </SheetTitle>
-                <SheetDescription className="text-[11px] text-slate-500 dark:text-zinc-400">
+                <SheetDescription className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
                   {isNativeApp
                     ? "Auto-dials via SIM, detects ringing & syncs recording"
-                    : "Dial via your phone, attach recording & log disposition"}
+                    : "Dial via phone, cut call & log disposition"}
                 </SheetDescription>
               </div>
             </div>
-            {queue.length > 0 && (
-              <span className="rounded-md bg-primary/10 border border-primary/20 px-2 py-0.5 text-[11px] font-bold text-primary tabular-nums">
-                {index + 1} / {queue.length}
-              </span>
-            )}
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {queue.length > 0 && (
+                <div className="flex items-center gap-1 mr-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={index === 0}
+                    onClick={() => resetForNextLead(Math.max(0, index - 1))}
+                    className="h-8 w-8 rounded-md cursor-pointer"
+                    title="Previous lead"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="rounded-md bg-primary/10 border border-primary/20 px-2.5 py-1 text-[11px] font-bold text-primary tabular-nums">
+                    {index + 1} / {queue.length}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={index + 1 >= queue.length}
+                    onClick={() =>
+                      resetForNextLead(Math.min(queue.length - 1, index + 1))
+                    }
+                    className="h-8 w-8 rounded-md cursor-pointer"
+                    title="Next lead"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => onOpenChange(false)}
+                className="h-8 w-8 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-zinc-100 cursor-pointer"
+                aria-label="Close dialer"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </SheetHeader>
 
@@ -456,199 +510,195 @@ export function PowerDialerSheet({
             </p>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {/* Lead Card */}
-            <div className="rounded-md border border-slate-200/90 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40 p-3.5 space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
-                    {currentLead.restaurantName || currentLead.name}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-zinc-400 flex items-center gap-1.5 mt-0.5">
-                    <span>{currentLead.name}</span>
-                    {currentLead.city && (
-                      <>
-                        <span>•</span>
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-6">
+            <div className="max-w-2xl mx-auto w-full space-y-3.5">
+              {/* Lead Hero Card */}
+              <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3 shadow-2xs">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <div className="text-base font-bold text-slate-900 dark:text-zinc-100 truncate">
+                      {currentLead.restaurantName || currentLead.name}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-zinc-400 flex items-center gap-1.5 mt-0.5">
+                      {currentLead.name &&
+                        currentLead.name.toLowerCase() !==
+                          (currentLead.restaurantName || "").toLowerCase() && (
+                          <>
+                            <span>{currentLead.name}</span>
+                            {currentLead.city && <span>•</span>}
+                          </>
+                        )}
+                      {currentLead.city && (
                         <span className="inline-flex items-center gap-0.5">
                           <MapPin className="h-3 w-3" />
                           {currentLead.city}
                         </span>
-                      </>
+                      )}
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border shrink-0 ${statusMeta.buttonClass}`}
+                  >
+                    <StatusSolidIcon status={currentLead.status} />
+                    <span>{statusMeta.label}</span>
+                  </span>
+                </div>
+
+                {/* Services & Zomato URL */}
+                {(currentLead.services.length > 0 || currentLead.zomatoUrl) && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {currentLead.services.map((svc) => {
+                      const cfg = SERVICES_CONFIG[svc];
+                      return (
+                        <span
+                          key={svc}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border text-[10.5px] font-semibold ${
+                            cfg?.color || "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          <ServiceSolidIcon service={svc} className="h-3 w-3" />
+                          <span>{cfg?.short || cfg?.label || svc}</span>
+                        </span>
+                      );
+                    })}
+                    {currentLead.zomatoUrl && (
+                      <a
+                        href={
+                          currentLead.zomatoUrl.startsWith("http")
+                            ? currentLead.zomatoUrl
+                            : `https://${currentLead.zomatoUrl}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-rose-50 text-rose-700 border border-rose-200 text-[10.5px] font-semibold"
+                      >
+                        <span>Zomato</span>
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
                     )}
                   </div>
-                </div>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border shrink-0 ${statusMeta.buttonClass}`}
-                >
-                  <StatusSolidIcon status={currentLead.status} />
-                  <span>{statusMeta.label}</span>
-                </span>
-              </div>
+                )}
 
-              {/* Services & Zomato URL */}
-              {(currentLead.services.length > 0 || currentLead.zomatoUrl) && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {currentLead.services.map((svc) => {
-                    const cfg = SERVICES_CONFIG[svc];
-                    return (
-                      <span
-                        key={svc}
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold ${
-                          cfg?.color || "bg-slate-100 text-slate-700"
-                        }`}
+                {/* Call / Call Cut Controls */}
+                <div className="pt-1 flex items-center gap-2">
+                  {isCalling ? (
+                    <>
+                      <div className="flex-1 h-11 px-3.5 rounded-md bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-2 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="size-2.5 rounded-full bg-emerald-600 animate-pulse shrink-0" />
+                          <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 truncate tabular-nums">
+                            {currentLead.phone}
+                          </span>
+                        </div>
+                        <span className="rounded-sm bg-emerald-600 text-white px-2 py-0.5 text-xs font-bold tabular-nums shrink-0">
+                          {formatTimer(callSeconds)}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCutCall}
+                        className="h-11 px-4 rounded-md bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 shadow-2xs cursor-pointer transition-colors"
                       >
-                        <ServiceSolidIcon service={svc} className="h-3 w-3" />
-                        <span>{cfg?.short || cfg?.label || svc}</span>
-                      </span>
-                    );
-                  })}
-                  {currentLead.zomatoUrl && (
-                    <a
-                      href={
-                        currentLead.zomatoUrl.startsWith("http")
-                          ? currentLead.zomatoUrl
-                          : `https://${currentLead.zomatoUrl}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold"
-                    >
-                      <span>Zomato</span>
-                      <ExternalLink className="h-2.5 w-2.5" />
-                    </a>
-                  )}
-                </div>
-              )}
-
-              {/* Big Call via Phone CTA */}
-              <div className="pt-1 flex items-center gap-2">
-                {isNativeApp ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const granted = await requestNativeDialerPermissions();
-                      if (!granted) {
-                        setNativeStatusMsg("Please allow Phone & Call Log permissions");
-                        return;
-                      }
-                      setNativeStatusMsg("Dialing via SIM...");
-                      setCallSeconds(0);
-                      setIsCalling(true);
-                      await placeNativeCall(currentLead.phone, currentLead.id);
-                    }}
-                    className="flex-1 inline-flex items-center justify-center gap-2 h-10 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
-                  >
-                    <Phone className="h-4 w-4" />
-                    <span>Call {currentLead.phone}</span>
-                    {isCalling && (
-                      <span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 text-[10.5px] tabular-nums">
-                        {formatTimer(callSeconds)}
-                      </span>
-                    )}
-                  </button>
-                ) : (
-                  <div className="flex-1 flex items-center gap-1.5 min-w-0">
+                        <PhoneOff className="h-4 w-4" />
+                        <span>Cut Call</span>
+                      </button>
+                    </>
+                  ) : isNativeApp ? (
                     <button
                       type="button"
                       onClick={async () => {
-                        try {
-                          setNativeStatusMsg("Sending call to Leadio phone app...");
-                          setCallSeconds(0);
-                          setIsCalling(true);
-                          const res = await fetch("/api/calls/commands", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              leadId: currentLead.id,
-                              phone: currentLead.phone,
-                              restaurantName:
-                                currentLead.restaurantName || currentLead.name,
-                              organisationId: activeOrgId || undefined,
-                            }),
-                          });
-                          const data = await res.json();
-                          if (res.ok && data?.id) {
-                            setRemoteCommandId(data.id);
-                            setNativeStatusMsg("Waiting for Leadio Android app...");
-                          } else {
-                            setIsCalling(false);
-                            setNativeStatusMsg(
-                              data?.error || "Failed to send call to phone"
-                            );
-                          }
-                        } catch {
-                          setIsCalling(false);
-                          setNativeStatusMsg("Failed to send call to phone");
+                        const granted = await requestNativeDialerPermissions();
+                        if (!granted) {
+                          setNativeStatusMsg("Please allow Phone & Call Log permissions");
+                          return;
                         }
+                        setNativeStatusMsg("Dialing via SIM...");
+                        setCallSeconds(0);
+                        setIsCalling(true);
+                        await placeNativeCall(currentLead.phone, currentLead.id);
                       }}
-                      className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 h-10 px-3 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
-                    >
-                      <Smartphone className="h-4 w-4 shrink-0" />
-                      <span className="truncate">
-                        Dial on Phone ({currentLead.phone})
-                      </span>
-                      {isCalling && (
-                        <span className="ml-1 rounded bg-white/20 px-1.5 py-0.5 text-[10.5px] tabular-nums shrink-0">
-                          {formatTimer(callSeconds)}
-                        </span>
-                      )}
-                    </button>
-                    <a
-                      href={`tel:${currentLead.phone}`}
-                      onClick={() => setIsCalling(true)}
-                      title="Open default tel: handler on this device"
-                      className="inline-flex items-center justify-center h-10 w-10 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 text-slate-600 dark:text-zinc-300 shrink-0"
+                      className="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
                     >
                       <Phone className="h-4 w-4" />
-                    </a>
-                  </div>
-                )}
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    disabled={index === 0}
-                    onClick={() => resetForNextLead(Math.max(0, index - 1))}
-                    className="h-10 w-9 rounded-md cursor-pointer"
-                    title="Previous lead"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    disabled={index + 1 >= queue.length}
-                    onClick={() => resetForNextLead(Math.min(queue.length - 1, index + 1))}
-                    className="h-10 w-9 rounded-md cursor-pointer"
-                    title="Next lead"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
+                      <span>Call {currentLead.phone}</span>
+                    </button>
+                  ) : (
+                    <div className="flex-1 flex items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            setNativeStatusMsg("Sending call to Leadio phone app...");
+                            setCallSeconds(0);
+                            setIsCalling(true);
+                            const res = await fetch("/api/calls/commands", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                leadId: currentLead.id,
+                                phone: currentLead.phone,
+                                restaurantName:
+                                  currentLead.restaurantName || currentLead.name,
+                                organisationId: activeOrgId || undefined,
+                              }),
+                            });
+                            const data = await res.json();
+                            if (res.ok && data?.id) {
+                              setRemoteCommandId(data.id);
+                              setNativeStatusMsg("Waiting for Leadio Android app...");
+                            } else {
+                              setIsCalling(false);
+                              setNativeStatusMsg(
+                                data?.error || "Failed to send call to phone"
+                              );
+                            }
+                          } catch {
+                            setIsCalling(false);
+                            setNativeStatusMsg("Failed to send call to phone");
+                          }
+                        }}
+                        className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 h-11 px-3 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
+                      >
+                        <Smartphone className="h-4 w-4 shrink-0" />
+                        <span className="truncate">
+                          Dial on Phone ({currentLead.phone})
+                        </span>
+                      </button>
+                      <a
+                        href={`tel:${currentLead.phone}`}
+                        onClick={() => {
+                          setCallSeconds(0);
+                          setIsCalling(true);
+                        }}
+                        title="Open default phone dialer"
+                        className="inline-flex items-center justify-center h-11 w-11 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 text-slate-700 dark:text-zinc-200 shrink-0"
+                      >
+                        <Phone className="h-4 w-4" />
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-1 text-[11px] text-slate-600 dark:text-zinc-300">
+                  <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={autoRingDispose}
+                      onChange={(e) => setAutoRingDispose(e.target.checked)}
+                      className="rounded border-slate-300 text-primary"
+                    />
+                    <span>Auto-mark Ringing &amp; next lead</span>
+                  </label>
+                  {nativeStatusMsg && (
+                    <span className="text-primary font-semibold truncate max-w-[200px]">
+                      {nativeStatusMsg}
+                    </span>
+                  )}
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-1 text-[11px] text-slate-600 dark:text-zinc-300">
-                <label className="flex items-center gap-1.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={autoRingDispose}
-                    onChange={(e) => setAutoRingDispose(e.target.checked)}
-                    className="rounded border-slate-300 text-primary"
-                  />
-                  <span>Auto-mark Ringing &amp; next lead</span>
-                </label>
-                {nativeStatusMsg && (
-                  <span className="text-primary font-semibold truncate max-w-[190px]">
-                    {nativeStatusMsg}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Call Recording Section */}
-            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 p-3 space-y-2.5">
+              {/* Call Recording Section */}
+              <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 space-y-2.5 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   Call Recording (Optional)
@@ -724,8 +774,8 @@ export function PowerDialerSheet({
             </div>
 
             {/* Remark & Follow-up */}
-            <div className="space-y-2.5">
-              <div className="space-y-1">
+            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3 shadow-2xs">
+              <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   Call Remark
                 </label>
@@ -734,7 +784,7 @@ export function PowerDialerSheet({
                   value={remark}
                   onChange={(e) => setRemark(e.target.value)}
                   placeholder="Write what was discussed (optional for Ringing)..."
-                  className="w-full rounded-md border border-slate-200/90 dark:border-zinc-700 bg-slate-50/60 dark:bg-zinc-950/50 p-2.5 text-xs focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-zinc-900"
+                  className="w-full rounded-md border border-slate-200/90 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/50 p-2.5 text-xs focus:outline-none focus:border-primary focus:bg-white dark:focus:bg-zinc-900 resize-none"
                 />
               </div>
 
@@ -757,9 +807,9 @@ export function PowerDialerSheet({
             </div>
 
             {/* 1-Tap Dispositions */}
-            <div className="space-y-2 pt-1">
+            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3 shadow-2xs">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                1-Tap Disposition & Next
+                1-Tap Disposition &amp; Next
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Button
@@ -848,6 +898,7 @@ export function PowerDialerSheet({
                   Skip to Next →
                 </Button>
               </div>
+            </div>
             </div>
           </div>
         )}

@@ -90,20 +90,8 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
     e.preventDefault();
     setError(null);
 
-    if (!restaurantName.trim()) {
-      setError("Please enter the restaurant or outlet name");
-      return;
-    }
-    if (!name.trim()) {
-      setError("Please enter the owner or contact person name");
-      return;
-    }
     if (!phone.trim()) {
       setError("Please enter a valid phone number");
-      return;
-    }
-    if (services.length === 0) {
-      setError("Please select at least one required service");
       return;
     }
 
@@ -119,14 +107,18 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
         computedDueDate = new Date(year, month - 1, day, hours, minutes, 0, 0).toISOString();
       }
 
+      const cleanPhone = phone.trim();
+      const resolvedRestaurant = restaurantName.trim() || name.trim() || cleanPhone;
+      const resolvedName = name.trim() || restaurantName.trim() || cleanPhone;
+
       const payload: CreateLeadInput = {
         organisationId: activeOrgId,
-        restaurantName: restaurantName.trim(),
-        name: name.trim(),
-        phone: phone.trim(),
+        restaurantName: resolvedRestaurant,
+        name: resolvedName,
+        phone: cleanPhone,
         email: email.trim(),
         zomatoUrl: zomatoUrl.trim() || undefined,
-        city: city.trim(),
+        city: city.trim() || "Unspecified",
         services,
         status,
         source,
@@ -198,21 +190,19 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
             )}
 
             <FloatingField
-              label="Restaurant / Brand Name *"
+              label="Restaurant / Brand Name"
               placeholder="e.g. Charcoal Biryani House"
               value={restaurantName}
               onChange={(e) => setRestaurantName(e.target.value)}
               icon={Building2}
-              required
             />
 
             <FloatingField
-              label="Owner / Contact Name *"
+              label="Owner / Contact Name"
               placeholder="e.g. Vikram Malhotra"
               value={name}
               onChange={(e) => setName(e.target.value)}
               icon={User}
-              required
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -226,12 +216,11 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
               />
 
               <FloatingField
-                label="City / Location *"
+                label="City / Location"
                 placeholder="e.g. Mumbai, MH"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 icon={MapPin}
-                required
               />
             </div>
 

@@ -565,7 +565,7 @@ function isNonRemarkSystemText(text: string): boolean {
   );
 }
 
-function getLatestRemark(lead: Lead): string {
+export function getLatestRemark(lead: Lead): string {
   if (lead.notInterestedNotes && !isNonRemarkSystemText(lead.notInterestedNotes)) {
     return lead.notInterestedNotes.trim();
   }

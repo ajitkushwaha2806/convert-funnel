@@ -15,6 +15,7 @@ interface DateStripBarProps {
   onSelectDate: (date: string) => void;
   availableDates?: string[];
   embedded?: boolean;
+  iconOnly?: boolean;
 }
 
 const MONTH_NAMES = [
@@ -43,13 +44,15 @@ export function DateStripBar({
   selectedDate,
   onSelectDate,
   embedded = false,
+  iconOnly = false,
 }: DateStripBarProps) {
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"single" | "range">(
-    selectedDate.includes("..") ? "range" : "single"
-  );
   const [rangeStart, setRangeStart] = useState<string>(() =>
-    selectedDate.includes("..") ? selectedDate.split("..")[0] : ""
+    selectedDate.includes("..")
+      ? selectedDate.split("..")[0]
+      : selectedDate && selectedDate !== "all" && selectedDate !== "today"
+      ? selectedDate
+      : ""
   );
   const [rangeEnd, setRangeEnd] = useState<string>(() =>
     selectedDate.includes("..") ? selectedDate.split("..")[1] : ""
@@ -127,23 +130,26 @@ export function DateStripBar({
   };
 
   const handleDayClick = (iso: string) => {
-    if (mode === "single") {
+    // Unified single-day + range selection:
+    // 1st tap selects a single day immediately; 2nd tap on another day completes the range.
+    if (!rangeStart || (rangeStart && rangeEnd)) {
+      setRangeStart(iso);
+      setRangeEnd("");
+      onSelectDate(iso);
+      return;
+    }
+
+    if (iso === rangeStart) {
       onSelectDate(iso);
       setOpen(false);
       return;
     }
 
-    // Range mode
-    if (!rangeStart || (rangeStart && rangeEnd)) {
-      setRangeStart(iso);
-      setRangeEnd("");
-    } else {
-      const [start, end] = iso < rangeStart ? [iso, rangeStart] : [rangeStart, iso];
-      setRangeStart(start);
-      setRangeEnd(end);
-      onSelectDate(start === end ? start : `${start}..${end}`);
-      setOpen(false);
-    }
+    const [start, end] = iso < rangeStart ? [iso, rangeStart] : [rangeStart, iso];
+    setRangeStart(start);
+    setRangeEnd(end);
+    onSelectDate(`${start}..${end}`);
+    setOpen(false);
   };
 
   const applyPresetRange = (daysBack: number) => {
@@ -152,9 +158,8 @@ export function DateStripBar({
     start.setDate(end.getDate() - daysBack);
     const sIso = toIsoDate(start);
     const eIso = toIsoDate(end);
-    setMode("range");
     setRangeStart(sIso);
-    setRangeEnd(eIso);
+    setRangeEnd(daysBack === 0 ? "" : eIso);
     onSelectDate(daysBack === 0 ? eIso : `${sIso}..${eIso}`);
     setOpen(false);
   };
@@ -164,17 +169,11 @@ export function DateStripBar({
     const end = new Date();
     const sIso = toIsoDate(start);
     const eIso = toIsoDate(end);
-    setMode("range");
     setRangeStart(sIso);
     setRangeEnd(eIso);
     onSelectDate(`${sIso}..${eIso}`);
     setOpen(false);
   };
-
-  const activeSingle =
-    mode === "single" && isCustomActive && !selectedDate.includes("..")
-      ? selectedDate
-      : "";
 
   return (
     <div
@@ -185,23 +184,25 @@ export function DateStripBar({
       )}
     >
       {/* Today Pill */}
-      <HoverTooltip label={isToday ? "Showing today (click for all)" : "Filter to today"}>
-        <button
-          type="button"
-          onClick={() => onSelectDate(isToday ? "all" : "today")}
-          className={cn(
-            "h-8 px-3 rounded-md text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 border flex items-center gap-1.5",
-            isToday
-              ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-              : "bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-700"
-          )}
-        >
-          {isToday && (
-            <span className="h-1.5 w-1.5 rounded-full bg-white shrink-0 animate-pulse" />
-          )}
-          <span>{todayLabel}</span>
-        </button>
-      </HoverTooltip>
+      {!iconOnly && (
+        <HoverTooltip label={isToday ? "Showing today (click for all)" : "Filter to today"}>
+          <button
+            type="button"
+            onClick={() => onSelectDate(isToday ? "all" : "today")}
+            className={cn(
+              "h-8 px-3 rounded-md text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 border flex items-center gap-1.5",
+              isToday
+                ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                : "bg-white text-slate-700 border-slate-200/90 hover:bg-slate-50 dark:bg-zinc-900 dark:text-zinc-300 dark:border-zinc-700"
+            )}
+          >
+            {isToday && (
+              <span className="h-1.5 w-1.5 rounded-full bg-white shrink-0 animate-pulse" />
+            )}
+            <span>{todayLabel}</span>
+          </button>
+        </HoverTooltip>
+      )}
 
       {/* Custom Single Day / Date Range Picker (Icon + Tooltip) */}
       <div className="flex items-center gap-1 shrink-0">
@@ -232,37 +233,6 @@ export function DateStripBar({
             align="end"
             className="w-[296px] max-w-[calc(100vw-24px)] p-3 rounded-md border-slate-200/90 dark:border-zinc-800 shadow-xl space-y-3"
           >
-            {/* Mode Switcher: Single Day | Date Range */}
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-md bg-slate-100 dark:bg-zinc-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("single");
-                  setRangeEnd("");
-                }}
-                className={cn(
-                  "py-1 rounded text-[11px] font-semibold transition-all cursor-pointer",
-                  mode === "single"
-                    ? "bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-100 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
-                )}
-              >
-                Single Day
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("range")}
-                className={cn(
-                  "py-1 rounded text-[11px] font-semibold transition-all cursor-pointer",
-                  mode === "range"
-                    ? "bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-100 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
-                )}
-              >
-                Date Range
-              </button>
-            </div>
-
             {/* Quick Presets */}
             <div className="grid grid-cols-4 gap-1">
               <button
@@ -333,13 +303,10 @@ export function DateStripBar({
               <div className="grid grid-cols-7 gap-y-0.5 text-center">
                 {calendarDays.map((cell) => {
                   const isEndpoint =
-                    (mode === "single" && cell.iso === activeSingle) ||
-                    (mode === "range" &&
-                      (cell.iso === rangeStart || cell.iso === rangeEnd));
+                    cell.iso === rangeStart || cell.iso === rangeEnd;
                   const isInRange =
-                    mode === "range" &&
-                    rangeStart &&
-                    rangeEnd &&
+                    Boolean(rangeStart) &&
+                    Boolean(rangeEnd) &&
                     cell.iso > rangeStart &&
                     cell.iso < rangeEnd;
                   const isCurrentDay = cell.iso === todayIso;
@@ -365,8 +332,8 @@ export function DateStripBar({
               </div>
             </div>
 
-            {/* Footer hint / Clear */}
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-zinc-800 text-[11px]">
+            {/* Footer hint / Clear / Done */}
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800 text-[11px]">
               <button
                 type="button"
                 onClick={() => {
@@ -379,13 +346,22 @@ export function DateStripBar({
               >
                 Clear
               </button>
-              <span className="text-slate-400">
-                {mode === "range"
-                  ? rangeStart && !rangeEnd
-                    ? "Pick end date"
-                    : "Pick start & end"
-                  : "Pick a date"}
+              <span className="text-slate-400 truncate">
+                {rangeStart && !rangeEnd
+                  ? `${formatShort(rangeStart)} · tap end`
+                  : rangeStart && rangeEnd
+                  ? `${formatShort(rangeStart)} – ${formatShort(rangeEnd)}`
+                  : "Tap date or range"}
               </span>
+              {rangeStart && !rangeEnd && (
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="px-2 py-0.5 rounded-sm bg-primary text-primary-foreground text-[10.5px] font-semibold cursor-pointer shrink-0"
+                >
+                  Done
+                </button>
+              )}
             </div>
           </PopoverContent>
         </Popover>
