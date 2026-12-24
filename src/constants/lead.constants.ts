@@ -67,6 +67,14 @@ export const DEFAULT_COLUMNS: TableColumnConfig[] = [
     description: "Owner name, restaurant name & city",
   },
   {
+    id: "createdAt",
+    label: "Created",
+    accessorKey: "createdAt",
+    sortable: true,
+    defaultVisible: true,
+    description: "Date added to system (Admin only)",
+  },
+  {
     id: "services",
     label: "Services",
     sortable: false,

@@ -104,6 +104,7 @@ export function LeadTableActionButtons({
   isLoading,
   onRefresh,
   selectedCount = 0,
+  isAdmin = true,
   onExport,
   onImport,
   onOpenDialer,
@@ -113,6 +114,7 @@ export function LeadTableActionButtons({
   isLoading: boolean;
   onRefresh: () => void;
   selectedCount?: number;
+  isAdmin?: boolean;
   onExport?: (scope: "selected" | "current" | "all", format: "csv" | "json") => void;
   onImport?: () => void;
   onOpenDialer?: () => void;
@@ -245,9 +247,13 @@ export function LeadTableActionButtons({
         <DropdownMenuContent align="end" className="w-48 rounded-md">
           <DropdownMenuLabel>Toggle Columns</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {DEFAULT_COLUMNS.filter(
-            (c) => c.id !== "select" && c.id !== "actions"
-          ).map((column) => (
+          {DEFAULT_COLUMNS.filter((c) => {
+            if (c.id === "select" || c.id === "actions") return false;
+            if (!isAdmin && (c.id === "createdAt" || c.id === "source" || c.id === "assignedTo")) {
+              return false;
+            }
+            return true;
+          }).map((column) => (
             <DropdownMenuCheckboxItem
               key={column.id}
               checked={visibleColumnIds.has(column.id)}

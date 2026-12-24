@@ -188,6 +188,7 @@ public class LeadioDialerService extends Service {
             Intent intent = new Intent(Intent.ACTION_CALL);
             intent.setData(Uri.parse("tel:" + Uri.encode(phone)));
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            LeadioDialerPlugin.applyPreferredSim(this, intent);
             startActivity(intent);
         });
     }

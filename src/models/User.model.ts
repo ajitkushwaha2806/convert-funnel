@@ -6,6 +6,7 @@ export interface IUserDocument extends Document {
   passwordHash: string;
   isVerified: boolean;
   autoAcceptCall?: boolean;
+  preferredSimSlot?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -17,6 +18,7 @@ const UserSchema = new Schema<IUserDocument>(
     passwordHash: { type: String, required: true },
     isVerified: { type: Boolean, default: false },
     autoAcceptCall: { type: Boolean, default: false },
+    preferredSimSlot: { type: Number, default: -1 },
   },
   {
     timestamps: true,

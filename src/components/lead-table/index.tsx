@@ -150,7 +150,13 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   // Filter columns based on visibility preferences
   const activeColumns = useMemo(() => {
     return DEFAULT_COLUMNS.filter((col) => {
-      if ((col.id === "assignedTo" || col.id === "actions" || col.id === "source") && !isAdmin) {
+      if (
+        (col.id === "assignedTo" ||
+          col.id === "actions" ||
+          col.id === "source" ||
+          col.id === "createdAt") &&
+        !isAdmin
+      ) {
         return false;
       }
       if (col.id === "select" || col.id === "actions") return true;
@@ -455,6 +461,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
             isLoading={isLoading}
             onRefresh={refetch}
             selectedCount={selectedIds.size}
+            isAdmin={isAdmin}
             onExport={handleExport}
             onImport={() => setIsImportSheetOpen(true)}
             onOpenDialer={() => {

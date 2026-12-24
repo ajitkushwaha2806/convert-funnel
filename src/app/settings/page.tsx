@@ -4,9 +4,12 @@ import { useEffect, useState } from "react";
 import { WorkspaceShell } from "@/components/sidebar/workspace-shell";
 import { Button } from "@/components/ui/button";
 import {
+  SimCardInfo,
+  getNativeSimCards,
   isNativeCapacitorDialer,
   openNativeBackgroundSettings,
   requestNativeDialerPermissions,
+  setNativePreferredSim,
   syncNativeBackgroundDialer,
 } from "@/lib/capacitor-dialer";
 import {
@@ -20,6 +23,8 @@ import { IncomingCallOverlay } from "@/components/dialer/incoming-call-overlay";
 
 export default function SettingsPage() {
   const [autoAcceptCall, setAutoAcceptCall] = useState(false);
+  const [preferredSimSlot, setPreferredSimSlot] = useState<number>(-1);
+  const [simCards, setSimCards] = useState<SimCardInfo[]>([]);
   const [dialerToken, setDialerToken] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -28,12 +33,19 @@ export default function SettingsPage() {
   const [showPreview, setShowPreview] = useState(false);
 
   useEffect(() => {
-    setIsNativeApp(isNativeCapacitorDialer());
+    const native = isNativeCapacitorDialer();
+    setIsNativeApp(native);
+    if (native) {
+      getNativeSimCards().then(setSimCards);
+    }
     fetch("/api/settings", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data) {
           setAutoAcceptCall(Boolean(data.autoAcceptCall));
+          setPreferredSimSlot(
+            typeof data.preferredSimSlot === "number" ? data.preferredSimSlot : -1
+          );
           setDialerToken(data.dialerToken || "");
         }
       })
@@ -60,6 +72,7 @@ export default function SettingsPage() {
             autoAccept: nextVal,
             serverUrl: window.location.origin,
             token: dialerToken,
+            preferredSimSlot,
           });
         }
         setSavedMsg(
@@ -68,6 +81,38 @@ export default function SettingsPage() {
             : "Auto-Accept Call disabled"
         );
       }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSelectSim = async (slotIndex: number) => {
+    setPreferredSimSlot(slotIndex);
+    setIsSaving(true);
+    setSavedMsg("");
+    try {
+      await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preferredSimSlot: slotIndex }),
+      });
+      if (isNativeApp) {
+        await setNativePreferredSim(slotIndex);
+        if (dialerToken) {
+          await syncNativeBackgroundDialer({
+            enabled: autoAcceptCall,
+            autoAccept: autoAcceptCall,
+            serverUrl: window.location.origin,
+            token: dialerToken,
+            preferredSimSlot: slotIndex,
+          });
+        }
+      }
+      setSavedMsg(
+        slotIndex === -1
+          ? "Dialing SIM set to Ask Every Time"
+          : `Office SIM set to SIM ${slotIndex + 1}`
+      );
     } finally {
       setIsSaving(false);
     }
@@ -142,6 +187,59 @@ export default function SettingsPage() {
               />
             </button>
           </div>
+
+          {isNativeApp && (
+            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-zinc-100">
+                    Leadio Office SIM (Dialing SIM)
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    All Leadio calls will dial directly from this SIM without affecting your personal dialer.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {[
+                  {
+                    slotIndex: -1,
+                    title: "Ask Every Time",
+                    subtitle: "Phone default prompt",
+                  },
+                  ...(simCards.length > 0
+                    ? simCards.map((s) => ({
+                        slotIndex: s.slotIndex,
+                        title: `SIM ${s.slotIndex + 1}${s.carrierName ? ` • ${s.carrierName}` : ""}`,
+                        subtitle: s.number || s.displayName || "Office SIM",
+                      }))
+                    : [
+                        { slotIndex: 0, title: "SIM 1", subtitle: "Primary slot" },
+                        { slotIndex: 1, title: "SIM 2", subtitle: "Secondary slot" },
+                      ]),
+                ].map((opt) => {
+                  const isSelected = preferredSimSlot === opt.slotIndex;
+                  return (
+                    <button
+                      key={opt.slotIndex}
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => handleSelectSim(opt.slotIndex)}
+                      className={`text-left rounded-md border p-2.5 transition-all cursor-pointer ${
+                        isSelected
+                          ? "border-primary bg-primary/10 text-primary shadow-2xs"
+                          : "border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-slate-300 text-slate-700 dark:text-zinc-200"
+                      }`}
+                    >
+                      <div className="text-xs font-bold truncate">{opt.title}</div>
+                      <div className="text-[11px] opacity-80 truncate">{opt.subtitle}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {isNativeApp && (
             <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 p-4 space-y-3">

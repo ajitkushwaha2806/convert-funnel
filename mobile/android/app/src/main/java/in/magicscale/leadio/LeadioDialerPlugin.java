@@ -13,12 +13,18 @@ import android.os.Looper;
 import android.provider.CallLog;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.telecom.PhoneAccountHandle;
+import android.telecom.TelecomManager;
 import android.telephony.PhoneStateListener;
+import android.telephony.SubscriptionInfo;
+import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.util.Base64;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import java.util.List;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -84,9 +90,49 @@ public class LeadioDialerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getSimCards(PluginCall call) {
+        JSArray sims = new JSArray();
+        try {
+            if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+                SubscriptionManager sm = (SubscriptionManager) getContext().getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+                if (sm != null) {
+                    List<SubscriptionInfo> list = sm.getActiveSubscriptionInfoList();
+                    if (list != null) {
+                        for (SubscriptionInfo info : list) {
+                            JSObject obj = new JSObject();
+                            obj.put("slotIndex", info.getSimSlotIndex());
+                            obj.put("displayName", info.getDisplayName() != null ? info.getDisplayName().toString() : "");
+                            obj.put("carrierName", info.getCarrierName() != null ? info.getCarrierName().toString() : "");
+                            obj.put("number", info.getNumber() != null ? info.getNumber() : "");
+                            sims.put(obj);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("sims", sims);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setPreferredSim(PluginCall call) {
+        int slotIndex = call.getInt("slotIndex", -1);
+        SharedPreferences prefs = getContext().getSharedPreferences(
+            LeadioDialerService.PREFS_NAME,
+            Context.MODE_PRIVATE
+        );
+        prefs.edit().putInt("preferredSimSlot", slotIndex).apply();
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void setBackgroundDialer(PluginCall call) {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         boolean autoAccept = Boolean.TRUE.equals(call.getBoolean("autoAccept", false));
+        int preferredSimSlot = call.getInt("preferredSimSlot", -1);
         String serverUrl = call.getString("serverUrl");
         String token = call.getString("token");
 
@@ -97,6 +143,7 @@ public class LeadioDialerPlugin extends Plugin {
         prefs.edit()
             .putBoolean("enabled", enabled)
             .putBoolean("autoAccept", autoAccept)
+            .putInt("preferredSimSlot", preferredSimSlot)
             .putString("serverUrl", serverUrl != null ? serverUrl : "")
             .putString("token", token != null ? token : "")
             .apply();
@@ -166,11 +213,39 @@ public class LeadioDialerPlugin extends Plugin {
         Intent intent = new Intent(Intent.ACTION_CALL);
         intent.setData(Uri.parse("tel:" + Uri.encode(phone)));
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        applyPreferredSim(getContext(), intent);
         getContext().startActivity(intent);
 
         JSObject ret = new JSObject();
         ret.put("started", true);
         call.resolve(ret);
+    }
+
+    public static void applyPreferredSim(Context ctx, Intent intent) {
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(
+                LeadioDialerService.PREFS_NAME,
+                Context.MODE_PRIVATE
+            );
+            int slotIndex = prefs.getInt("preferredSimSlot", -1);
+            if (slotIndex < 0) return;
+
+            intent.putExtra("com.android.phone.force.slot", true);
+            intent.putExtra("Cdma_Supp", true);
+            intent.putExtra("slot", slotIndex);
+            intent.putExtra("simSlot", slotIndex);
+            intent.putExtra("com.android.phone.extra.slot", slotIndex);
+
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+                TelecomManager telecomManager = (TelecomManager) ctx.getSystemService(Context.TELECOM_SERVICE);
+                if (telecomManager != null) {
+                    List<PhoneAccountHandle> handles = telecomManager.getCallCapablePhoneAccounts();
+                    if (handles != null && slotIndex < handles.size()) {
+                        intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handles.get(slotIndex));
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     private void registerCallStateWatcher() {

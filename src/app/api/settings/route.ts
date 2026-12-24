@@ -15,13 +15,15 @@ export async function GET(request: NextRequest) {
 
     await connectDB();
     const user = await UserModel.findOne({ email: session.email.toLowerCase() })
-      .select("autoAcceptCall")
+      .select("autoAcceptCall preferredSimSlot")
       .lean();
 
     const dialerToken = await getSessionTokenFromCookies();
 
     return NextResponse.json({
       autoAcceptCall: Boolean(user?.autoAcceptCall),
+      preferredSimSlot:
+        typeof user?.preferredSimSlot === "number" ? user.preferredSimSlot : -1,
       dialerToken: dialerToken || "",
     });
   } catch (error: unknown) {
@@ -39,16 +41,27 @@ export async function PATCH(request: NextRequest) {
 
     await connectDB();
     const body = await request.json();
-    const autoAcceptCall = Boolean(body.autoAcceptCall);
+    const updateFields: Record<string, unknown> = {};
+    if (body.autoAcceptCall !== undefined) {
+      updateFields.autoAcceptCall = Boolean(body.autoAcceptCall);
+    }
+    if (body.preferredSimSlot !== undefined) {
+      updateFields.preferredSimSlot = Number(body.preferredSimSlot);
+    }
 
-    await UserModel.findOneAndUpdate(
+    const updated = await UserModel.findOneAndUpdate(
       { email: session.email.toLowerCase() },
-      { $set: { autoAcceptCall } }
-    );
+      { $set: updateFields },
+      { new: true }
+    )
+      .select("autoAcceptCall preferredSimSlot")
+      .lean();
 
     return NextResponse.json({
       ok: true,
-      autoAcceptCall,
+      autoAcceptCall: Boolean(updated?.autoAcceptCall),
+      preferredSimSlot:
+        typeof updated?.preferredSimSlot === "number" ? updated.preferredSimSlot : -1,
     });
   } catch (error: unknown) {
     console.error("PATCH /api/settings error:", error);

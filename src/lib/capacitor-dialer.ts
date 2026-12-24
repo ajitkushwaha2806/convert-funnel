@@ -14,14 +14,24 @@ export interface NativeCallEndedEvent {
   recordingMimeType?: string;
 }
 
+export interface SimCardInfo {
+  slotIndex: number;
+  displayName: string;
+  carrierName: string;
+  number?: string;
+}
+
 interface LeadioDialerPluginInterface {
   requestCallPermissions(): Promise<{ granted: boolean }>;
   placeCall(options: { phone: string; leadId: string }): Promise<{ started: boolean }>;
+  getSimCards?(): Promise<{ sims: SimCardInfo[] }>;
+  setPreferredSim?(options: { slotIndex: number }): Promise<{ ok: boolean }>;
   setBackgroundDialer?(options: {
     enabled: boolean;
     autoAccept: boolean;
     serverUrl: string;
     token: string;
+    preferredSimSlot?: number;
   }): Promise<{ ok: boolean }>;
   openBackgroundCallSettings?(): Promise<{ ok: boolean }>;
   addListener(
@@ -78,11 +88,30 @@ export async function subscribeNativeCallEnded(
   };
 }
 
+export async function getNativeSimCards(): Promise<SimCardInfo[]> {
+  const plugin = window.Capacitor?.Plugins?.LeadioDialer;
+  if (!plugin?.getSimCards) return [];
+  try {
+    const res = await plugin.getSimCards();
+    return Array.isArray(res?.sims) ? res.sims : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function setNativePreferredSim(slotIndex: number): Promise<boolean> {
+  const plugin = window.Capacitor?.Plugins?.LeadioDialer;
+  if (!plugin?.setPreferredSim) return false;
+  const res = await plugin.setPreferredSim({ slotIndex });
+  return Boolean(res?.ok);
+}
+
 export async function syncNativeBackgroundDialer(options: {
   enabled: boolean;
   autoAccept: boolean;
   serverUrl: string;
   token: string;
+  preferredSimSlot?: number;
 }): Promise<boolean> {
   const plugin = window.Capacitor?.Plugins?.LeadioDialer;
   if (!plugin?.setBackgroundDialer) return false;

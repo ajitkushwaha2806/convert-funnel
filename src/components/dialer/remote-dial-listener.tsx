@@ -46,6 +46,8 @@ export function RemoteDialListener() {
             autoAccept: enabled,
             serverUrl: window.location.origin,
             token: data.dialerToken,
+            preferredSimSlot:
+              typeof data?.preferredSimSlot === "number" ? data.preferredSimSlot : -1,
           });
         }
       } catch {
