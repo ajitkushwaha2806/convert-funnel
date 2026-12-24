@@ -744,6 +744,18 @@ export function LeadRemarkCell({
           className="w-full resize-none bg-transparent text-xs leading-relaxed text-slate-700 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none scrollbar-thin"
         />
 
+        {isLong && (
+          <div className="flex justify-end pt-0.5 -mr-6">
+            <button
+              type="button"
+              onClick={() => setIsExpanded((v) => !v)}
+              className="text-[10.5px] font-semibold text-primary hover:underline focus:outline-none cursor-pointer"
+            >
+              {isExpanded ? "Show less" : "View more..."}
+            </button>
+          </div>
+        )}
+
         {/* Top-right action button (Save when edited, otherwise QuickLogTalkPopover) */}
         <div className="absolute top-1.5 right-1.5">
           {isDirty && onLogTalk ? (
@@ -762,16 +774,6 @@ export function LeadRemarkCell({
           )}
         </div>
       </div>
-
-      {isLong && (
-        <button
-          type="button"
-          onClick={() => setIsExpanded((v) => !v)}
-          className="self-start text-[10.5px] font-semibold text-primary hover:underline cursor-pointer px-0.5"
-        >
-          {isExpanded ? "Show less" : "View more..."}
-        </button>
-      )}
     </div>
   );
 }
