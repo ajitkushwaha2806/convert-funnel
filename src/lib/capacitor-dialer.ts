@@ -21,8 +21,21 @@ export interface SimCardInfo {
   number?: string;
 }
 
+export interface NativePermissionStatus {
+  callPhone: boolean;
+  phoneState: boolean;
+  callLog: boolean;
+  mediaAudio: boolean;
+  overlay: boolean;
+  battery: boolean;
+}
+
 interface LeadioDialerPluginInterface {
   requestCallPermissions(): Promise<{ granted: boolean }>;
+  getPermissionStatus?(): Promise<NativePermissionStatus>;
+  requestSinglePermission?(options: { alias: string }): Promise<{ granted: boolean }>;
+  openAppInfoSettings?(): Promise<{ ok: boolean }>;
+  openBatterySettings?(): Promise<{ ok: boolean }>;
   placeCall(options: { phone: string; leadId: string }): Promise<{ started: boolean }>;
   getSimCards?(): Promise<{ sims: SimCardInfo[] }>;
   setPreferredSim?(options: { slotIndex: number }): Promise<{ ok: boolean }>;
@@ -123,6 +136,43 @@ export async function openNativeBackgroundSettings(): Promise<boolean> {
   const plugin = window.Capacitor?.Plugins?.LeadioDialer;
   if (!plugin?.openBackgroundCallSettings) return false;
   const res = await plugin.openBackgroundCallSettings();
+  return Boolean(res?.ok);
+}
+
+export async function getNativePermissionStatus(): Promise<NativePermissionStatus | null> {
+  const plugin = window.Capacitor?.Plugins?.LeadioDialer;
+  if (!plugin?.getPermissionStatus) return null;
+  try {
+    return await plugin.getPermissionStatus();
+  } catch {
+    return null;
+  }
+}
+
+export async function requestSingleNativePermission(alias: string): Promise<boolean> {
+  const plugin = window.Capacitor?.Plugins?.LeadioDialer;
+  if (!plugin?.requestSinglePermission) {
+    return requestNativeDialerPermissions();
+  }
+  const res = await plugin.requestSinglePermission({ alias });
+  return Boolean(res?.granted);
+}
+
+export async function openNativeAppInfoSettings(): Promise<boolean> {
+  const plugin = window.Capacitor?.Plugins?.LeadioDialer;
+  if (!plugin?.openAppInfoSettings) {
+    return openNativeBackgroundSettings();
+  }
+  const res = await plugin.openAppInfoSettings();
+  return Boolean(res?.ok);
+}
+
+export async function openNativeBatterySettings(): Promise<boolean> {
+  const plugin = window.Capacitor?.Plugins?.LeadioDialer;
+  if (!plugin?.openBatterySettings) {
+    return openNativeBackgroundSettings();
+  }
+  const res = await plugin.openBatterySettings();
   return Boolean(res?.ok);
 }
 

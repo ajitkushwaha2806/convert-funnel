@@ -363,29 +363,28 @@ export function ImportLeadsSheet({
     >
       <SheetContent
         side="right"
+        hideCloseButton
         className="w-full sm:max-w-[540px] p-0 flex flex-col bg-white dark:bg-zinc-900 border-l border-slate-200 dark:border-zinc-800"
       >
-        <SheetHeader className="px-5 py-4 border-b border-slate-100 dark:border-zinc-800">
-          <div className="flex items-center justify-between gap-2 pr-6">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20">
-                <FileSpreadsheet className="h-4 w-4" />
-              </div>
-              <div>
-                <SheetTitle className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-                  Import Leads (CSV)
-                </SheetTitle>
-                <SheetDescription className="text-xs text-slate-500 dark:text-zinc-400">
-                  Upload a CSV file, map columns, and bulk import into your pipeline.
-                </SheetDescription>
-              </div>
+        <SheetHeader className="px-4 sm:px-5 py-3.5 border-b border-slate-100 dark:border-zinc-800 text-left">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20">
+              <FileSpreadsheet className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 text-left">
+              <SheetTitle className="text-sm font-bold text-slate-900 dark:text-zinc-100 leading-tight">
+                Import Leads (CSV)
+              </SheetTitle>
+              <SheetDescription className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                Bulk upload leads &amp; map columns
+              </SheetDescription>
             </div>
           </div>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {/* Upload / Sample Box */}
-          <div className="rounded-md border border-dashed border-slate-300 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/40 p-4 text-center space-y-2.5">
+          <div className="rounded-md border border-dashed border-slate-300 dark:border-zinc-700 bg-slate-50/60 dark:bg-zinc-950/40 p-5 text-center space-y-3">
             <input
               ref={fileInputRef}
               type="file"
@@ -398,7 +397,7 @@ export function ImportLeadsSheet({
             />
 
             {fileName ? (
-              <div className="flex items-center justify-between gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md px-3 py-2 text-xs">
+              <div className="flex items-center justify-between gap-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md px-3 py-2.5 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
                   <FileSpreadsheet className="h-4 w-4 text-primary shrink-0" />
                   <span className="font-semibold truncate text-slate-800 dark:text-zinc-200">
@@ -409,7 +408,7 @@ export function ImportLeadsSheet({
                 <button
                   type="button"
                   onClick={resetState}
-                  className="text-slate-400 hover:text-rose-500 p-0.5 cursor-pointer"
+                  className="text-slate-400 hover:text-rose-500 p-1 rounded-sm cursor-pointer"
                   title="Remove file"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -417,18 +416,23 @@ export function ImportLeadsSheet({
               </div>
             ) : (
               <>
-                <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
-                  <Upload className="h-4 w-4" />
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20">
+                  <Upload className="h-5 w-5" />
                 </div>
-                <div className="text-xs text-slate-600 dark:text-zinc-300">
-                  Choose a <span className="font-semibold">.csv</span> file from your computer
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
+                    Upload a CSV file
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Supports .csv spreadsheets up to 5,000 rows
+                  </p>
                 </div>
-                <div className="flex items-center justify-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                   <Button
                     type="button"
                     size="sm"
                     onClick={() => fileInputRef.current?.click()}
-                    className="h-8 px-3 text-xs font-semibold rounded-md bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
+                    className="h-10 px-5 text-xs font-semibold rounded-md bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs cursor-pointer"
                   >
                     Select CSV File
                   </Button>
@@ -437,7 +441,7 @@ export function ImportLeadsSheet({
                     variant="outline"
                     size="sm"
                     onClick={handleDownloadSample}
-                    className="h-8 px-3 text-xs font-semibold rounded-md gap-1.5 cursor-pointer"
+                    className="h-10 px-4 text-xs font-semibold rounded-md gap-2 cursor-pointer bg-white dark:bg-zinc-900"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>Sample CSV</span>
@@ -446,6 +450,29 @@ export function ImportLeadsSheet({
               </>
             )}
           </div>
+
+          {!fileName && (
+            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Supported Columns
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {FIELD_LABELS.map((f) => (
+                  <span
+                    key={f.key}
+                    className={`inline-flex items-center px-2 py-1 rounded-sm text-[11px] font-medium border ${
+                      f.required
+                        ? "bg-primary/10 text-primary border-primary/20 font-semibold"
+                        : "bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-200/80 dark:border-zinc-800"
+                    }`}
+                  >
+                    {f.label}
+                    {f.required ? " *" : ""}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {error && (
             <div className="flex items-center gap-2 rounded-md border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
@@ -464,128 +491,169 @@ export function ImportLeadsSheet({
           {/* Column Mapping & Defaults */}
           {headers.length > 0 && (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300">
-                    Default Source
-                  </label>
-                  <Select
-                    value={defaultSource}
-                    onValueChange={(v) => setDefaultSource(v as LeadSource)}
-                  >
-                    <SelectTrigger className="h-8 text-xs rounded-md">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(Object.keys(SOURCE_LABELS) as LeadSource[]).map((key) => (
-                        <SelectItem key={key} value={key} className="text-xs">
-                          {SOURCE_LABELS[key]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+              {/* Import Settings Card */}
+              <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 sm:p-4 space-y-3">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Import Settings
                 </div>
-
-                {isAdmin && assignableMembers.length > 0 && (
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300">
-                      Assign Imported Leads
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300">
+                      Default Source
                     </label>
-                    <Select value={assignMemberId} onValueChange={setAssignMemberId}>
-                      <SelectTrigger className="h-8 text-xs rounded-md">
-                        <SelectValue placeholder="Unassigned" />
+                    <Select
+                      value={defaultSource}
+                      onValueChange={(v) => setDefaultSource(v as LeadSource)}
+                    >
+                      <SelectTrigger className="h-9 text-xs rounded-md bg-slate-50/70 dark:bg-zinc-950/50">
+                        <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__unassigned__" className="text-xs">
-                          Unassigned
-                        </SelectItem>
-                        {assignableMembers.map((m) => (
-                          <SelectItem key={m.id} value={m.id} className="text-xs">
-                            <div className="flex items-center gap-2">
-                              <MemberAvatar
-                                name={m.name}
-                                initials={m.initials}
-                                avatar={m.avatar}
-                                size="xs"
-                              />
-                              <span>{m.name}</span>
-                            </div>
+                        {(Object.keys(SOURCE_LABELS) as LeadSource[]).map((key) => (
+                          <SelectItem key={key} value={key} className="text-xs">
+                            {SOURCE_LABELS[key]}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
-                )}
-              </div>
 
-              {/* Column Mapping */}
-              <div className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Map CSV Columns
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-slate-200/80 dark:border-zinc-800 p-3 bg-slate-50/40 dark:bg-zinc-950/30">
-                  {FIELD_LABELS.map((f) => (
-                    <div key={f.key} className="space-y-1">
-                      <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-300">
-                        {f.label}
-                        {f.required && <span className="text-rose-500 ml-0.5">*</span>}
+                  {isAdmin && assignableMembers.length > 0 && (
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300">
+                        Assign Leads To
                       </label>
-                      <Select
-                        value={mapping[f.key]}
-                        onValueChange={(val) =>
-                          setMapping((prev) => ({ ...prev, [f.key]: val }))
-                        }
-                      >
-                        <SelectTrigger className="h-7 text-xs rounded-md bg-white dark:bg-zinc-900">
-                          <SelectValue placeholder="Skip" />
+                      <Select value={assignMemberId} onValueChange={setAssignMemberId}>
+                        <SelectTrigger className="h-9 text-xs rounded-md bg-slate-50/70 dark:bg-zinc-950/50">
+                          <SelectValue placeholder="Unassigned" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="__none__" className="text-xs text-slate-400">
-                            — Skip —
+                          <SelectItem value="__unassigned__" className="text-xs">
+                            Unassigned
                           </SelectItem>
-                          {headers.map((h) => (
-                            <SelectItem key={h} value={h} className="text-xs">
-                              {h}
+                          {assignableMembers.map((m) => (
+                            <SelectItem key={m.id} value={m.id} className="text-xs">
+                              <div className="flex items-center gap-2">
+                                <MemberAvatar
+                                  name={m.name}
+                                  initials={m.initials}
+                                  avatar={m.avatar}
+                                  size="xs"
+                                />
+                                <span>{m.name}</span>
+                              </div>
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
-                  ))}
+                  )}
+                </div>
+              </div>
+
+              {/* Column Mapping */}
+              <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+                <div className="flex items-center justify-between px-3.5 sm:px-4 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Map CSV Columns
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-400">
+                    {FIELD_LABELS.filter((f) => mapping[f.key] && mapping[f.key] !== "__none__").length}/{FIELD_LABELS.length} mapped
+                  </span>
+                </div>
+                <div className="divide-y divide-slate-100 dark:divide-zinc-800/80">
+                  {FIELD_LABELS.map((f) => {
+                    const isMapped = Boolean(mapping[f.key] && mapping[f.key] !== "__none__");
+                    return (
+                      <div
+                        key={f.key}
+                        className="grid grid-cols-[minmax(120px,42%)_1fr] items-center gap-2.5 px-3.5 sm:px-4 py-2"
+                      >
+                        <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-zinc-300 truncate">
+                          <span
+                            className={`size-1.5 rounded-full shrink-0 ${
+                              isMapped
+                                ? "bg-emerald-500"
+                                : f.required
+                                ? "bg-rose-500"
+                                : "bg-slate-300 dark:bg-zinc-700"
+                            }`}
+                          />
+                          <span className="truncate">{f.label}</span>
+                          {f.required && <span className="text-rose-500 shrink-0">*</span>}
+                        </label>
+                        <Select
+                          value={mapping[f.key]}
+                          onValueChange={(val) =>
+                            setMapping((prev) => ({ ...prev, [f.key]: val }))
+                          }
+                        >
+                          <SelectTrigger
+                            className={`h-8 text-xs rounded-md ${
+                              isMapped
+                                ? "bg-primary/[0.04] border-primary/30 text-slate-900 dark:text-zinc-100 font-medium"
+                                : "bg-slate-50/70 dark:bg-zinc-950/50 text-slate-500"
+                            }`}
+                          >
+                            <SelectValue placeholder="Skip" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__" className="text-xs text-slate-400">
+                              — Skip —
+                            </SelectItem>
+                            {headers.map((h) => (
+                              <SelectItem key={h} value={h} className="text-xs">
+                                {h}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Preview */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-bold uppercase tracking-wider text-slate-400">
-                    Preview ({validLeads.length} ready
-                    {skippedCount > 0 ? `, ${skippedCount} missing phone` : ""})
+              <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Preview
                   </span>
+                  <div className="flex items-center gap-1.5 text-[11px]">
+                    <span className="px-2 py-0.5 rounded-sm bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800 font-semibold">
+                      {validLeads.length} ready
+                    </span>
+                    {skippedCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-sm bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800 font-medium">
+                        {skippedCount} skipped
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 overflow-x-auto">
+                <div className="overflow-x-auto">
                   <table className="w-full text-left text-[11px]">
-                    <thead className="bg-slate-50 dark:bg-zinc-900 border-b border-slate-200/80 dark:border-zinc-800 text-slate-500">
+                    <thead className="bg-slate-50/80 dark:bg-zinc-900 border-b border-slate-100 dark:border-zinc-800 text-slate-500">
                       <tr>
-                        <th className="py-1.5 px-2.5 font-semibold">Restaurant</th>
-                        <th className="py-1.5 px-2.5 font-semibold">Phone</th>
-                        <th className="py-1.5 px-2.5 font-semibold">City</th>
-                        <th className="py-1.5 px-2.5 font-semibold">Source</th>
+                        <th className="py-2 px-3 font-semibold">Restaurant</th>
+                        <th className="py-2 px-3 font-semibold">Phone</th>
+                        <th className="py-2 px-3 font-semibold">City</th>
+                        <th className="py-2 px-3 font-semibold">Source</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                       {validLeads.slice(0, 5).map((l, idx) => (
                         <tr key={idx}>
-                          <td className="py-1.5 px-2.5 font-medium text-slate-800 dark:text-zinc-200 truncate max-w-[140px]">
+                          <td className="py-2 px-3 font-medium text-slate-800 dark:text-zinc-200 truncate max-w-[140px]">
                             {l.restaurantName}
                           </td>
-                          <td className="py-1.5 px-2.5 tabular-nums text-slate-600 dark:text-zinc-300">
+                          <td className="py-2 px-3 tabular-nums text-slate-600 dark:text-zinc-300 whitespace-nowrap">
                             {l.phone}
                           </td>
-                          <td className="py-1.5 px-2.5 text-slate-500 truncate max-w-[90px]">
+                          <td className="py-2 px-3 text-slate-500 truncate max-w-[90px]">
                             {l.city}
                           </td>
-                          <td className="py-1.5 px-2.5 text-slate-500">
+                          <td className="py-2 px-3 text-slate-500 whitespace-nowrap">
                             {SOURCE_LABELS[l.source || "whatsapp"]}
                           </td>
                         </tr>
@@ -594,7 +662,7 @@ export function ImportLeadsSheet({
                         <tr>
                           <td
                             colSpan={4}
-                            className="py-4 text-center text-slate-400"
+                            className="py-5 text-center text-slate-400"
                           >
                             Map the Phone Number column to preview leads.
                           </td>
@@ -609,14 +677,14 @@ export function ImportLeadsSheet({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-end gap-2 bg-slate-50/50 dark:bg-zinc-950/30">
+        <div className="px-4 sm:px-5 py-4 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-end gap-2.5 bg-white dark:bg-zinc-900">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => onOpenChange(false)}
             disabled={isImporting}
-            className="h-8 px-3 text-xs rounded-md cursor-pointer"
+            className="h-11 sm:h-10 flex-1 sm:flex-initial px-5 text-xs font-semibold rounded-md cursor-pointer"
           >
             Cancel
           </Button>
@@ -625,7 +693,7 @@ export function ImportLeadsSheet({
             size="sm"
             onClick={handleImport}
             disabled={validLeads.length === 0 || isImporting}
-            className="h-8 px-4 gap-1.5 text-xs font-semibold rounded-md bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
+            className="h-11 sm:h-10 flex-1 sm:flex-initial px-5 gap-2 text-xs font-semibold rounded-md bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs cursor-pointer"
           >
             {isImporting ? (
               <>

@@ -114,12 +114,12 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
           className="block w-full rounded-none overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-primary group/logo cursor-pointer"
         >
           {/* Wide Brand Banner (Expanded Sidebar) */}
-          <div className="w-full h-[78px] px-3 py-1.5 overflow-hidden bg-[#ca614e] flex items-center justify-center group-data-[collapsible=icon]:hidden">
+          <div className="w-full h-[78px] overflow-hidden bg-[#cb604e] flex items-center justify-center group-data-[collapsible=icon]:hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/leadio-sidebar-banner.jpg"
               alt="Leadio - WhatsApp Leads, Straight to Sheets."
-              className="w-full h-full object-contain object-center group-hover/logo:scale-[1.02] transition-transform"
+              className="w-[168px] h-[168px] shrink-0 object-contain object-center group-hover/logo:scale-[1.03] transition-transform"
             />
           </div>
 

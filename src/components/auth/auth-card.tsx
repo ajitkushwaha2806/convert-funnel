@@ -182,7 +182,16 @@ function AuthHeroSlider() {
             <div className="pointer-events-none absolute -top-16 -right-12 size-44 rounded-full bg-primary/10 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-16 -left-12 size-44 rounded-full bg-orange-300/15 blur-3xl" />
 
-            <span className="relative mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+            <div className="relative mb-2.5 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.png"
+                alt="Leadio"
+                className="h-10 w-10 rounded-md object-cover shadow-xs"
+              />
+            </div>
+
+            <span className="relative mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
               <span className="size-1.5 rounded-full bg-primary" />
               {slide.badge}
             </span>

@@ -204,12 +204,10 @@ export const STATUS_CONFIG: Record<LeadStatus, StatusMeta> = {
 };
 
 export const NOT_INTERESTED_REASONS = [
-  "Price too high / Budget issue",
-  "Already has FSSAI / Already on Swiggy & Zomato",
-  "Restaurant opening postponed / Delayed launch",
+  "Already kaam karwa liya hai",
+  "Bad experience with our service",
   "Doing internally / Self onboarding",
   "Opted for a competitor agency",
-  "Not responding / Invalid contact",
   "Other",
 ] as const;
 

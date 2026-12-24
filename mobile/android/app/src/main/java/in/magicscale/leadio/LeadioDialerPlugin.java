@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.CallLog;
 import android.provider.MediaStore;
 import android.provider.Settings;
@@ -77,6 +78,98 @@ public class LeadioDialerPlugin extends Plugin {
     private void permissionsCallback(PluginCall call) {
         JSObject ret = new JSObject();
         ret.put("granted", hasDialerPermissions());
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getPermissionStatus(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("callPhone", false);
+            ret.put("phoneState", false);
+            ret.put("callLog", false);
+            ret.put("mediaAudio", false);
+            ret.put("overlay", false);
+            ret.put("battery", false);
+            call.resolve(ret);
+            return;
+        }
+        boolean callOk = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
+        boolean stateOk = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
+        boolean logOk = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
+        String audioPerm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            ? Manifest.permission.READ_MEDIA_AUDIO
+            : Manifest.permission.READ_EXTERNAL_STORAGE;
+        boolean audioOk = ContextCompat.checkSelfPermission(ctx, audioPerm) == PackageManager.PERMISSION_GRANTED;
+        boolean overlayOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(ctx);
+        boolean batteryOk = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+        }
+
+        ret.put("callPhone", callOk);
+        ret.put("phoneState", stateOk);
+        ret.put("callLog", logOk);
+        ret.put("mediaAudio", audioOk);
+        ret.put("overlay", overlayOk);
+        ret.put("battery", batteryOk);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestSinglePermission(PluginCall call) {
+        String alias = call.getString("alias", "");
+        if ("mediaAudio".equals(alias) && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            alias = "storage";
+        }
+        if (alias.isEmpty()) {
+            call.reject("alias is required");
+            return;
+        }
+        requestPermissionForAliases(new String[] { alias }, call, "singlePermissionCallback");
+    }
+
+    @PermissionCallback
+    private void singlePermissionCallback(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("granted", hasDialerPermissions());
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openAppInfoSettings(PluginCall call) {
+        try {
+            Intent appIntent = new Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getContext().getPackageName())
+            );
+            appIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(appIntent);
+        } catch (Exception ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Intent intent = new Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getContext().getPackageName())
+                );
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
+            }
+        } catch (Exception e) {
+            openAppInfoSettings(call);
+            return;
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
         call.resolve(ret);
     }
 

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
 import { OrganisationProvider } from "@/contexts/organisation-context";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { SplashScreen } from "@/components/splash-screen";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -88,6 +89,7 @@ export default function RootLayout({
         />
       </head>
       <body className={`${poppins.className} font-sans antialiased`} suppressHydrationWarning>
+        <SplashScreen />
         <ThemeProvider>
           <OrganisationProvider>{children}</OrganisationProvider>
         </ThemeProvider>

@@ -31,8 +31,15 @@ function NotInterestedForm({
     lead.notInterestedReason || NOT_INTERESTED_REASONS[0]
   );
   const [notes, setNotes] = useState<string>(lead.notInterestedNotes || "");
+  const [error, setError] = useState<string>("");
+
+  const isOther = reason === "Other";
 
   const handleSave = () => {
+    if (isOther && !notes.trim()) {
+      setError("Please enter a detailed answer when selecting Other.");
+      return;
+    }
     onConfirm({
       status: "not_interested",
       notInterestedReason: reason,
@@ -48,21 +55,29 @@ function NotInterestedForm({
         <DialogTitle className="sr-only">Mark as Not Interested</DialogTitle>
 
         {/* Primary Reason Radio Buttons */}
-        <div className="space-y-2 pr-6">
+        <div className="space-y-2">
           <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Primary Reason
           </label>
-          <div className="grid grid-cols-1 gap-1.5" role="radiogroup" aria-label="Primary Reason">
-            {NOT_INTERESTED_REASONS.map((r) => {
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Primary Reason">
+            {NOT_INTERESTED_REASONS.map((r, idx) => {
               const isSelected = reason === r;
+              const isLastOdd =
+                idx === NOT_INTERESTED_REASONS.length - 1 &&
+                NOT_INTERESTED_REASONS.length % 2 === 1;
               return (
                 <button
                   key={r}
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
-                  onClick={() => setReason(r)}
-                  className={`flex items-center justify-between gap-2.5 text-left text-xs px-3 py-2.5 rounded-md border font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                  onClick={() => {
+                    setReason(r);
+                    setError("");
+                  }}
+                  className={`flex items-center justify-between gap-2 text-left text-xs px-3 py-2.5 rounded-md border font-medium transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+                    isLastOdd ? "col-span-2" : ""
+                  } ${
                     isSelected
                       ? "bg-primary/10 border-primary/50 text-primary font-semibold shadow-2xs"
                       : "bg-white dark:bg-zinc-900 border-slate-200/90 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800/60"
@@ -88,17 +103,34 @@ function NotInterestedForm({
         <div className="space-y-1.5">
           <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Detailed Answer
+            {isOther && <span className="text-rose-500 ml-0.5">*</span>}
           </label>
           <div className="relative">
             <MessageSquare className="absolute left-3 top-3 h-3.5 w-3.5 text-slate-400" />
             <textarea
               rows={3}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Write detailed answer or client feedback..."
-              className="w-full rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 pl-9 pr-3 py-2.5 text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none"
+              onChange={(e) => {
+                setNotes(e.target.value);
+                if (error) setError("");
+              }}
+              placeholder={
+                isOther
+                  ? "Please describe the reason (required)..."
+                  : "Write detailed answer or client feedback..."
+              }
+              className={`w-full rounded-md border bg-white dark:bg-zinc-900 pl-9 pr-3 py-2.5 text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 resize-none ${
+                error
+                  ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                  : "border-slate-200 dark:border-zinc-700 focus:ring-primary/20 focus:border-primary"
+              }`}
             />
           </div>
+          {error && (
+            <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+              {error}
+            </p>
+          )}
         </div>
       </div>
 

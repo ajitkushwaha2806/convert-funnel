@@ -10,8 +10,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { DEFAULT_COLUMNS, QUICK_STATUS_TABS, formatINR } from "./constants/lead-table.constants";
-import { CalendarDays, CheckCircle2, MapPin, MessagesSquare, PhoneCall, Users } from "lucide-react";
+import { DEFAULT_COLUMNS, QUICK_STATUS_TABS, SERVICES_CONFIG, formatINR } from "./constants/lead-table.constants";
+import { CalendarDays, Check, CheckCircle2, Copy, MapPin, MessagesSquare, PhoneCall, Users } from "lucide-react";
 import { useLeadTable } from "./hooks/use-lead-table";
 import { LeadTableHeaderCell } from "./components/lead-table-header-cell";
 import {
@@ -106,6 +106,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const [isInDiscussionModalOpen, setIsInDiscussionModalOpen] = useState(false);
   const [activeHistoryLead, setActiveHistoryLead] = useState<Lead | null>(null);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [copiedLeadId, setCopiedLeadId] = useState<string | null>(null);
   const [activeEditLead, setActiveEditLead] = useState<Lead | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [activeDetailLead, setActiveDetailLead] = useState<Lead | null>(null);
@@ -675,18 +676,30 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
             <div className="p-2.5 space-y-2.5 bg-slate-50/40 dark:bg-zinc-950/40">
               {data.map((lead) => {
                 const isSelected = selectedIds.has(lead.id);
+                const showOwnerSub =
+                  lead.name &&
+                  lead.name.trim().toLowerCase() !==
+                    lead.restaurantName.trim().toLowerCase();
+                const showCity =
+                  lead.city && lead.city.trim().toLowerCase() !== "unspecified";
+                const sourceLabel =
+                  lead.adSource?.trim() ||
+                  (lead.source === "other"
+                    ? "Manual"
+                    : lead.source.charAt(0).toUpperCase() + lead.source.slice(1));
+
                 return (
                   <div
                     key={lead.id}
                     onClick={() => handleRowClick(lead)}
-                    className={`rounded-md border p-3.5 bg-white dark:bg-zinc-900 shadow-2xs transition-all active:scale-[0.99] cursor-pointer space-y-2.5 ${
+                    className={`rounded-md border p-3.5 bg-white dark:bg-zinc-900 shadow-2xs transition-all active:scale-[0.99] cursor-pointer space-y-3 ${
                       isSelected
-                        ? "border-primary/50 bg-primary/[0.02]"
+                        ? "border-primary/60 bg-primary/[0.02]"
                         : "border-slate-200/80 dark:border-zinc-800"
                     }`}
                   >
-                    {/* Card Top: Checkbox + Restaurant & Owner + Actions */}
-                    <div className="flex items-start justify-between gap-2">
+                    {/* Card Top: Checkbox + Title/Subtitle + Actions */}
+                    <div className="flex items-start justify-between gap-2.5">
                       <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         <div
                           className="pt-0.5 shrink-0"
@@ -699,23 +712,25 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
+                          <div className="text-[15px] font-bold text-slate-900 dark:text-zinc-100 truncate leading-tight">
                             {lead.restaurantName}
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 truncate">
-                            <span className="truncate font-medium text-slate-600 dark:text-zinc-300">
-                              {lead.name}
-                            </span>
-                            {lead.city && (
-                              <>
-                                <span>•</span>
+                          {(showOwnerSub || showCity) && (
+                            <div className="flex items-center gap-1.5 text-[11.5px] text-slate-500 mt-1 truncate">
+                              {showOwnerSub && (
+                                <span className="truncate font-medium text-slate-600 dark:text-zinc-300">
+                                  {lead.name}
+                                </span>
+                              )}
+                              {showOwnerSub && showCity && <span>•</span>}
+                              {showCity && (
                                 <span className="inline-flex items-center gap-0.5 truncate">
-                                  <MapPin className="h-2.5 w-2.5 shrink-0 text-slate-400" />
+                                  <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
                                   {lead.city}
                                 </span>
-                              </>
-                            )}
-                          </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -729,68 +744,120 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                       )}
                     </div>
 
-                    {/* Phone & Services & Admin Source */}
-                    <div className="flex flex-wrap items-center gap-1.5 pl-6">
-                      {lead.phone && (
-                        <>
+                    {/* Phone & Quick Call Bar: [ Phone ] [ Call ] */}
+                    {lead.phone && (
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0 h-10 px-3 rounded-md bg-slate-50/90 dark:bg-zinc-950/60 border border-slate-200/80 dark:border-zinc-800 flex items-center justify-between gap-2">
                           <a
                             href={`tel:${lead.phone.replace(/\s+/g, "")}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-semibold border border-primary/20"
+                            className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-800 dark:text-zinc-200 tabular-nums truncate min-w-0"
                           >
-                            <PhoneCall className="h-2.5 w-2.5" />
-                            <span>{lead.phone}</span>
+                            <PhoneCall className="h-3.5 w-3.5 text-primary shrink-0" />
+                            <span className="truncate">{lead.phone}</span>
                           </a>
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleDialLead(lead);
+                              navigator.clipboard?.writeText(lead.phone);
+                              setCopiedLeadId(lead.id);
+                              setTimeout(() => {
+                                setCopiedLeadId((prev) => (prev === lead.id ? null : prev));
+                              }, 1500);
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-[11px] font-semibold cursor-pointer"
+                            title="Copy phone number"
+                            className="p-1.5 -mr-1 rounded-sm text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition-colors shrink-0 cursor-pointer"
                           >
-                            <PhoneCall className="h-2.5 w-2.5" />
-                            <span>Dial</span>
+                            {copiedLeadId === lead.id ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
                           </button>
-                        </>
-                      )}
-                      {isAdmin && (
-                        <LeadSourceCell
-                          source={lead.source}
-                          adSource={lead.adSource}
-                          sourceAccount={lead.sourceAccount}
-                        />
-                      )}
-                      {lead.services && lead.services.length > 0 && (
-                        <div
-                          className="flex flex-wrap items-center gap-1"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <LeadServicesCell services={lead.services} />
                         </div>
-                      )}
-                    </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDialLead(lead);
+                          }}
+                          className="h-10 px-4 rounded-md bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 shadow-2xs cursor-pointer transition-colors"
+                        >
+                          <PhoneCall className="h-3.5 w-3.5" />
+                          <span>Call</span>
+                        </button>
+                      </div>
+                    )}
 
-                    {/* Deal / Payment summary (when present) */}
-                    {(lead.dealAmount > 0 || lead.status === "converted") && (
-                      <div className="ml-6 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/50 text-[11px]">
-                        <span className="font-semibold text-emerald-900 dark:text-emerald-200">
-                          Deal: {formatINR(lead.dealAmount)}
-                        </span>
-                        <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                          Rec: {formatINR(lead.receivedAmount)}
-                        </span>
-                        {lead.pendingAmount > 0 && (
-                          <span className="text-amber-700 dark:text-amber-400 font-semibold">
-                            Due: {formatINR(lead.pendingAmount)}
+                    {/* Single Horizontal Wrapping Tags Row: Source + Services */}
+                    {(isAdmin || (lead.services && lead.services.length > 0)) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {isAdmin && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[11px] font-medium border border-slate-200/70 dark:border-zinc-700">
+                            {sourceLabel}
+                          </span>
+                        )}
+                        {(lead.services || []).slice(0, 3).map((s) => {
+                          const cfg = SERVICES_CONFIG[s];
+                          if (!cfg) return null;
+                          return (
+                            <span
+                              key={s}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium border ${cfg.color}`}
+                            >
+                              {cfg.short || cfg.label}
+                            </span>
+                          );
+                        })}
+                        {(lead.services || []).length > 3 && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-slate-50 dark:bg-zinc-800 text-slate-500 text-[11px] font-semibold border border-slate-200/70 dark:border-zinc-700">
+                            +{lead.services.length - 3}
                           </span>
                         )}
                       </div>
                     )}
 
+                    {/* Latest Remark Snippet */}
+                    {lead.notes && lead.notes.trim() && (
+                      <p className="text-[11.5px] text-slate-600 dark:text-zinc-400 bg-slate-50/70 dark:bg-zinc-950/40 rounded-sm px-2.5 py-1.5 border border-slate-100 dark:border-zinc-800 line-clamp-2 leading-relaxed">
+                        {lead.notes}
+                      </p>
+                    )}
+
+                    {/* Deal / Payment 3-Column Mini-Grid */}
+                    {(lead.dealAmount > 0 || lead.status === "converted") && (
+                      <div className="grid grid-cols-3 divide-x divide-emerald-200/60 dark:divide-emerald-900/50 rounded-md bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/50 py-2 px-1 text-center">
+                        <div>
+                          <div className="text-[10px] font-medium uppercase tracking-wider text-emerald-700/80 dark:text-emerald-400/80">
+                            Deal
+                          </div>
+                          <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200 tabular-nums mt-0.5">
+                            {formatINR(lead.dealAmount)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-medium uppercase tracking-wider text-emerald-700/80 dark:text-emerald-400/80">
+                            Paid
+                          </div>
+                          <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
+                            {formatINR(lead.receivedAmount)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-medium uppercase tracking-wider text-amber-700/80 dark:text-amber-400/80">
+                            Due
+                          </div>
+                          <div className="text-xs font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
+                            {formatINR(lead.pendingAmount)}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Bottom Controls: Status + Assign */}
                     <div
-                      className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800 pl-6"
+                      className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-zinc-800"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <LeadStatusCell

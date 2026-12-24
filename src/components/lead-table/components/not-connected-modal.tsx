@@ -8,9 +8,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FloatingField } from "@/components/ui/floating-field";
-import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
 import { Lead } from "@/types/lead";
-import { Clock, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 
 interface NotConnectedModalProps {
   lead: Lead | null;
@@ -29,7 +28,6 @@ const QUICK_REASONS = [
 ];
 
 function NotConnectedForm({
-  lead,
   onClose,
   onConfirm,
 }: {
@@ -37,67 +35,16 @@ function NotConnectedForm({
   onClose: () => void;
   onConfirm: (updates: Partial<Lead>) => void;
 }) {
-  const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-    now.getDate()
-  ).padStart(2, "0")}`;
-
-  const [date, setDate] = useState<string>(todayStr);
-  const [time, setTime] = useState<string>("17:00");
   const [selectedReason, setSelectedReason] = useState<string>("Ringing / No Answer");
   const [note, setNote] = useState<string>("");
 
-  const setQuickTime = (type: "1h" | "today5pm" | "today7pm" | "tom11am" | "tom4pm") => {
-    const current = new Date();
-    if (type === "1h") {
-      current.setHours(current.getHours() + 1);
-      const dStr = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, "0")}-${String(
-        current.getDate()
-      ).padStart(2, "0")}`;
-      const tStr = `${String(current.getHours()).padStart(2, "0")}:00`;
-      setDate(dStr);
-      setTime(tStr);
-    } else if (type === "today5pm") {
-      setDate(todayStr);
-      setTime("17:00");
-    } else if (type === "today7pm") {
-      setDate(todayStr);
-      setTime("19:00");
-    } else if (type === "tom11am") {
-      const tom = new Date(current);
-      tom.setDate(tom.getDate() + 1);
-      const dStr = `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, "0")}-${String(
-        tom.getDate()
-      ).padStart(2, "0")}`;
-      setDate(dStr);
-      setTime("11:00");
-    } else if (type === "tom4pm") {
-      const tom = new Date(current);
-      tom.setDate(tom.getDate() + 1);
-      const dStr = `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, "0")}-${String(
-        tom.getDate()
-      ).padStart(2, "0")}`;
-      setDate(dStr);
-      setTime("16:00");
-    }
-  };
-
   const handleSave = () => {
-    let combinedIso: string | undefined = undefined;
-    if (date) {
-      const [year, month, day] = date.split("-").map(Number);
-      const [hours, minutes] = (time || "17:00").split(":").map(Number);
-      const scheduledDate = new Date(year, month - 1, day, hours, minutes, 0, 0);
-      combinedIso = scheduledDate.toISOString();
-    }
-
     const fullNote = note.trim()
       ? `${selectedReason}: ${note.trim()}`
       : selectedReason;
 
     onConfirm({
       status: "not_connected",
-      paymentDueDate: combinedIso,
       notes: fullNote,
     });
     onClose();
@@ -146,70 +93,10 @@ function NotConnectedForm({
           </div>
         </div>
 
-        {/* Follow-up Date and Time Pickers */}
-        <div className="space-y-3 rounded-md border border-slate-200/80 bg-slate-50/60 p-3.5 dark:bg-zinc-900/50 dark:border-zinc-800">
-          <span className="text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
-            <Clock className="h-3.5 w-3.5 text-primary" />
-            <span>Callback Follow-up Schedule</span>
-          </span>
-
-          {/* Quick preset time chips (single 4-column row) */}
-          <div className="grid grid-cols-4 gap-1.5">
-            {[
-              { id: "1h" as const, label: "In 1 Hr", matchDate: "", matchTime: "" },
-              { id: "today5pm" as const, label: "Today 5 PM", matchDate: todayStr, matchTime: "17:00" },
-              { id: "today7pm" as const, label: "Today 7 PM", matchDate: todayStr, matchTime: "19:00" },
-              { id: "tom11am" as const, label: "Tom 11 AM", matchDate: "", matchTime: "11:00" },
-            ].map((preset) => {
-              const isPresetActive =
-                preset.matchDate
-                  ? date === preset.matchDate && time === preset.matchTime
-                  : preset.id === "tom11am" && date !== todayStr && time === "11:00";
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setQuickTime(preset.id)}
-                  className={`text-[11px] py-1.5 px-1 rounded-md border font-semibold cursor-pointer transition-all text-center whitespace-nowrap focus:outline-none ${
-                    isPresetActive
-                      ? "bg-primary/10 text-primary border-primary/40 shadow-2xs"
-                      : "border-slate-200/90 bg-white hover:border-primary/40 hover:text-primary text-slate-700 dark:bg-zinc-900 dark:border-zinc-700 dark:text-zinc-300"
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 pt-1">
-            <div>
-              <label className="text-[10.5px] uppercase font-bold text-slate-400 block mb-1">
-                Follow-up Date
-              </label>
-              <DatePicker
-                value={date}
-                onChange={setDate}
-                placeholder="Pick callback date"
-              />
-            </div>
-
-            <div>
-              <label className="text-[10.5px] uppercase font-bold text-slate-400 block mb-1">
-                Follow-up Time
-              </label>
-              <TimePicker
-                value={time}
-                onChange={setTime}
-              />
-            </div>
-          </div>
-        </div>
-
         {/* Optional Notes */}
         <FloatingField
-          label="Follow-up Note (Optional)"
-          placeholder="e.g. In meeting, ping after 5 PM"
+          label="Note (Optional)"
+          placeholder="e.g. In meeting, try again later"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           icon={MessageSquare}
@@ -230,7 +117,7 @@ function NotConnectedForm({
           onClick={handleSave}
           className="h-10 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer rounded-md"
         >
-          Save Callback
+          Save Status
         </Button>
       </div>
     </div>

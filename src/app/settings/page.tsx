@@ -1,21 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { WorkspaceShell } from "@/components/sidebar/workspace-shell";
-import { Button } from "@/components/ui/button";
 import {
+  NativePermissionStatus,
   SimCardInfo,
+  getNativePermissionStatus,
   getNativeSimCards,
   isNativeCapacitorDialer,
+  openNativeAppInfoSettings,
   openNativeBackgroundSettings,
+  openNativeBatterySettings,
   requestNativeDialerPermissions,
+  requestSingleNativePermission,
   setNativePreferredSim,
   syncNativeBackgroundDialer,
 } from "@/lib/capacitor-dialer";
 import {
+  BatteryCharging,
+  Check,
   CheckCircle2,
+  ChevronRight,
+  ExternalLink,
+  Eye,
+  FileAudio,
+  History,
+  Layers,
+  Phone,
   PhoneCall,
-  Settings2,
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
@@ -25,6 +37,7 @@ export default function SettingsPage() {
   const [autoAcceptCall, setAutoAcceptCall] = useState(false);
   const [preferredSimSlot, setPreferredSimSlot] = useState<number>(-1);
   const [simCards, setSimCards] = useState<SimCardInfo[]>([]);
+  const [permStatus, setPermStatus] = useState<NativePermissionStatus | null>(null);
   const [dialerToken, setDialerToken] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -32,11 +45,19 @@ export default function SettingsPage() {
   const [isNativeApp, setIsNativeApp] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
 
+  const refreshPermissions = useCallback(async () => {
+    if (!isNativeCapacitorDialer()) return;
+    const status = await getNativePermissionStatus();
+    if (status) setPermStatus(status);
+    const sims = await getNativeSimCards();
+    if (sims.length > 0) setSimCards(sims);
+  }, []);
+
   useEffect(() => {
     const native = isNativeCapacitorDialer();
     setIsNativeApp(native);
     if (native) {
-      getNativeSimCards().then(setSimCards);
+      refreshPermissions();
     }
     fetch("/api/settings", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -50,7 +71,19 @@ export default function SettingsPage() {
         }
       })
       .finally(() => setIsLoading(false));
-  }, []);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        refreshPermissions();
+      }
+    };
+    window.addEventListener("focus", refreshPermissions);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", refreshPermissions);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [refreshPermissions]);
 
   const handleToggleAutoAccept = async (nextVal: boolean) => {
     setAutoAcceptCall(nextVal);
@@ -66,6 +99,7 @@ export default function SettingsPage() {
         if (isNativeApp && dialerToken) {
           if (nextVal) {
             await requestNativeDialerPermissions();
+            await refreshPermissions();
           }
           await syncNativeBackgroundDialer({
             enabled: nextVal,
@@ -75,11 +109,7 @@ export default function SettingsPage() {
             preferredSimSlot,
           });
         }
-        setSavedMsg(
-          nextVal
-            ? "Auto-Accept Call enabled"
-            : "Auto-Accept Call disabled"
-        );
+        setSavedMsg(nextVal ? "Auto-accept enabled" : "Auto-accept disabled");
       }
     } finally {
       setIsSaving(false);
@@ -109,63 +139,140 @@ export default function SettingsPage() {
         }
       }
       setSavedMsg(
-        slotIndex === -1
-          ? "Dialing SIM set to Ask Every Time"
-          : `Office SIM set to SIM ${slotIndex + 1}`
+        slotIndex === -1 ? "Ask every time" : `SIM ${slotIndex + 1} selected`
       );
     } finally {
       setIsSaving(false);
     }
   };
 
+  const handleRequestAll = async () => {
+    await requestNativeDialerPermissions();
+    await refreshPermissions();
+    setSavedMsg("Permissions checked");
+  };
+
+  const handleTapRuntimePerm = async (alias: string, granted?: boolean) => {
+    if (granted) return;
+    await requestSingleNativePermission(alias);
+    await refreshPermissions();
+  };
+
+  const simOptions = [
+    {
+      slotIndex: -1,
+      title: "Ask Every Time",
+      subtitle: "System prompt",
+    },
+    ...(simCards.length > 0
+      ? simCards.map((s) => ({
+          slotIndex: s.slotIndex,
+          title: `SIM ${s.slotIndex + 1}${s.carrierName ? ` · ${s.carrierName}` : ""}`,
+          subtitle: s.number || s.displayName || "Office SIM",
+        }))
+      : [
+          { slotIndex: 0, title: "SIM 1", subtitle: "Primary slot" },
+          { slotIndex: 1, title: "SIM 2", subtitle: "Secondary slot" },
+        ]),
+  ];
+
+  const permissionRows = [
+    {
+      key: "callPhone",
+      title: "Phone Calls",
+      subtitle: "Place calls directly from Leadio",
+      icon: PhoneCall,
+      granted: permStatus?.callPhone ?? false,
+      onTap: () => handleTapRuntimePerm("callPhone", permStatus?.callPhone),
+    },
+    {
+      key: "phoneState",
+      title: "SIM & Call State",
+      subtitle: "Detect ringing, pickup & SIM slots",
+      icon: Smartphone,
+      granted: permStatus?.phoneState ?? false,
+      onTap: () => handleTapRuntimePerm("phoneState", permStatus?.phoneState),
+    },
+    {
+      key: "callLog",
+      title: "Call History",
+      subtitle: "Read call duration after hangup",
+      icon: History,
+      granted: permStatus?.callLog ?? false,
+      onTap: () => handleTapRuntimePerm("callLog", permStatus?.callLog),
+    },
+    {
+      key: "mediaAudio",
+      title: "Call Recordings",
+      subtitle: "Access audio files to upload recordings",
+      icon: FileAudio,
+      granted: permStatus?.mediaAudio ?? false,
+      onTap: () => handleTapRuntimePerm("mediaAudio", permStatus?.mediaAudio),
+    },
+    {
+      key: "overlay",
+      title: "Display Over Other Apps",
+      subtitle: "Show incoming dial prompt in background",
+      icon: Layers,
+      granted: permStatus?.overlay ?? false,
+      onTap: () => openNativeBackgroundSettings(),
+    },
+    {
+      key: "battery",
+      title: "Unrestricted Battery",
+      subtitle: "Keep background listener alive",
+      icon: BatteryCharging,
+      granted: permStatus?.battery ?? false,
+      onTap: () => openNativeBatterySettings(),
+    },
+  ];
+
+  const missingCount = permStatus
+    ? permissionRows.filter((r) => !r.granted).length
+    : 0;
+
   return (
     <WorkspaceShell>
-      <div className="max-w-2xl space-y-4">
-        <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-zinc-800">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20">
-                <Settings2 className="size-4" />
-              </div>
-              <div>
-                <h1 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-                  Dialer Settings
-                </h1>
-                <p className="text-xs text-slate-500 dark:text-zinc-400">
-                  Control how laptop-triggered calls behave on your Android app.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowPreview(true)}
-                className="h-7 px-2.5 text-[11px] font-semibold rounded-md cursor-pointer"
-              >
-                Preview Call UI
-              </Button>
-              {savedMsg && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 className="size-3" />
-                  <span>{savedMsg}</span>
-                </span>
-              )}
-            </div>
+      <div className="w-full max-w-full min-w-0 bg-white dark:bg-zinc-950 rounded-sm border border-slate-200/80 dark:border-zinc-800 overflow-hidden">
+        {/* Top Mobile-App Header */}
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+          <div>
+            <h1 className="text-base font-bold text-slate-900 dark:text-zinc-100 tracking-tight">
+              Settings
+            </h1>
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+              Dialer &amp; app preferences
+            </p>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 p-4">
-            <div className="flex items-start gap-3">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800">
+          {savedMsg && (
+            <span className="inline-flex items-center gap-1 rounded-sm bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+              <CheckCircle2 className="size-3 shrink-0" />
+              <span>{savedMsg}</span>
+            </span>
+          )}
+        </div>
+
+        {/* Section: Dialer */}
+        <div className="px-4 pt-3.5 pb-1.5 bg-white dark:bg-zinc-950">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+            Dialer
+          </span>
+        </div>
+
+        <div className="divide-y divide-slate-100 dark:divide-zinc-800/80 bg-white dark:bg-zinc-950">
+          {/* Auto-Accept Calls */}
+          <div className="flex items-center justify-between gap-3 px-4 py-3.5 bg-white dark:bg-zinc-950">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
                 <PhoneCall className="size-4" />
               </div>
-              <div className="space-y-0.5">
-                <div className="text-xs font-bold text-slate-900 dark:text-zinc-100">
-                  Auto-Accept &amp; Dial Calls from Laptop
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold text-slate-900 dark:text-zinc-100">
+                  Auto-Accept Laptop Calls
                 </div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400">
-                  When enabled, clicking Dial on Phone from your laptop immediately places the call on your Android phone — even when the app is in the background.
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug mt-0.5">
+                  Dial immediately without tapping Accept
                 </p>
               </div>
             </div>
@@ -177,7 +284,7 @@ export default function SettingsPage() {
               disabled={isLoading || isSaving}
               onClick={() => handleToggleAutoAccept(!autoAcceptCall)}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
-                autoAcceptCall ? "bg-emerald-600" : "bg-slate-300 dark:bg-zinc-700"
+                autoAcceptCall ? "bg-primary" : "bg-slate-200 dark:bg-zinc-700"
               } ${isLoading || isSaving ? "opacity-60" : ""}`}
             >
               <span
@@ -188,37 +295,41 @@ export default function SettingsPage() {
             </button>
           </div>
 
-          {isNativeApp && (
-            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-zinc-100">
-                    Leadio Office SIM (Dialing SIM)
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400">
-                    All Leadio calls will dial directly from this SIM without affecting your personal dialer.
-                  </p>
-                </div>
+          {/* Preview Incoming Call UI Row */}
+          <button
+            type="button"
+            onClick={() => setShowPreview(true)}
+            className="w-full flex items-center justify-between gap-3 px-4 py-3.5 bg-white dark:bg-zinc-950 hover:bg-slate-50/80 dark:hover:bg-zinc-900/60 active:bg-slate-100/70 transition-colors text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
+                <Eye className="size-4" />
               </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold text-slate-900 dark:text-zinc-100">
+                  Preview Incoming Call Screen
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug mt-0.5">
+                  Test the mobile call prompt UI
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="size-4 text-slate-400 shrink-0" />
+          </button>
+        </div>
 
+        {/* Section: SIM Selection (Android App) */}
+        {isNativeApp && (
+          <>
+            <div className="px-4 pt-4 pb-1.5 border-t border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                Office Dialing SIM
+              </span>
+            </div>
+
+            <div className="px-4 pb-4 pt-1.5 bg-white dark:bg-zinc-950 space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {[
-                  {
-                    slotIndex: -1,
-                    title: "Ask Every Time",
-                    subtitle: "Phone default prompt",
-                  },
-                  ...(simCards.length > 0
-                    ? simCards.map((s) => ({
-                        slotIndex: s.slotIndex,
-                        title: `SIM ${s.slotIndex + 1}${s.carrierName ? ` • ${s.carrierName}` : ""}`,
-                        subtitle: s.number || s.displayName || "Office SIM",
-                      }))
-                    : [
-                        { slotIndex: 0, title: "SIM 1", subtitle: "Primary slot" },
-                        { slotIndex: 1, title: "SIM 2", subtitle: "Secondary slot" },
-                      ]),
-                ].map((opt) => {
+                {simOptions.map((opt) => {
                   const isSelected = preferredSimSlot === opt.slotIndex;
                   return (
                     <button
@@ -226,53 +337,128 @@ export default function SettingsPage() {
                       type="button"
                       disabled={isSaving}
                       onClick={() => handleSelectSim(opt.slotIndex)}
-                      className={`text-left rounded-md border p-2.5 transition-all cursor-pointer ${
+                      className={`text-left rounded-sm border p-3 transition-all cursor-pointer ${
                         isSelected
-                          ? "border-primary bg-primary/10 text-primary shadow-2xs"
-                          : "border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-slate-300 text-slate-700 dark:text-zinc-200"
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:bg-slate-50 dark:hover:bg-zinc-900 text-slate-700 dark:text-zinc-200"
                       }`}
                     >
-                      <div className="text-xs font-bold truncate">{opt.title}</div>
-                      <div className="text-[11px] opacity-80 truncate">{opt.subtitle}</div>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Phone className="size-3.5 shrink-0 opacity-80" />
+                          <span className="text-xs font-bold truncate">{opt.title}</span>
+                        </div>
+                        {isSelected && <Check className="size-3.5 shrink-0 text-primary" />}
+                      </div>
+                      <div className="text-[11px] opacity-75 truncate mt-0.5 pl-5">
+                        {opt.subtitle}
+                      </div>
                     </button>
                   );
                 })}
               </div>
             </div>
-          )}
 
-          {isNativeApp && (
-            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 p-4 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-zinc-100">
-                <Smartphone className="size-4 text-primary" />
-                <span>Android Background Calling Permissions</span>
+            {/* Section: Android Permissions Checklist */}
+            <div className="flex items-center justify-between px-4 pt-4 pb-2 border-t border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                  Mobile Permissions
+                </span>
+                {permStatus && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-sm text-[10px] font-semibold ${
+                      missingCount === 0
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                        : "bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                    }`}
+                  >
+                    {missingCount === 0 ? "All Allowed" : `${missingCount} Pending`}
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                To dial calls when Leadio is minimized or the screen is off, allow Phone, Call Log, Audio, and Display Over Other Apps / Battery Unrestricted.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
+
+              {missingCount > 0 && (
+                <button
                   type="button"
-                  size="sm"
-                  onClick={() => requestNativeDialerPermissions()}
-                  className="h-8 px-3 gap-1.5 text-xs font-semibold rounded-md bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
+                  onClick={handleRequestAll}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-primary text-primary-foreground text-[11px] font-semibold cursor-pointer hover:bg-primary/90 transition-colors"
                 >
-                  <ShieldCheck className="size-3.5" />
-                  <span>Grant Call Permissions</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openNativeBackgroundSettings()}
-                  className="h-8 px-3 gap-1.5 text-xs font-semibold rounded-md cursor-pointer"
-                >
-                  <span>Allow Background Calling</span>
-                </Button>
-              </div>
+                  <ShieldCheck className="size-3" />
+                  <span>Enable All</span>
+                </button>
+              )}
             </div>
-          )}
-        </div>
+
+            <div className="divide-y divide-slate-100 dark:divide-zinc-800/80 bg-white dark:bg-zinc-950">
+              {permissionRows.map((row) => {
+                const Icon = row.icon;
+                return (
+                  <button
+                    key={row.key}
+                    type="button"
+                    onClick={row.onTap}
+                    className="w-full flex items-center justify-between gap-3 px-4 py-3 bg-white dark:bg-zinc-950 hover:bg-slate-50/80 dark:hover:bg-zinc-900/60 active:bg-slate-100/70 transition-colors text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div
+                        className={`flex size-9 shrink-0 items-center justify-center rounded-sm ${
+                          row.granted
+                            ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"
+                            : "bg-primary/10 text-primary"
+                        }`}
+                      >
+                        <Icon className="size-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-semibold text-slate-900 dark:text-zinc-100">
+                          {row.title}
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug mt-0.5">
+                          {row.subtitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    {row.granted ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 text-[11px] font-semibold shrink-0">
+                        <Check className="size-3" />
+                        <span>Allowed</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-primary/10 text-primary border border-primary/25 text-[11px] font-semibold shrink-0">
+                        <span>Allow</span>
+                        <ChevronRight className="size-3" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              {/* Fallback: Open Android App Info Settings */}
+              <button
+                type="button"
+                onClick={() => openNativeAppInfoSettings()}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 bg-slate-50/50 dark:bg-zinc-900/30 hover:bg-slate-100/70 dark:hover:bg-zinc-900/60 transition-colors text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-slate-200/70 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
+                    <ExternalLink className="size-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-semibold text-slate-800 dark:text-zinc-200">
+                      Open Android App Permissions
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug mt-0.5">
+                      Use if a permission popup is blocked on your device
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="size-4 text-slate-400 shrink-0" />
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {showPreview && (

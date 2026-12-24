@@ -395,7 +395,7 @@ export function QuickLogTalkPopover({
           onClick={(e) => {
             e.stopPropagation();
           }}
-          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200/90 bg-white hover:bg-primary/10 hover:border-primary/40 text-slate-500 hover:text-primary transition-colors shadow-2xs cursor-pointer dark:bg-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-primary"
+          className="inline-flex h-9 w-9 md:h-6 md:w-6 shrink-0 items-center justify-center rounded-md border border-slate-200/90 bg-white hover:bg-primary/10 hover:border-primary/40 text-slate-500 hover:text-primary transition-colors shadow-2xs cursor-pointer dark:bg-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-primary"
           title="Log client talk / remark"
         >
           <Plus className="h-3.5 w-3.5" />
@@ -615,7 +615,7 @@ export function LeadStatusCell({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 h-6 rounded-md text-[11px] font-semibold border shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 min-w-max ${currentConfig.buttonClass}`}
+              className={`inline-flex items-center gap-1.5 px-3 md:px-2 py-1 md:py-0.5 h-9 md:h-6 rounded-md text-xs md:text-[11px] font-semibold border shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 min-w-max ${currentConfig.buttonClass}`}
             >
               <StatusSolidIcon status={lead.status} />
               <span className="whitespace-nowrap">
@@ -1171,7 +1171,7 @@ export function LeadAssignCell({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="flex items-center justify-between gap-1.5 h-7 min-w-[138px] max-w-[165px] w-full px-2 text-xs rounded-md border border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
+            className="flex items-center justify-between gap-1.5 h-9 md:h-7 min-w-[138px] max-w-[175px] w-full px-2.5 md:px-2 text-xs rounded-md border border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-1.5 min-w-0">
               {isUnassigned ? (
