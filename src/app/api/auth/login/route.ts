@@ -46,6 +46,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await OrganisationService.acceptInvitationsForUser({
+      email: user.email,
+      userId: user._id.toString(),
+      name: user.name,
+      inviteToken: body?.inviteToken ? String(body.inviteToken) : undefined,
+    });
+
     const token = await signSessionToken({
       userId: user._id.toString(),
       email: user.email,

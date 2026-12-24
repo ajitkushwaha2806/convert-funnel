@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { OrganisationModel, IOrganisationDocument } from "@/models/Organisation.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
+import { OrganizationInviteModel } from "@/models/OrganizationInvite.model";
 import { LeadModel } from "@/models/Lead.model";
 import { ChallengeModel } from "@/models/Challenge.model";
 import {
@@ -286,5 +287,71 @@ export class OrganisationService {
     }
 
     return { deleted: true };
+  }
+
+  /**
+   * Accept pending organisation invitations for a user upon sign-up or sign-in.
+   * Marks matching OrganizationInvite docs as "Accepted" and ensures an Active OrganizationMember exists.
+   */
+  static async acceptInvitationsForUser(params: {
+    email: string;
+    userId: string;
+    name?: string;
+    inviteToken?: string;
+  }): Promise<number> {
+    await connectDB();
+    const cleanEmail = params.email.trim().toLowerCase();
+    if (!cleanEmail) return 0;
+
+    const now = new Date();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const orConds: any[] = [{ email: cleanEmail }];
+    if (params.inviteToken && params.inviteToken.trim()) {
+      orConds.push({ token: params.inviteToken.trim() });
+    }
+
+    const pendingInvites = await OrganizationInviteModel.find({
+      status: "Pending",
+      expiresAt: { $gt: now },
+      $or: orConds,
+    });
+
+    let acceptedCount = 0;
+    for (const inv of pendingInvites) {
+      // If a token was passed for a different email, only accept if email matches
+      if (inv.email.toLowerCase() !== cleanEmail) continue;
+
+      const existingMember = await OrganizationMemberModel.findOne({
+        organisationId: inv.organisationId,
+        email: cleanEmail,
+      });
+
+      if (!existingMember) {
+        await OrganizationMemberModel.create({
+          organisationId: inv.organisationId,
+          userId: params.userId,
+          name: params.name?.trim() || cleanEmail.split("@")[0],
+          email: cleanEmail,
+          role: inv.role === "Admin" ? "Admin" : "Member",
+          status: "Active",
+          joinedAt: now,
+        });
+      } else {
+        existingMember.userId = params.userId;
+        if (params.name?.trim() && !existingMember.name) {
+          existingMember.name = params.name.trim();
+        }
+        if (existingMember.status !== "Active") {
+          existingMember.status = "Active";
+        }
+        await existingMember.save();
+      }
+
+      inv.status = "Accepted";
+      await inv.save();
+      acceptedCount++;
+    }
+
+    return acceptedCount;
   }
 }

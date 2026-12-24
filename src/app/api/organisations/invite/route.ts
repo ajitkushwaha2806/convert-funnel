@@ -8,6 +8,70 @@ import { getSessionFromCookies } from "@/lib/auth-session";
 import { OrganisationService } from "@/services/organisation.service";
 import { sendOrganizationInviteEmail } from "@/lib/mailer";
 
+export async function GET(request: NextRequest) {
+  try {
+    await connectDB();
+    const token = String(request.nextUrl.searchParams.get("token") || "").trim();
+    if (!token) {
+      return NextResponse.json(
+        { valid: false, status: "invalid", message: "Invitation token is missing." },
+        { status: 400 }
+      );
+    }
+
+    const invite = await OrganizationInviteModel.findOne({ token }).lean();
+    if (!invite) {
+      return NextResponse.json({
+        valid: false,
+        status: "revoked",
+        message: "This invitation was revoked or is no longer valid.",
+      });
+    }
+
+    const org = await OrganisationModel.findById(invite.organisationId)
+      .select("name")
+      .lean();
+    const organizationName = org?.name || "Leadio Organization";
+
+    if (invite.status === "Accepted") {
+      return NextResponse.json({
+        valid: false,
+        status: "accepted",
+        email: invite.email,
+        role: invite.role,
+        organizationName,
+        message: `This invitation to ${organizationName} has already been accepted. Please sign in.`,
+      });
+    }
+
+    if (invite.expiresAt && new Date(invite.expiresAt) < new Date()) {
+      return NextResponse.json({
+        valid: false,
+        status: "expired",
+        email: invite.email,
+        role: invite.role,
+        organizationName,
+        message: `This invitation to ${organizationName} has expired. Ask your admin for a new invite.`,
+      });
+    }
+
+    return NextResponse.json({
+      valid: true,
+      status: "pending",
+      email: invite.email,
+      role: invite.role,
+      organizationName,
+      invitedByName: invite.invitedByName || "Admin",
+    });
+  } catch (error) {
+    console.error("GET /api/organisations/invite error:", error);
+    return NextResponse.json(
+      { valid: false, status: "error", message: "Failed to verify invitation." },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     await connectDB();

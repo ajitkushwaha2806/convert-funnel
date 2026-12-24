@@ -257,6 +257,44 @@ export default function AuthCard({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const [inviteInfo, setInviteInfo] = useState<{
+    valid: boolean;
+    status: "pending" | "accepted" | "revoked" | "expired" | "invalid";
+    email?: string;
+    role?: string;
+    organizationName?: string;
+    invitedByName?: string;
+    message?: string;
+  } | null>(null);
+  const [isCheckingInvite, setIsCheckingInvite] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const tokenParam = params.get("invite")?.trim() || null;
+    const emailParam = params.get("email")?.trim() || "";
+    if (emailParam) {
+      setEmail((prev) => prev || emailParam);
+    }
+    if (!tokenParam) return;
+
+    setInviteToken(tokenParam);
+    setIsCheckingInvite(true);
+    fetch(`/api/organisations/invite?token=${encodeURIComponent(tokenParam)}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.status) {
+          setInviteInfo(data);
+          if (data.email) {
+            setEmail((prev) => prev || data.email);
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => setIsCheckingInvite(false));
+  }, []);
+
   useEffect(() => {
     if (resendTimer <= 0) return;
     const t = setTimeout(() => setResendTimer((s) => s - 1), 1000);
@@ -351,6 +389,7 @@ export default function AuthCard({
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
           password,
+          inviteToken: inviteToken || undefined,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -411,6 +450,16 @@ export default function AuthCard({
       return;
     }
 
+    if (
+      inviteInfo &&
+      (inviteInfo.status === "revoked" ||
+        inviteInfo.status === "expired" ||
+        inviteInfo.status === "invalid")
+    ) {
+      setErrorMsg(inviteInfo.message || "This invitation is no longer valid.");
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       const res = await fetch("/api/auth/otp/verify", {
@@ -422,6 +471,7 @@ export default function AuthCard({
           password,
           otp: otp.trim(),
           purpose: "REGISTER",
+          inviteToken: inviteToken || undefined,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -533,6 +583,42 @@ export default function AuthCard({
         {/* Main White Auth Sheet */}
         <div className="-mt-3 rounded-t-2xl sm:rounded-none sm:mt-0 bg-white dark:bg-zinc-900 px-5 pt-5 pb-4 sm:p-6 flex-1 flex flex-col space-y-4 relative z-10">
           <div className="space-y-4">
+            {isCheckingInvite && (
+              <div className="p-2.5 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-600 dark:text-zinc-300">
+                Checking invitation details...
+              </div>
+            )}
+
+            {inviteInfo && !isCheckingInvite && (
+              <div
+                className={`p-3 rounded-md border text-xs leading-relaxed ${
+                  inviteInfo.status === "pending"
+                    ? "bg-primary/10 border-primary/25 text-primary"
+                    : inviteInfo.status === "accepted"
+                    ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400"
+                    : "bg-rose-500/10 border-rose-500/25 text-rose-600 dark:text-rose-400"
+                }`}
+              >
+                {inviteInfo.status === "pending" ? (
+                  <p>
+                    You&apos;re invited to join{" "}
+                    <strong className="font-semibold">
+                      {inviteInfo.organizationName || "the organisation"}
+                    </strong>{" "}
+                    as <strong className="font-semibold">{inviteInfo.role || "Member"}</strong>
+                    {inviteInfo.invitedByName ? ` by ${inviteInfo.invitedByName}` : ""}.
+                  </p>
+                ) : (
+                  <p className="font-medium">
+                    {inviteInfo.message ||
+                      (inviteInfo.status === "accepted"
+                        ? "This invitation has already been accepted. Please sign in to continue."
+                        : "This invitation is invalid, expired, or has been revoked.")}
+                  </p>
+                )}
+              </div>
+            )}
+
             {errorMsg && (
               <div className="p-2.5 rounded-md bg-rose-500/10 border border-rose-500/25 text-xs font-medium text-rose-600 dark:text-rose-400">
                 {errorMsg}
