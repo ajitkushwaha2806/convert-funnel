@@ -52,6 +52,7 @@ import {
   Upload,
   User,
   UserCheck,
+  UserPlus,
   Users,
   UserX,
   X,
@@ -108,6 +109,7 @@ export function LeadTableActionButtons({
   onExport,
   onImport,
   onOpenDialer,
+  onOpenAssignNext,
 }: {
   visibleColumnIds: Set<string>;
   onToggleColumn: (id: string) => void;
@@ -118,9 +120,25 @@ export function LeadTableActionButtons({
   onExport?: (scope: "selected" | "current" | "all", format: "csv" | "json") => void;
   onImport?: () => void;
   onOpenDialer?: () => void;
+  onOpenAssignNext?: () => void;
 }) {
   return (
     <div className="flex items-center gap-1.5 shrink-0">
+      {/* Assign Next N Unassigned Leads (Admin only) */}
+      {isAdmin && onOpenAssignNext && (
+        <HoverTooltip label="Assign next N unassigned leads">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={onOpenAssignNext}
+            className="h-8 w-8 rounded-md border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-primary/5 hover:border-primary/40 cursor-pointer"
+            aria-label="Assign Next N Leads"
+          >
+            <UserPlus className="h-3.5 w-3.5 text-primary" />
+          </Button>
+        </HoverTooltip>
+      )}
       {/* Power Dialer */}
       {onOpenDialer && (
         <HoverTooltip label="Start Phone Dialer">

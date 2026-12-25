@@ -36,6 +36,7 @@ import {
 import { LeadTableActionButtons, LeadTableSearchAndService, LeadTableToolbar } from "./components/lead-table-toolbar";
 import { LeadTablePagination } from "./components/lead-table-pagination";
 import { ImportLeadsSheet } from "./components/import-leads-sheet";
+import { AssignNextModal } from "./components/assign-next-modal";
 import { PowerDialerSheet } from "./components/power-dialer-sheet";
 import { LeadTableEmpty } from "./components/lead-table-empty";
 import { LeadTableLoading } from "./components/lead-table-loading";
@@ -113,6 +114,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const [expandedMobileLeadId, setExpandedMobileLeadId] = useState<string | null>(null);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [mobileMemberQuery, setMobileMemberQuery] = useState("");
+  const [isAssignNextOpen, setIsAssignNextOpen] = useState(false);
   const [activeEditLead, setActiveEditLead] = useState<Lead | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [activeDetailLead, setActiveDetailLead] = useState<Lead | null>(null);
@@ -816,7 +818,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
               </div>
             )}
 
-            {/* Quick Utility Actions: Refresh | Import | Export */}
+            {/* Quick Utility Actions: Refresh | Import | Export | Assign N */}
             <div className="grid grid-cols-3 pt-3 border-t border-slate-100 dark:border-zinc-800 text-center">
               <button
                 type="button"
@@ -849,6 +851,19 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                 Export
               </button>
             </div>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileFilterOpen(false);
+                  setIsAssignNextOpen(true);
+                }}
+                className="w-full h-10 rounded-md border border-primary/30 bg-primary/5 text-primary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Users className="h-3.5 w-3.5" />
+                <span>Assign Next N Unassigned Leads</span>
+              </button>
+            )}
           </div>
 
           {/* Bottom Footer: Clear all | Apply filters (50% each) */}
@@ -908,6 +923,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
               setDialTargetLeadId(null);
               setIsDialerOpen(true);
             }}
+            onOpenAssignNext={isAdmin ? () => setIsAssignNextOpen(true) : undefined}
           />
           <DateStripBar
             selectedDate={selectedDate}
@@ -1359,6 +1375,26 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           isLoading={isLoading}
         />
       </div>
+
+      {/* Assign Next N Unassigned Leads Modal */}
+      {isAdmin && (
+        <AssignNextModal
+          open={isAssignNextOpen}
+          onOpenChange={setIsAssignNextOpen}
+          members={assignableMembers}
+          filters={{
+            organisationId: activeOrgId || undefined,
+            search: searchInput,
+            status: statusFilter,
+            service: serviceFilters.length > 0 ? serviceFilters.join(",") : "all",
+            source: sourceFilter,
+            selectedDate,
+          }}
+          onAssigned={() => {
+            refetch();
+          }}
+        />
+      )}
 
       {/* Converted Modal */}
       <ConvertedModal

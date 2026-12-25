@@ -203,6 +203,8 @@ export async function PATCH(request: NextRequest) {
     await connectDB();
     const body = await request.json();
     const ids: string[] = Array.isArray(body.ids) ? body.ids : [];
+    const assignNextCount = Number(body.assignNextCount || 0);
+    const filters = body.filters || {};
     const action: string | undefined = body.action;
     const assignedTo = body.assignedTo;
     const assignees: Array<{ id?: string; name: string; email?: string; initials?: string }> =
@@ -210,9 +212,9 @@ export async function PATCH(request: NextRequest) {
         ? body.assignees.filter((a: unknown) => a && typeof (a as { name?: unknown }).name === "string")
         : [];
 
-    if (ids.length === 0) {
+    if (ids.length === 0 && !(assignNextCount > 0)) {
       return NextResponse.json(
-        { error: "ids array is required" },
+        { error: "ids array or assignNextCount is required" },
         { status: 400, headers: corsHeaders }
       );
     }
@@ -228,9 +230,93 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const validObjectIds = ids
+    let validObjectIds = ids
       .filter((id) => mongoose.Types.ObjectId.isValid(id))
       .map((id) => new mongoose.Types.ObjectId(id));
+
+    if (validObjectIds.length === 0 && assignNextCount > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const conds: any[] = [
+        {
+          "assignedTo.email": { $in: [null, ""] },
+          "assignedTo.id": { $in: [null, ""] },
+        },
+      ];
+
+      const orgId = filters.organisationId || body.organisationId;
+      if (orgId) conds.push({ organisationId: orgId });
+      if (filters.status && filters.status !== "all") {
+        conds.push({ status: filters.status });
+      }
+      if (filters.source && filters.source !== "all") {
+        conds.push({ source: filters.source });
+      }
+      if (filters.service && filters.service !== "all") {
+        const svcList = String(filters.service)
+          .split(",")
+          .map((s: string) => s.trim())
+          .filter(Boolean);
+        if (svcList.length === 1) conds.push({ services: svcList[0] });
+        else if (svcList.length > 1) conds.push({ services: { $in: svcList } });
+      }
+      if (filters.search && String(filters.search).trim()) {
+        const escapedQ = String(filters.search)
+          .trim()
+          .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        conds.push({
+          $or: [
+            { restaurantName: { $regex: escapedQ, $options: "i" } },
+            { name: { $regex: escapedQ, $options: "i" } },
+            { phone: { $regex: escapedQ, $options: "i" } },
+            { city: { $regex: escapedQ, $options: "i" } },
+          ],
+        });
+      }
+      if (filters.selectedDate && filters.selectedDate !== "all") {
+        const now = new Date();
+        if (filters.selectedDate === "today") {
+          const s = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+          const e = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+          conds.push({ createdAt: { $gte: s, $lte: e } });
+        } else if (String(filters.selectedDate).includes("..")) {
+          const [sStr, eStr] = String(filters.selectedDate).split("..");
+          const [sy, sm, sd] = (sStr || "").split("-").map(Number);
+          const [ey, em, ed] = (eStr || "").split("-").map(Number);
+          if (sy && sm && sd && ey && em && ed) {
+            conds.push({
+              createdAt: {
+                $gte: new Date(sy, sm - 1, sd, 0, 0, 0, 0),
+                $lte: new Date(ey, em - 1, ed, 23, 59, 59, 999),
+              },
+            });
+          }
+        } else {
+          const [y, m, d] = String(filters.selectedDate).split("-").map(Number);
+          if (y && m && d) {
+            conds.push({
+              createdAt: {
+                $gte: new Date(y, m - 1, d, 0, 0, 0, 0),
+                $lte: new Date(y, m - 1, d, 23, 59, 59, 999),
+              },
+            });
+          }
+        }
+      }
+
+      const limit = Math.min(1000, Math.max(1, assignNextCount));
+      const matched = await LeadModel.find({ $and: conds })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .select("_id")
+        .lean();
+      validObjectIds = matched.map((m) => m._id as mongoose.Types.ObjectId);
+      if (validObjectIds.length === 0) {
+        return NextResponse.json(
+          { success: true, modifiedCount: 0 },
+          { headers: corsHeaders }
+        );
+      }
+    }
 
     if (validObjectIds.length === 0) {
       return NextResponse.json(
