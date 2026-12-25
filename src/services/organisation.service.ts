@@ -38,6 +38,7 @@ export class OrganisationService {
       website: d.website || "",
       address: d.address || "",
       isDefault: !!d.isDefault,
+      autoTriggerPaymentLinkOnDiscussion: !!d.autoTriggerPaymentLinkOnDiscussion,
       role,
       createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : new Date().toISOString(),
       updatedAt: d.updatedAt ? new Date(d.updatedAt).toISOString() : new Date().toISOString(),
@@ -255,6 +256,11 @@ export class OrganisationService {
     if (input.phone !== undefined) org.phone = input.phone.trim();
     if (input.website !== undefined) org.website = input.website.trim();
     if (input.address !== undefined) org.address = input.address.trim();
+    if (input.autoTriggerPaymentLinkOnDiscussion !== undefined) {
+      org.autoTriggerPaymentLinkOnDiscussion = Boolean(
+        input.autoTriggerPaymentLinkOnDiscussion
+      );
+    }
 
     await org.save();
     return this.mapDoc(org);

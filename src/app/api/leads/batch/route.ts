@@ -378,6 +378,15 @@ export async function PATCH(request: NextRequest) {
             $set: {
               status: "new",
               notes: "",
+              dealAmount: 0,
+              collectNowAmount: 0,
+              receivedAmount: 0,
+              pendingAmount: 0,
+              paymentStatus: "unpaid",
+              paymentLinkId: "",
+              paymentLinkUrl: "",
+              paymentLinkAmount: 0,
+              workDone: false,
               notInterestedReason: "",
               notInterestedNotes: "",
               trustIssueReason: "",
@@ -392,6 +401,9 @@ export async function PATCH(request: NextRequest) {
             $unset: {
               paymentDueDate: 1,
               assignedAt: 1,
+              paymentLinkStatus: 1,
+              paymentLinkSentAt: 1,
+              workDoneAt: 1,
             },
             $push: {
               history: {

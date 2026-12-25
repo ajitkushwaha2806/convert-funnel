@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { OrganisationService } from "@/services/organisation.service";
+import { getSessionFromCookies } from "@/lib/auth-session";
 
 /**
  * GET /api/organisations/[id]
@@ -31,9 +32,27 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await request.json();
+    const session = await getSessionFromCookies();
+    if (body.autoTriggerPaymentLinkOnDiscussion !== undefined) {
+      if (!session) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      const role = await OrganisationService.getUserRoleInOrganisation(
+        id,
+        session.userId,
+        session.email
+      );
+      if (role === "Member") {
+        return NextResponse.json(
+          { error: "Forbidden: Admin access required" },
+          { status: 403 }
+        );
+      }
+    }
     const updated = await OrganisationService.updateOrganisation(id, {
       name: body.name,
       logo: body.logo,
+      autoTriggerPaymentLinkOnDiscussion: body.autoTriggerPaymentLinkOnDiscussion,
     });
     if (!updated) {
       return NextResponse.json({ error: "Organisation not found" }, { status: 404 });

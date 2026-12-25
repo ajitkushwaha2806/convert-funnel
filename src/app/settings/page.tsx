@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { WorkspaceShell } from "@/components/sidebar/workspace-shell";
+import { useOrganisation } from "@/contexts/organisation-context";
 import {
   NativePermissionStatus,
   SimCardInfo,
@@ -30,10 +31,18 @@ import {
   PhoneCall,
   ShieldCheck,
   Smartphone,
+  Zap,
 } from "lucide-react";
 import { IncomingCallOverlay } from "@/components/dialer/incoming-call-overlay";
 
 export default function SettingsPage() {
+  const { activeOrg, updateOrganisation } = useOrganisation();
+  const isAdmin = activeOrg?.role !== "Member";
+  const autoTriggerPaymentLink = Boolean(
+    activeOrg?.autoTriggerPaymentLinkOnDiscussion
+  );
+  const [isSavingOrgSetting, setIsSavingOrgSetting] = useState(false);
+
   const [autoAcceptCall, setAutoAcceptCall] = useState(false);
   const [preferredSimSlot, setPreferredSimSlot] = useState<number>(-1);
   const [simCards, setSimCards] = useState<SimCardInfo[]>([]);
@@ -317,6 +326,73 @@ export default function SettingsPage() {
             <ChevronRight className="size-4 text-slate-400 shrink-0" />
           </button>
         </div>
+
+        {/* Admin-only: Payment Link Automation */}
+        {isAdmin && activeOrg && (
+          <>
+            <div className="px-4 pt-4 pb-1.5 bg-slate-50/60 dark:bg-zinc-900/40 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                Payments &amp; Automation
+              </span>
+              <span className="text-[10px] font-semibold text-primary">
+                Admin Only
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-100 dark:divide-zinc-800/80 bg-white dark:bg-zinc-950">
+              <div className="flex items-center justify-between gap-3 px-4 py-3.5 bg-white dark:bg-zinc-950">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
+                    <Zap className="size-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-semibold text-slate-900 dark:text-zinc-100">
+                      Auto-Send Payment Link
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug mt-0.5">
+                      Trigger Razorpay link &amp; require Deal + Collect Now on In Discussion
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoTriggerPaymentLink}
+                  disabled={isSavingOrgSetting}
+                  onClick={async () => {
+                    const nextVal = !autoTriggerPaymentLink;
+                    setIsSavingOrgSetting(true);
+                    setSavedMsg("");
+                    try {
+                      await updateOrganisation(activeOrg.id, {
+                        autoTriggerPaymentLinkOnDiscussion: nextVal,
+                      });
+                      setSavedMsg(
+                        nextVal
+                          ? "Auto payment link enabled"
+                          : "Auto payment link disabled"
+                      );
+                    } finally {
+                      setIsSavingOrgSetting(false);
+                    }
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                    autoTriggerPaymentLink
+                      ? "bg-primary"
+                      : "bg-slate-200 dark:bg-zinc-700"
+                  } ${isSavingOrgSetting ? "opacity-60" : ""}`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-sm transition duration-200 ${
+                      autoTriggerPaymentLink ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
 
         {/* Section: SIM Selection (Android App) */}
         {isNativeApp && (

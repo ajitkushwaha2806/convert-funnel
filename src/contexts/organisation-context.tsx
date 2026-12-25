@@ -91,7 +91,11 @@ export function OrganisationProvider({ children }: { children: React.ReactNode }
         throw new Error(err.error || "Failed to update organisation");
       }
       const updated: Organisation = await res.json();
-      setOrganisations((prev) => prev.map((o) => (o.id === id ? updated : o)));
+      setOrganisations((prev) =>
+        prev.map((o) =>
+          o.id === id ? { ...o, ...updated, role: updated.role || o.role } : o
+        )
+      );
       return updated;
     },
     []

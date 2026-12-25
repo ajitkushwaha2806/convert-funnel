@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
+  Blocks,
   Download,
   PlusCircle,
   Settings,
@@ -73,6 +74,13 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
             title: "Members",
             icon: Users,
             isActive: pathname.startsWith("/admin/members"),
+          },
+          {
+            id: "integrations",
+            href: "/admin/integrations",
+            title: "Integrations",
+            icon: Blocks,
+            isActive: pathname.startsWith("/admin/integrations"),
           },
         ]
       : []),

@@ -34,8 +34,7 @@ function ConvertedForm({
   onClose: () => void;
   onConfirm: (updatedLead: Partial<Lead>) => void;
 }) {
-  const isAlreadyConverted =
-    lead.status === "converted" || Boolean(lead.dealAmount && lead.dealAmount > 0);
+  const isAlreadyConverted = lead.status === "converted";
 
   const [mode, setMode] = useState<"initial" | "repeat" | "edit">(
     isAlreadyConverted ? "repeat" : "initial"

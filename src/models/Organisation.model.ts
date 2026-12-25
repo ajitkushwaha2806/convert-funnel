@@ -10,6 +10,7 @@ export interface IOrganisationDocument extends Document {
   website?: string;
   address?: string;
   isDefault: boolean;
+  autoTriggerPaymentLinkOnDiscussion?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,6 +26,7 @@ const OrganisationSchema = new Schema<IOrganisationDocument>(
     website: { type: String, trim: true },
     address: { type: String, trim: true },
     isDefault: { type: Boolean, default: false },
+    autoTriggerPaymentLinkOnDiscussion: { type: Boolean, default: false },
   },
   {
     timestamps: true,

@@ -9,6 +9,7 @@ export interface Organisation {
   website?: string;
   address?: string;
   isDefault?: boolean;
+  autoTriggerPaymentLinkOnDiscussion?: boolean;
   role?: "Admin" | "Member";
   createdAt: string;
   updatedAt: string;
@@ -22,6 +23,7 @@ export interface CreateOrganisationInput {
   phone?: string;
   website?: string;
   address?: string;
+  autoTriggerPaymentLinkOnDiscussion?: boolean;
 }
 
 export interface UpdateOrganisationInput {
@@ -31,4 +33,5 @@ export interface UpdateOrganisationInput {
   phone?: string;
   website?: string;
   address?: string;
+  autoTriggerPaymentLinkOnDiscussion?: boolean;
 }

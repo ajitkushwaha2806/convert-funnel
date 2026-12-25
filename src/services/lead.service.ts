@@ -44,6 +44,12 @@ export class LeadService {
       sourceAccount: doc.sourceAccount || "",
       zomatoUrl: doc.zomatoUrl || "",
       dealAmount: doc.dealAmount || 0,
+      collectNowAmount: doc.collectNowAmount || 0,
+      paymentLinkId: doc.paymentLinkId || undefined,
+      paymentLinkUrl: doc.paymentLinkUrl || undefined,
+      paymentLinkStatus: doc.paymentLinkStatus || undefined,
+      paymentLinkAmount: doc.paymentLinkAmount || 0,
+      paymentLinkSentAt: doc.paymentLinkSentAt ? doc.paymentLinkSentAt.toISOString() : undefined,
       receivedAmount: doc.receivedAmount || 0,
       pendingAmount: doc.pendingAmount || 0,
       paymentDueDate: doc.paymentDueDate ? doc.paymentDueDate.toISOString() : undefined,
@@ -605,6 +611,9 @@ export class LeadService {
     if (updates.city) lead.city = updates.city.trim();
     if (updates.services) lead.services = updates.services;
     if (updates.dealAmount !== undefined) lead.dealAmount = dealAmount;
+    if (updates.collectNowAmount !== undefined) {
+      lead.collectNowAmount = Math.max(0, Number(updates.collectNowAmount) || 0);
+    }
     if (updates.receivedAmount !== undefined) lead.receivedAmount = receivedAmount;
     lead.pendingAmount = pendingAmount;
     lead.paymentStatus = paymentStatus;

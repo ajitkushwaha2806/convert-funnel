@@ -50,6 +50,7 @@ export interface LeadHistoryItem {
   fromStatus?: LeadStatus;
   toStatus?: LeadStatus;
   dealAmount?: number;
+  collectNowAmount?: number;
   receivedAmount?: number;
   pendingAmount?: number;
   paymentDueDate?: string;
@@ -89,6 +90,12 @@ export interface Lead {
   zomatoUrl?: string;
   // Converted payment details
   dealAmount: number;
+  collectNowAmount?: number;
+  paymentLinkId?: string;
+  paymentLinkUrl?: string;
+  paymentLinkStatus?: "created" | "partially_paid" | "paid" | "expired" | "cancelled" | "failed";
+  paymentLinkAmount?: number;
+  paymentLinkSentAt?: string;
   receivedAmount: number;
   pendingAmount: number;
   paymentDueDate?: string; // Date on which we need to message for payment
@@ -124,6 +131,7 @@ export interface CreateLeadInput {
   services: ServiceType[];
   status?: LeadStatus;
   dealAmount?: number;
+  collectNowAmount?: number;
   receivedAmount?: number;
   paymentDueDate?: string;
   source?: LeadSource;
@@ -142,6 +150,7 @@ export interface UpdateLeadInput {
   id: string;
   status?: LeadStatus;
   dealAmount?: number;
+  collectNowAmount?: number;
   receivedAmount?: number;
   pendingAmount?: number;
   paymentDueDate?: string;

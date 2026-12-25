@@ -23,6 +23,12 @@ export interface ILeadDocument extends Document {
   sourceAccount?: string;
   zomatoUrl?: string;
   dealAmount: number;
+  collectNowAmount?: number;
+  paymentLinkId?: string;
+  paymentLinkUrl?: string;
+  paymentLinkStatus?: "created" | "partially_paid" | "paid" | "expired" | "cancelled" | "failed";
+  paymentLinkAmount?: number;
+  paymentLinkSentAt?: Date;
   receivedAmount: number;
   pendingAmount: number;
   paymentDueDate?: Date;
@@ -132,6 +138,15 @@ const LeadSchema = new Schema<ILeadDocument>(
     sourceAccount: { type: String, trim: true, default: "" },
     zomatoUrl: { type: String, trim: true, default: "" },
     dealAmount: { type: Number, default: 0, min: 0 },
+    collectNowAmount: { type: Number, default: 0, min: 0 },
+    paymentLinkId: { type: String, trim: true, default: "" },
+    paymentLinkUrl: { type: String, trim: true, default: "" },
+    paymentLinkStatus: {
+      type: String,
+      enum: ["created", "partially_paid", "paid", "expired", "cancelled", "failed"],
+    },
+    paymentLinkAmount: { type: Number, default: 0, min: 0 },
+    paymentLinkSentAt: { type: Date },
     receivedAmount: { type: Number, default: 0, min: 0 },
     pendingAmount: { type: Number, default: 0, min: 0 },
     paymentDueDate: { type: Date },
