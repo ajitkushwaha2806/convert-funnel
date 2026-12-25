@@ -194,6 +194,7 @@ export function ImportLeadsSheet({
   });
   const [defaultSource, setDefaultSource] = useState<LeadSource>("whatsapp");
   const [assignMemberId, setAssignMemberId] = useState<string>("__unassigned__");
+  const [skipDuplicates, setSkipDuplicates] = useState<boolean>(true);
   const [isImporting, setIsImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
@@ -324,6 +325,7 @@ export function ImportLeadsSheet({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             organisationId: activeOrgId || undefined,
+            skipDuplicates,
             leads: chunk,
             ...(assignedTo ? { assignedTo } : {}),
           }),
@@ -549,6 +551,24 @@ export function ImportLeadsSheet({
                     </div>
                   )}
                 </div>
+
+                {/* Skip Duplicates Toggle */}
+                <label className="flex items-center justify-between gap-3 pt-2.5 border-t border-slate-100 dark:border-zinc-800 cursor-pointer select-none">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
+                      Skip already seeded / duplicate leads
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      Skips leads whose phone number already exists in this organisation
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={skipDuplicates}
+                    onChange={(e) => setSkipDuplicates(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-primary accent-primary shrink-0 cursor-pointer"
+                  />
+                </label>
               </div>
 
               {/* Column Mapping */}

@@ -17,9 +17,14 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: corsHeaders });
 }
 
+function normalizePhoneKey(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
 /**
  * POST /api/leads/batch
- * Bulk import multiple leads from WhatsApp in 1 single transaction
+ * Bulk import multiple leads from WhatsApp / CSV
  */
 export async function POST(request: NextRequest) {
   try {
@@ -93,13 +98,39 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const skipDuplicates = Boolean(
+      !Array.isArray(body) && body?.skipDuplicates
+    );
+    const existingPhoneKeys = new Set<string>();
+    if (skipDuplicates) {
+      const orgId = !Array.isArray(body) ? body?.organisationId : undefined;
+      const phoneQuery = orgId ? { organisationId: orgId } : {};
+      const existingLeads = await LeadModel.find(phoneQuery)
+        .select("phone")
+        .lean();
+      for (const l of existingLeads) {
+        if (l.phone) {
+          const key = normalizePhoneKey(String(l.phone));
+          if (key) existingPhoneKeys.add(key);
+        }
+      }
+    }
+
     const createdList = [];
     const skippedList = [];
+    let duplicateCount = 0;
 
     for (const item of leadsInput) {
       const phone = (item.phone || "").trim();
       if (!phone) {
         skippedList.push({ item, reason: "Missing phone" });
+        continue;
+      }
+
+      const phoneKey = normalizePhoneKey(phone);
+      if (skipDuplicates && phoneKey && existingPhoneKeys.has(phoneKey)) {
+        duplicateCount++;
+        skippedList.push({ item, reason: "Duplicate / already exists" });
         continue;
       }
 
@@ -137,6 +168,9 @@ export async function POST(request: NextRequest) {
       try {
         const created = await LeadService.createLead(payload, actor);
         createdList.push(created);
+        if (skipDuplicates && phoneKey) {
+          existingPhoneKeys.add(phoneKey);
+        }
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Failed to create lead";
         skippedList.push({ item, reason: msg });
@@ -147,6 +181,7 @@ export async function POST(request: NextRequest) {
       {
         success: true,
         count: createdList.length,
+        duplicateCount,
         created: createdList,
         skipped: skippedList,
       },
