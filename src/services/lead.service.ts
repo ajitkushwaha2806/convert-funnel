@@ -50,6 +50,8 @@ export class LeadService {
       paymentLinkStatus: doc.paymentLinkStatus || undefined,
       paymentLinkAmount: doc.paymentLinkAmount || 0,
       paymentLinkSentAt: doc.paymentLinkSentAt ? doc.paymentLinkSentAt.toISOString() : undefined,
+      paymentLinkSentBy: doc.paymentLinkSentBy || undefined,
+      paymentLinkAccountLabel: doc.paymentLinkAccountLabel || undefined,
       receivedAmount: doc.receivedAmount || 0,
       pendingAmount: doc.pendingAmount || 0,
       paymentDueDate: doc.paymentDueDate ? doc.paymentDueDate.toISOString() : undefined,

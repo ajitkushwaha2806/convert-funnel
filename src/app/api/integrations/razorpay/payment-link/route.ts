@@ -185,6 +185,12 @@ export async function POST(request: NextRequest) {
     lead.paymentLinkStatus = "created";
     lead.paymentLinkAmount = amount;
     lead.paymentLinkSentAt = new Date();
+    lead.paymentLinkSentBy = {
+      id: session.userId,
+      name: session.name || session.email,
+      email: session.email,
+    };
+    lead.paymentLinkAccountLabel = integration.label;
 
     lead.history.push({
       action: "note_added",

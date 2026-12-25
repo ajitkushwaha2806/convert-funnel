@@ -96,6 +96,8 @@ export interface Lead {
   paymentLinkStatus?: "created" | "partially_paid" | "paid" | "expired" | "cancelled" | "failed";
   paymentLinkAmount?: number;
   paymentLinkSentAt?: string;
+  paymentLinkSentBy?: { id?: string; name?: string; email?: string };
+  paymentLinkAccountLabel?: string;
   receivedAmount: number;
   pendingAmount: number;
   paymentDueDate?: string; // Date on which we need to message for payment

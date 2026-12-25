@@ -51,6 +51,7 @@ export function WorkspaceShell({
   const isAdminRoute = pathname.startsWith("/admin");
   const isAnalytics = pathname.startsWith("/admin/analytics");
   const isMembers = pathname.startsWith("/admin/members");
+  const isPayments = pathname.startsWith("/admin/payments");
   const isIntegrations = pathname.startsWith("/admin/integrations");
   const isDownloads = pathname.startsWith("/downloads");
   const isMySales = pathname.startsWith("/my-sales");
@@ -73,6 +74,8 @@ export function WorkspaceShell({
     ? "Sales Analytics"
     : isMembers
     ? "Members"
+    : isPayments
+    ? "Payment Links"
     : isIntegrations
     ? "Integrations"
     : isDownloads

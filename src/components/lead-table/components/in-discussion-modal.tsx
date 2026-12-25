@@ -19,7 +19,6 @@ import {
   Loader2,
   MessageSquare,
   Send,
-  Zap,
 } from "lucide-react";
 
 interface InDiscussionModalProps {
@@ -254,12 +253,6 @@ function InDiscussionForm({
             {lead.restaurantName || lead.name}
           </p>
         </div>
-        {autoTriggerPaymentLink && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-primary/10 text-primary text-[10px] font-semibold shrink-0">
-            <Zap className="h-3 w-3" />
-            Auto Link
-          </span>
-        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">

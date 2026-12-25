@@ -6,6 +6,7 @@ import {
   BarChart3,
   Blocks,
   Download,
+  IndianRupee,
   PlusCircle,
   Settings,
   Table2,
@@ -74,6 +75,13 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
             title: "Members",
             icon: Users,
             isActive: pathname.startsWith("/admin/members"),
+          },
+          {
+            id: "payments",
+            href: "/admin/payments",
+            title: "Payment Links",
+            icon: IndianRupee,
+            isActive: pathname.startsWith("/admin/payments"),
           },
           {
             id: "integrations",

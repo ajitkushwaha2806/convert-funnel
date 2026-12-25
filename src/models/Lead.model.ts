@@ -29,6 +29,8 @@ export interface ILeadDocument extends Document {
   paymentLinkStatus?: "created" | "partially_paid" | "paid" | "expired" | "cancelled" | "failed";
   paymentLinkAmount?: number;
   paymentLinkSentAt?: Date;
+  paymentLinkSentBy?: { id?: string; name?: string; email?: string };
+  paymentLinkAccountLabel?: string;
   receivedAmount: number;
   pendingAmount: number;
   paymentDueDate?: Date;
@@ -147,6 +149,12 @@ const LeadSchema = new Schema<ILeadDocument>(
     },
     paymentLinkAmount: { type: Number, default: 0, min: 0 },
     paymentLinkSentAt: { type: Date },
+    paymentLinkSentBy: {
+      id: { type: String, default: "" },
+      name: { type: String, default: "" },
+      email: { type: String, default: "" },
+    },
+    paymentLinkAccountLabel: { type: String, trim: true, default: "" },
     receivedAmount: { type: Number, default: 0, min: 0 },
     pendingAmount: { type: Number, default: 0, min: 0 },
     paymentDueDate: { type: Date },
