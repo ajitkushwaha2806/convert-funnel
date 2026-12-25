@@ -518,7 +518,7 @@ function InDiscussionForm({
           className="h-10 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer rounded-md"
         >
           {isSendingLink && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          <span>{autoTriggerPaymentLink ? "Save & Send Link" : "Save Follow-up"}</span>
+          <span>Save</span>
         </Button>
       </div>
     </div>
