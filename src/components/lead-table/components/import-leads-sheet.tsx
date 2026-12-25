@@ -198,6 +198,16 @@ export function ImportLeadsSheet({
   const [isImporting, setIsImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
+  const [skippedLeads, setSkippedLeads] = useState<
+    Array<{
+      restaurantName: string;
+      name: string;
+      phone: string;
+      city: string;
+      email: string;
+      reason: string;
+    }>
+  >([]);
 
   const resetState = () => {
     setFileName("");
@@ -205,6 +215,7 @@ export function ImportLeadsSheet({
     setRows([]);
     setError(null);
     setResultMsg(null);
+    setSkippedLeads([]);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -316,6 +327,14 @@ export function ImportLeadsSheet({
 
       let totalCreated = 0;
       let totalSkipped = skippedCount;
+      const collectedSkipped: Array<{
+        restaurantName: string;
+        name: string;
+        phone: string;
+        city: string;
+        email: string;
+        reason: string;
+      }> = [];
 
       const CHUNK_SIZE = 100;
       for (let i = 0; i < validLeads.length; i += CHUNK_SIZE) {
@@ -335,24 +354,65 @@ export function ImportLeadsSheet({
           throw new Error(data?.error || "Failed to import leads");
         }
         totalCreated += data.count || 0;
-        totalSkipped += Array.isArray(data.skipped) ? data.skipped.length : 0;
+        if (Array.isArray(data.skipped)) {
+          totalSkipped += data.skipped.length;
+          for (const s of data.skipped) {
+            const item = s?.item || {};
+            collectedSkipped.push({
+              restaurantName: String(item.restaurantName || ""),
+              name: String(item.name || ""),
+              phone: String(item.phone || ""),
+              city: String(item.city || ""),
+              email: String(item.email || ""),
+              reason: String(s?.reason || "Skipped"),
+            });
+          }
+        }
       }
 
+      setSkippedLeads(collectedSkipped);
       setResultMsg(
         `Imported ${totalCreated} lead${totalCreated === 1 ? "" : "s"}${
           totalSkipped > 0 ? ` (${totalSkipped} skipped)` : ""
         }.`
       );
       onSuccess?.();
-      setTimeout(() => {
-        resetState();
-        onOpenChange(false);
-      }, 900);
+      if (collectedSkipped.length === 0) {
+        setTimeout(() => {
+          resetState();
+          onOpenChange(false);
+        }, 900);
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to import CSV");
     } finally {
       setIsImporting(false);
     }
+  };
+
+  const handleDownloadDuplicates = () => {
+    if (skippedLeads.length === 0) return;
+    const esc = (v: string) => `"${String(v || "").replace(/"/g, '""')}"`;
+    const lines = [
+      "Restaurant Name,Owner Name,Phone,City,Email,Reason",
+      ...skippedLeads.map((l) =>
+        [
+          esc(l.restaurantName),
+          esc(l.name),
+          esc(l.phone),
+          esc(l.city),
+          esc(l.email),
+          esc(l.reason),
+        ].join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `duplicate-leads-${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -484,9 +544,23 @@ export function ImportLeadsSheet({
           )}
 
           {resultMsg && (
-            <div className="flex items-center gap-2 rounded-md border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>{resultMsg}</span>
+            <div className="rounded-md border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2.5 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{resultMsg}</span>
+              </div>
+              {skippedLeads.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadDuplicates}
+                  className="h-8 px-3 gap-1.5 text-xs font-semibold rounded-md bg-white dark:bg-zinc-900 border-emerald-300/80 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/60 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download Duplicate / Skipped Leads ({skippedLeads.length})</span>
+                </Button>
+              )}
             </div>
           )}
 

@@ -58,7 +58,7 @@ export class LeadService {
       trustIssueNotes: doc.trustIssueNotes,
       notes: doc.notes || "",
       score: doc.score || 50,
-      assignedTo: doc.assignedTo || { name: "Staff", email: "staff@leadio.in", initials: "ST" },
+      assignedTo: doc.assignedTo || { id: "", name: "Unassigned", email: "", initials: "" },
       assignedAt: doc.assignedAt ? doc.assignedAt.toISOString() : undefined,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       history: (doc.history || []).map((h: any) => ({
@@ -410,10 +410,10 @@ export class LeadService {
 
     const assigned =
       input.assignedTo || {
-        id: "sales-1",
-        name: "Staff",
-        email: "staff@leadio.in",
-        initials: "ST",
+        id: "",
+        name: "Unassigned",
+        email: "",
+        initials: "",
       };
 
     const initialHistoryItem: Partial<LeadHistoryItem> = {

@@ -98,7 +98,12 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
     setIsSubmitting(true);
 
     try {
-      const assignedTo = TEAM_MEMBERS[0];
+      const assignedTo = {
+        id: "",
+        name: "Unassigned",
+        email: "",
+        initials: "",
+      };
 
       let computedDueDate: string | undefined = undefined;
       if (paymentDueDate) {

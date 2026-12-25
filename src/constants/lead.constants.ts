@@ -208,6 +208,7 @@ export const NOT_INTERESTED_REASONS = [
   "Bad experience with our service",
   "Doing internally / Self onboarding",
   "Opted for a competitor agency",
+  "Business closed",
   "Other",
 ] as const;
 
