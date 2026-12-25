@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useOrganisation } from "@/contexts/organisation-context";
 import {
   Dialog,
@@ -44,10 +44,36 @@ function InDiscussionForm({
   onClose: () => void;
   onConfirm: (updates: Partial<Lead>) => void;
 }) {
-  const { activeOrg } = useOrganisation();
+  const { activeOrg, activeOrgId } = useOrganisation();
   const autoTriggerPaymentLink = Boolean(
     activeOrg?.autoTriggerPaymentLinkOnDiscussion
   );
+  const [hasAssignedRazorpay, setHasAssignedRazorpay] = useState(false);
+
+  useEffect(() => {
+    const orgId = lead.organisationId || activeOrgId;
+    if (!orgId) {
+      setHasAssignedRazorpay(false);
+      return;
+    }
+    let cancelled = false;
+    fetch(
+      `/api/integrations/razorpay?scope=me&organisationId=${encodeURIComponent(orgId)}`,
+      { cache: "no-store" }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled) {
+          setHasAssignedRazorpay(Boolean(data?.account));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setHasAssignedRazorpay(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lead.organisationId, activeOrgId]);
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
     now.getDate()
@@ -209,7 +235,7 @@ function InDiscussionForm({
       return;
     }
 
-    if (autoTriggerPaymentLink) {
+    if (hasAssignedRazorpay && autoTriggerPaymentLink) {
       if (parsedDeal < 1) {
         setAmountError("Deal amount is required.");
         return;
@@ -220,12 +246,12 @@ function InDiscussionForm({
       }
     }
 
-    if (parsedDeal > 0 && parsedCollectNow > parsedDeal) {
+    if (hasAssignedRazorpay && parsedDeal > 0 && parsedCollectNow > parsedDeal) {
       setAmountError("Amount to collect now cannot exceed deal amount.");
       return;
     }
 
-    if (autoTriggerPaymentLink) {
+    if (hasAssignedRazorpay && autoTriggerPaymentLink) {
       const ok = await handleSendPaymentLink();
       if (ok) onClose();
       return;
@@ -235,8 +261,9 @@ function InDiscussionForm({
       status: "in_discussion",
       paymentDueDate: buildScheduledIso(),
       notes: trimmedRemark,
-      dealAmount: parsedDeal,
-      collectNowAmount: parsedCollectNow,
+      ...(hasAssignedRazorpay
+        ? { dealAmount: parsedDeal, collectNowAmount: parsedCollectNow }
+        : {}),
     });
     onClose();
   };
@@ -301,7 +328,8 @@ function InDiscussionForm({
           {error && <p className="text-[11px] font-medium text-rose-600">{error}</p>}
         </div>
 
-        {/* Deal & Payment Link Amount */}
+        {/* Deal & Payment Link Amount (only when user has an assigned Razorpay account) */}
+        {hasAssignedRazorpay && (
         <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-800/30 p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-zinc-200">
@@ -446,6 +474,7 @@ function InDiscussionForm({
             </>
           )}
         </div>
+        )}
 
         {/* Follow-up Date & Time */}
         <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/40 dark:bg-zinc-800/30 p-4 space-y-3.5">

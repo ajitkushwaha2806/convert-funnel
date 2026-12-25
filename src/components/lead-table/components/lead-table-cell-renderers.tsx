@@ -694,7 +694,7 @@ export function LeadRemarkCell({
   }, [remark]);
 
   const isDirty = draft.trim() !== remark.trim();
-  const isLong = draft.trim().length > 58 || draft.includes("\n");
+  const isLong = draft.trim().length > 95 || draft.split("\n").length > 3;
 
   const handleSave = async () => {
     if (!onLogTalk || isSaving) return;
@@ -722,7 +722,7 @@ export function LeadRemarkCell({
       )}
       <div className="relative rounded-md border border-slate-200/90 dark:border-zinc-700/80 bg-slate-50/70 dark:bg-zinc-900/70 hover:border-slate-300 dark:hover:border-zinc-600 focus-within:bg-white dark:focus-within:bg-zinc-900 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all shadow-2xs p-2 pr-8">
         <textarea
-          rows={isExpanded ? 5 : 2}
+          rows={isExpanded ? 6 : 3}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -741,17 +741,17 @@ export function LeadRemarkCell({
           placeholder="Add remark..."
           readOnly={!onLogTalk}
           disabled={isSaving}
-          className="w-full resize-none bg-transparent text-xs leading-relaxed text-slate-700 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none scrollbar-thin"
+          className="w-full resize-none bg-transparent text-xs leading-snug text-slate-700 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none scrollbar-thin"
         />
 
         {isLong && (
-          <div className="flex justify-end pt-0.5 -mr-6">
+          <div className="flex justify-end -mt-0.5 -mr-6">
             <button
               type="button"
               onClick={() => setIsExpanded((v) => !v)}
               className="text-[10.5px] font-semibold text-primary hover:underline focus:outline-none cursor-pointer"
             >
-              {isExpanded ? "Show less" : "View more..."}
+              {isExpanded ? "Show less" : "...View more"}
             </button>
           </div>
         )}
