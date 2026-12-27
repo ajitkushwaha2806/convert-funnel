@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Poppins } from "next/font/google";
 import { OrganisationProvider } from "@/contexts/organisation-context";
+import { RealtimeProvider } from "@/contexts/realtime-context";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { SplashScreen } from "@/components/splash-screen";
 import "./globals.css";
@@ -88,7 +89,9 @@ export default function RootLayout({
         </Script>
         <SplashScreen />
         <ThemeProvider>
-          <OrganisationProvider>{children}</OrganisationProvider>
+          <OrganisationProvider>
+            <RealtimeProvider>{children}</RealtimeProvider>
+          </OrganisationProvider>
         </ThemeProvider>
       </body>
     </html>

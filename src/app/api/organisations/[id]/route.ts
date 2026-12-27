@@ -33,7 +33,11 @@ export async function PATCH(
     const { id } = await context.params;
     const body = await request.json();
     const session = await getSessionFromCookies();
-    if (body.autoTriggerPaymentLinkOnDiscussion !== undefined) {
+    if (
+      body.autoTriggerPaymentLinkOnDiscussion !== undefined ||
+      body.followUpMissedAction !== undefined ||
+      body.followUpGraceMinutes !== undefined
+    ) {
       if (!session) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
@@ -53,6 +57,8 @@ export async function PATCH(
       name: body.name,
       logo: body.logo,
       autoTriggerPaymentLinkOnDiscussion: body.autoTriggerPaymentLinkOnDiscussion,
+      followUpMissedAction: body.followUpMissedAction,
+      followUpGraceMinutes: body.followUpGraceMinutes,
     });
     if (!updated) {
       return NextResponse.json({ error: "Organisation not found" }, { status: 404 });

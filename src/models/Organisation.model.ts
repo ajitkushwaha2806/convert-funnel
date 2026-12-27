@@ -11,6 +11,8 @@ export interface IOrganisationDocument extends Document {
   address?: string;
   isDefault: boolean;
   autoTriggerPaymentLinkOnDiscussion?: boolean;
+  followUpMissedAction?: "wait_for_owner" | "return_to_godown";
+  followUpGraceMinutes?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +29,12 @@ const OrganisationSchema = new Schema<IOrganisationDocument>(
     address: { type: String, trim: true },
     isDefault: { type: Boolean, default: false },
     autoTriggerPaymentLinkOnDiscussion: { type: Boolean, default: false },
+    followUpMissedAction: {
+      type: String,
+      enum: ["wait_for_owner", "return_to_godown"],
+      default: "wait_for_owner",
+    },
+    followUpGraceMinutes: { type: Number, default: 120, min: 0 },
   },
   {
     timestamps: true,

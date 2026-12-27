@@ -39,6 +39,12 @@ export class OrganisationService {
       address: d.address || "",
       isDefault: !!d.isDefault,
       autoTriggerPaymentLinkOnDiscussion: !!d.autoTriggerPaymentLinkOnDiscussion,
+      followUpMissedAction:
+        d.followUpMissedAction === "return_to_godown"
+          ? "return_to_godown"
+          : "wait_for_owner",
+      followUpGraceMinutes:
+        typeof d.followUpGraceMinutes === "number" ? d.followUpGraceMinutes : 120,
       role,
       createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : new Date().toISOString(),
       updatedAt: d.updatedAt ? new Date(d.updatedAt).toISOString() : new Date().toISOString(),
@@ -260,6 +266,15 @@ export class OrganisationService {
       org.autoTriggerPaymentLinkOnDiscussion = Boolean(
         input.autoTriggerPaymentLinkOnDiscussion
       );
+    }
+    if (
+      input.followUpMissedAction === "wait_for_owner" ||
+      input.followUpMissedAction === "return_to_godown"
+    ) {
+      org.followUpMissedAction = input.followUpMissedAction;
+    }
+    if (input.followUpGraceMinutes !== undefined) {
+      org.followUpGraceMinutes = Math.max(0, Number(input.followUpGraceMinutes) || 0);
     }
 
     await org.save();

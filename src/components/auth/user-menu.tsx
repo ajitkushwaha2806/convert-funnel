@@ -16,6 +16,7 @@ interface AuthUser {
   id: string;
   name: string;
   email: string;
+  avatar?: string;
 }
 
 export function UserMenu() {
@@ -51,10 +52,15 @@ export function UserMenu() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary/90 transition-colors cursor-pointer focus:outline-none"
+          className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary/90 transition-colors cursor-pointer focus:outline-none"
           title={user ? `${user.name} (${user.email})` : "Account"}
         >
-          {initials}
+          {user?.avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={user.avatar} alt={user.name || "User"} className="h-full w-full object-cover" />
+          ) : (
+            initials
+          )}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56 p-1.5">

@@ -63,7 +63,7 @@ interface EditLeadModalProps {
 }
 
 export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalProps) {
-  const { activeOrg } = useOrganisation();
+  const { activeOrg, activeOrgId } = useOrganisation();
   const isAdmin = activeOrg?.role !== "Member";
   const [restaurantName, setRestaurantName] = useState("");
   const [name, setName] = useState("");
@@ -71,7 +71,10 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
   const [email, setEmail] = useState("");
   const [zomatoUrl, setZomatoUrl] = useState("");
   const [city, setCity] = useState("");
-  const [source, setSource] = useState<LeadSource>("whatsapp");
+  const [source, setSource] = useState<string>("whatsapp");
+  const [orgSources, setOrgSources] = useState<
+    Array<{ id: string; name: string; code: string; isActive: boolean }>
+  >([]);
   const [status, setStatus] = useState<LeadStatus>("new");
   const [services, setServices] = useState<ServiceType[]>([]);
   const [dealAmount, setDealAmount] = useState<number>(0);
@@ -88,6 +91,19 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!isOpen || !activeOrgId) return;
+    fetch(`/api/lead-distribution/sources?organisationId=${encodeURIComponent(activeOrgId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const active = Array.isArray(data?.sources)
+          ? data.sources.filter((s: { isActive?: boolean }) => s.isActive !== false)
+          : [];
+        setOrgSources(active);
+      })
+      .catch(() => {});
+  }, [isOpen, activeOrgId]);
+
   // Sync form state when lead opens
   useEffect(() => {
     if (lead) {
@@ -97,7 +113,7 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
       setEmail(lead.email || "");
       setZomatoUrl(lead.zomatoUrl || "");
       setCity(lead.city || "");
-      setSource(lead.source || "whatsapp");
+      setSource(lead.sourceCode || lead.source || "whatsapp");
       setStatus(lead.status || "new");
       setServices(lead.services || []);
       setDealAmount(lead.dealAmount || 0);
@@ -181,6 +197,9 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
         combinedDueDate = dueObj.toISOString();
       }
 
+      const selectedOrgSource = orgSources.find((s) => s.code === source);
+      const resolvedCode = selectedOrgSource?.code || source || "whatsapp";
+
       await onSave({
         restaurantName: restaurantName.trim(),
         name: name.trim(),
@@ -188,7 +207,9 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
         email: email.trim().toLowerCase(),
         zomatoUrl: zomatoUrl.trim(),
         city: city.trim() || "Delhi NCR",
-        source,
+        source: resolvedCode,
+        sourceId: selectedOrgSource?.id || "",
+        sourceCode: resolvedCode,
         status,
         services,
         dealAmount,
@@ -233,8 +254,10 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
               </div>
             </div>
 
-            <span className="inline-flex items-center rounded-md border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary capitalize shrink-0">
-              {lead.source || "whatsapp"}
+            <span className="inline-flex items-center rounded-md border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary shrink-0">
+              {orgSources.find((s) => s.code === (lead.sourceCode || lead.source))?.name ||
+                SOURCE_LABELS[lead.source] ||
+                (lead.sourceCode || lead.source || "whatsapp").replace(/_/g, " ")}
             </span>
           </div>
         </DialogHeader>
@@ -340,16 +363,22 @@ export function EditLeadModal({ isOpen, onClose, lead, onSave }: EditLeadModalPr
                   <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
                     Lead Acquisition Source
                   </label>
-                  <Select value={source} onValueChange={(val) => setSource(val as LeadSource)}>
+                  <Select value={source} onValueChange={setSource}>
                     <SelectTrigger className="h-9 text-xs rounded-md">
-                      <SelectValue />
+                      <SelectValue placeholder="Select source" />
                     </SelectTrigger>
                     <SelectContent>
-                      {(Object.keys(SOURCE_LABELS) as LeadSource[]).map((src) => (
-                        <SelectItem key={src} value={src} className="text-xs">
-                          {SOURCE_LABELS[src]}
-                        </SelectItem>
-                      ))}
+                      {orgSources.length > 0
+                        ? orgSources.map((s) => (
+                            <SelectItem key={s.id} value={s.code} className="text-xs">
+                              {s.name}
+                            </SelectItem>
+                          ))
+                        : (Object.keys(SOURCE_LABELS) as LeadSource[]).map((src) => (
+                            <SelectItem key={src} value={src} className="text-xs">
+                              {SOURCE_LABELS[src]}
+                            </SelectItem>
+                          ))}
                     </SelectContent>
                   </Select>
                 </div>

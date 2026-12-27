@@ -50,10 +50,13 @@ export function WorkspaceShell({
   const isAdmin = activeOrg?.role !== "Member";
   const isAdminRoute = pathname.startsWith("/admin");
   const isAnalytics = pathname.startsWith("/admin/analytics");
+  const isReporting = pathname.startsWith("/admin/reporting");
   const isMembers = pathname.startsWith("/admin/members");
+  const isDistribution = pathname.startsWith("/admin/lead-distribution");
   const isPayments = pathname.startsWith("/admin/payments");
   const isIntegrations = pathname.startsWith("/admin/integrations");
   const isDownloads = pathname.startsWith("/downloads");
+  const isMyLeads = pathname.startsWith("/my-leads");
   const isMySales = pathname.startsWith("/my-sales");
   const isSettings = pathname.startsWith("/settings");
   const isLeads = !isAdminRoute && !isDownloads && !isMySales && !isSettings;
@@ -72,14 +75,20 @@ export function WorkspaceShell({
 
   const pageTitle = isAnalytics
     ? "Sales Analytics"
+    : isReporting
+    ? "Reporting"
     : isMembers
     ? "Members"
+    : isDistribution
+    ? "Lead Distribution"
     : isPayments
     ? "Payment Links"
     : isIntegrations
     ? "Integrations"
     : isDownloads
     ? "Downloads"
+    : isMyLeads
+    ? "My Lead Desk"
     : isMySales
     ? "My Sales"
     : isSettings
@@ -98,7 +107,7 @@ export function WorkspaceShell({
     <SidebarProvider>
       <AppSidebar onAddLead={() => setIsAddLeadOpen(true)} />
 
-      <SidebarInset className="flex-1 flex flex-col min-w-0 overflow-x-clip bg-white dark:bg-zinc-950 relative">
+      <SidebarInset className="flex-1 flex flex-col min-w-0 overflow-x-clip bg-[#F4F5F7] dark:bg-zinc-950 relative">
         {/* Top Header Bar */}
         <header className="sticky top-0 z-20 border-b border-slate-200/60 dark:border-zinc-800 px-3.5 sm:px-5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
           {/* Mobile App Header (< md) */}
@@ -214,7 +223,9 @@ export function WorkspaceShell({
               <div className="h-64 rounded-md border border-slate-200/60 bg-slate-50/50 dark:bg-zinc-800/30" />
             </div>
           ) : (
-            children
+            <div className="bg-white dark:bg-zinc-900 rounded-sm border border-slate-200/80 dark:border-zinc-800 shadow-xs p-2.5 sm:p-3">
+              {children}
+            </div>
           )}
         </div>
 

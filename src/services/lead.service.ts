@@ -3,6 +3,8 @@ import { LeadModel } from "@/models/Lead.model";
 import { ChallengeModel } from "@/models/Challenge.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { OrganisationService } from "@/services/organisation.service";
+import { LeadDistributionEngine } from "@/services/lead-distribution-engine";
+import { emitOrgRealtimeEvent } from "@/lib/realtime-bus";
 import {
   CreateLeadInput,
   Lead,
@@ -39,7 +41,9 @@ export class LeadService {
       city: doc.city,
       services: doc.services || [],
       status: doc.status as LeadStatus,
-      source: doc.source,
+      source: doc.sourceCode || doc.source,
+      sourceId: doc.sourceId || "",
+      sourceCode: doc.sourceCode || "",
       adSource: doc.adSource || "",
       sourceAccount: doc.sourceAccount || "",
       zomatoUrl: doc.zomatoUrl || "",
@@ -68,6 +72,8 @@ export class LeadService {
       score: doc.score || 50,
       assignedTo: doc.assignedTo || { id: "", name: "Unassigned", email: "", initials: "" },
       assignedAt: doc.assignedAt ? doc.assignedAt.toISOString() : undefined,
+      cooldownUntil: doc.cooldownUntil ? doc.cooldownUntil.toISOString() : undefined,
+      returnedCount: doc.returnedCount || 0,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       history: (doc.history || []).map((h: any) => ({
         id: h._id ? h._id.toString() : "",
@@ -130,6 +136,10 @@ export class LeadService {
     const baseConditions: any[] = [];
 
     if (organisationId) {
+      await Promise.all([
+        LeadDistributionEngine.releaseExpiredCooldownLeads(organisationId),
+        LeadDistributionEngine.releaseMissedFollowUps(organisationId),
+      ]);
       baseConditions.push({ organisationId });
     }
 
@@ -336,6 +346,7 @@ export class LeadService {
       in_discussion: 0,
       converted: 0,
       not_interested: 0,
+      invalid_number: 0,
     };
     const dateSet = new Set<string>();
 
@@ -449,6 +460,10 @@ export class LeadService {
       orgId = defaultOrg.id;
     }
 
+    const resolvedSourceCode = String(input.sourceCode || input.source || "whatsapp")
+      .trim()
+      .toLowerCase();
+
     const doc = await LeadModel.create({
       organisationId: orgId,
       name: input.name.trim(),
@@ -459,7 +474,13 @@ export class LeadService {
       city: input.city.trim(),
       services: input.services || [],
       status: initialStatus,
-      source: input.source || "whatsapp",
+      source: resolvedSourceCode,
+      sourceId: input.sourceId || "",
+      sourceCode: resolvedSourceCode,
+      distributionState:
+        assigned && assigned.name && assigned.name !== "Unassigned"
+          ? "assigned"
+          : "waiting",
       adSource: input.adSource ? input.adSource.trim() : "",
       sourceAccount: input.sourceAccount ? input.sourceAccount.trim() : "",
       zomatoUrl: input.zomatoUrl ? input.zomatoUrl.trim() : "",
@@ -481,6 +502,27 @@ export class LeadService {
       score: 60,
       history: [initialHistoryItem],
     });
+
+    emitOrgRealtimeEvent(orgId, "LEAD_CREATED", {
+      leadId: doc._id.toString(),
+      source: doc.sourceCode || doc.source,
+    });
+
+    if (
+      !input.skipAutoDistribution &&
+      (!assigned || !assigned.name || assigned.name === "Unassigned")
+    ) {
+      try {
+        const autoAssigned = await LeadDistributionEngine.assignWaitingLead(
+          doc._id.toString()
+        );
+        if (autoAssigned) {
+          return this.mapDocument(autoAssigned);
+        }
+      } catch (err) {
+        console.error("Auto-assign on createLead failed:", err);
+      }
+    }
 
     return this.mapDocument(doc);
   }
@@ -601,7 +643,19 @@ export class LeadService {
     };
 
     // Apply updates
-    if (updates.status) lead.status = updates.status;
+    if (updates.status) {
+      lead.status = updates.status;
+      if (updates.status === "in_discussion") {
+        lead.distributionState = "held";
+      } else if (
+        updates.status === "converted" ||
+        updates.status === "not_interested" ||
+        updates.status === "invalid_number"
+      ) {
+        lead.distributionState = "closed";
+        lead.cooldownUntil = undefined;
+      }
+    }
     if (updates.name) lead.name = updates.name.trim();
     if (updates.restaurantName) {
       lead.restaurantName = updates.restaurantName.trim();
@@ -629,7 +683,14 @@ export class LeadService {
     if (updates.trustIssueReason !== undefined) lead.trustIssueReason = updates.trustIssueReason;
     if (updates.trustIssueNotes !== undefined) lead.trustIssueNotes = updates.trustIssueNotes;
     if (updates.notes !== undefined) lead.notes = updates.notes;
-    if (updates.source !== undefined) lead.source = updates.source;
+    if (updates.source !== undefined || updates.sourceCode !== undefined) {
+      const resolvedSrc = String(updates.sourceCode || updates.source || "whatsapp")
+        .trim()
+        .toLowerCase();
+      lead.source = resolvedSrc;
+      lead.sourceCode = resolvedSrc;
+    }
+    if (updates.sourceId !== undefined) lead.sourceId = updates.sourceId;
     if (updates.adSource !== undefined) lead.adSource = updates.adSource.trim();
     if (updates.sourceAccount !== undefined) lead.sourceAccount = updates.sourceAccount.trim();
 

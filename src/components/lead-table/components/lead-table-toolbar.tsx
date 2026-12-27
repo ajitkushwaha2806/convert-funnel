@@ -97,6 +97,7 @@ interface LeadTableToolbarProps {
   assignableMembers?: AssignableMember[];
   onBulkAssign?: (members: AssignableMember[]) => void;
   onBulkBlank?: () => void;
+  isAdmin?: boolean;
 }
 
 export function LeadTableActionButtons({
@@ -144,13 +145,12 @@ export function LeadTableActionButtons({
         <HoverTooltip label="Start Phone Dialer">
           <Button
             type="button"
-            size="sm"
+            size="icon"
             onClick={onOpenDialer}
-            className="h-8 px-2.5 gap-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs cursor-pointer"
+            className="h-8 w-8 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer"
             aria-label="Start Phone Dialer"
           >
             <PhoneCall className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Dialer</span>
           </Button>
         </HoverTooltip>
       )}
@@ -351,9 +351,9 @@ export function LeadTableSearchAndService({
   const ActiveSourceIcon =
     sourceFilter !== "all" ? SOURCE_FILTER_META[sourceFilter]?.icon || Radio : Radio;
   return (
-    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full lg:w-auto lg:flex-1 min-w-0">
+    <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto lg:flex-1 min-w-0">
       {/* Search Input */}
-      <div className="relative w-full sm:flex-1 sm:min-w-[180px] sm:max-w-[260px]">
+      <div className="relative w-full sm:flex-1 sm:min-w-[160px] sm:max-w-[215px]">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
         <Input
           placeholder="Search restaurant, owner, phone, city..."
@@ -375,7 +375,7 @@ export function LeadTableSearchAndService({
       <div className="hidden sm:block h-4 w-px bg-slate-200/90 dark:bg-zinc-800 shrink-0" />
 
       {/* Horizontal scrollable filter pills on mobile, inline on desktop */}
-      <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none touch-pan-x pb-0.5 sm:pb-0 w-full sm:w-auto">
+      <div className="flex items-center gap-1.5 overflow-x-auto sm:overflow-visible scrollbar-none touch-pan-x pb-0.5 sm:pb-0 w-full sm:w-auto">
 
       {/* Service Filter (Multi-select Popover + Tooltip) */}
       <Popover open={servicePopoverOpen} onOpenChange={setServicePopoverOpen}>
@@ -392,9 +392,9 @@ export function LeadTableSearchAndService({
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               aria-label="Filter by service"
-              className={`h-8 px-2.5 gap-1.5 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 text-xs font-semibold ${
+              className={`relative h-8 w-8 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 ${
                 serviceFilters.length === 0
                   ? "border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
                   : serviceFilters.length === 1
@@ -414,15 +414,11 @@ export function LeadTableSearchAndService({
                   }`}
                 />
               )}
-              <span className="max-w-[115px] truncate">
-                {serviceFilters.length === 0
-                  ? "Services"
-                  : serviceFilters.length === 1
-                  ? SERVICES_CONFIG[serviceFilters[0]]?.short ||
-                    SERVICES_CONFIG[serviceFilters[0]]?.label
-                  : `${serviceFilters.length} services`}
-              </span>
-              <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
+              {serviceFilters.length > 1 && (
+                <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
+                  {serviceFilters.length}
+                </span>
+              )}
             </Button>
           </PopoverTrigger>
         </HoverTooltip>
@@ -522,9 +518,9 @@ export function LeadTableSearchAndService({
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               aria-label="Filter by source"
-              className={`h-8 px-2.5 gap-1.5 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 text-xs font-semibold ${
+              className={`h-8 w-8 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 ${
                 sourceFilter === "all"
                   ? "border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
                   : `${SOURCE_FILTER_META[sourceFilter]?.color} border`
@@ -535,14 +531,6 @@ export function LeadTableSearchAndService({
                   sourceFilter === "all" ? "text-primary" : ""
                 }`}
               />
-              <span className="max-w-[100px] truncate">
-                {sourceFilter === "all"
-                  ? "Source"
-                  : sourceFilter === "instagram"
-                  ? "Insta / FB"
-                  : SOURCE_LABELS[sourceFilter]}
-              </span>
-              <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
             </Button>
           </DropdownMenuTrigger>
         </HoverTooltip>
@@ -608,9 +596,9 @@ export function LeadTableSearchAndService({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="icon"
                 aria-label="Filter by assignment"
-                className={`h-8 px-2.5 gap-1.5 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 text-xs font-semibold ${
+                className={`h-8 w-8 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 ${
                   assignmentFilter === "all"
                     ? "border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
                     : assignmentFilter === "assigned"
@@ -625,14 +613,6 @@ export function LeadTableSearchAndService({
                 ) : (
                   <Users className="h-3.5 w-3.5 text-primary shrink-0" />
                 )}
-                <span>
-                  {assignmentFilter === "all"
-                    ? "Assigned"
-                    : assignmentFilter === "assigned"
-                    ? "Assigned"
-                    : "Unassigned"}
-                </span>
-                <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
               </Button>
             </DropdownMenuTrigger>
           </HoverTooltip>
@@ -707,9 +687,9 @@ export function LeadTableSearchAndService({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="icon"
                 aria-label="Filter by user"
-                className={`h-8 px-2.5 gap-1.5 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 text-xs font-semibold ${
+                className={`relative h-8 w-8 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 ${
                   assignedUserFilters.length === 0
                     ? "border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
                     : "bg-primary/10 text-primary border-primary/30 border"
@@ -722,31 +702,14 @@ export function LeadTableSearchAndService({
                     avatar={selectedMembers[0].avatar}
                     size="xs"
                   />
-                ) : selectedMembers.length > 1 ? (
-                  <div className="flex -space-x-1.5">
-                    {selectedMembers.slice(0, 2).map((m) => (
-                      <MemberAvatar
-                        key={m.email}
-                        name={m.name}
-                        initials={m.initials}
-                        avatar={m.avatar}
-                        size="xs"
-                      />
-                    ))}
-                  </div>
                 ) : (
                   <User className="h-3.5 w-3.5 text-primary shrink-0" />
                 )}
-                <span className="max-w-[120px] truncate">
-                  {selectedMembers.length === 1
-                    ? selectedMembers[0].name.split(" ")[0]
-                    : assignedUserFilters.length > 1
-                    ? `${assignedUserFilters.length} users`
-                    : assignedUserFilters.length === 1
-                    ? assignedUserFilters[0]
-                    : "Users"}
-                </span>
-                <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
+                {assignedUserFilters.length > 1 && (
+                  <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
+                    {assignedUserFilters.length}
+                  </span>
+                )}
               </Button>
             </PopoverTrigger>
           </HoverTooltip>
@@ -874,6 +837,7 @@ export function LeadTableToolbar({
   assignableMembers = [],
   onBulkAssign,
   onBulkBlank,
+  isAdmin = true,
 }: LeadTableToolbarProps) {
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   const [bulkAssignQuery, setBulkAssignQuery] = useState("");
@@ -893,7 +857,7 @@ export function LeadTableToolbar({
     );
   };
 
-  if (selectedCount === 0) return null;
+  if (selectedCount === 0 || !isAdmin) return null;
 
   return (
     <div className="p-2 sm:px-3.5 bg-white dark:bg-zinc-900 border-b border-slate-200/80 dark:border-zinc-800">
@@ -1069,16 +1033,18 @@ export function LeadTableToolbar({
                 </PopoverContent>
               </Popover>
             )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onExport?.("selected", "csv")}
-              className="h-7 px-2.5 text-xs gap-1.5 border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 font-semibold cursor-pointer rounded-md"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-primary" />
-              <span>Export</span>
-              <span className="hidden sm:inline">Selected (CSV)</span>
-            </Button>
+            {onExport && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onExport("selected", "csv")}
+                className="h-7 px-2.5 text-xs gap-1.5 border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 font-semibold cursor-pointer rounded-md"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-primary" />
+                <span>Export</span>
+                <span className="hidden sm:inline">Selected (CSV)</span>
+              </Button>
+            )}
           </div>
         </div>
       )}

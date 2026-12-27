@@ -73,6 +73,7 @@ export function PowerDialerSheet({
       in_discussion: 2,
       converted: 3,
       not_interested: 4,
+      invalid_number: 5,
     };
     return [...leads].sort(
       (a, b) => (priority[a.status] ?? 9) - (priority[b.status] ?? 9)

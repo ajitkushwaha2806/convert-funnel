@@ -3,13 +3,10 @@ export type LeadStatus =
   | "not_connected"
   | "in_discussion"
   | "converted"
-  | "not_interested";
+  | "not_interested"
+  | "invalid_number";
 
-export type LeadSource =
-  | "whatsapp"
-  | "instagram"
-  | "website"
-  | "other";
+export type LeadSource = string;
 
 export type AssignmentFilter = "all" | "assigned" | "unassigned";
 
@@ -85,6 +82,8 @@ export interface Lead {
   services: ServiceType[];
   status: LeadStatus;
   source: LeadSource;
+  sourceId?: string;
+  sourceCode?: string;
   adSource?: string;
   sourceAccount?: string;
   zomatoUrl?: string;
@@ -118,6 +117,8 @@ export interface Lead {
   score: number;
   assignedTo: AssignedRep;
   assignedAt?: string;
+  cooldownUntil?: string;
+  returnedCount?: number;
   history?: LeadHistoryItem[];
   createdAt: string;
   updatedAt: string;
@@ -137,6 +138,8 @@ export interface CreateLeadInput {
   receivedAmount?: number;
   paymentDueDate?: string;
   source?: LeadSource;
+  sourceId?: string;
+  sourceCode?: string;
   adSource?: string;
   sourceAccount?: string;
   zomatoUrl?: string;
@@ -146,6 +149,7 @@ export interface CreateLeadInput {
   trustIssueReason?: string;
   trustIssueNotes?: string;
   notes?: string;
+  skipAutoDistribution?: boolean;
 }
 
 export interface UpdateLeadInput {
@@ -172,6 +176,8 @@ export interface UpdateLeadInput {
   city?: string;
   assignedTo?: AssignedRep;
   source?: LeadSource;
+  sourceId?: string;
+  sourceCode?: string;
   adSource?: string;
   sourceAccount?: string;
   zomatoUrl?: string;

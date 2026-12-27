@@ -533,6 +533,11 @@ export function LeadDetailSheet({
               <p className="text-xs text-slate-500 dark:text-zinc-400 px-0.5">
                 {isAdmin ? `Via ${SOURCE_LABELS[lead.source] || lead.source} · ` : ""}
                 Registered {formatDateTime(lead.createdAt)}
+                {isAdmin && (lead.returnedCount || 0) > 0
+                  ? ` · ${lead.returnedCount} ${
+                      lead.returnedCount === 1 ? "attempt" : "attempts"
+                    }`
+                  : ""}
               </p>
             </>
           )}

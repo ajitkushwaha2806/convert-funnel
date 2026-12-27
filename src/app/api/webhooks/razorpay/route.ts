@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db";
 import { RazorpayIntegrationModel } from "@/models/RazorpayIntegration.model";
 import { LeadModel } from "@/models/Lead.model";
 import { decryptIntegrationSecret } from "@/lib/integration-crypto";
+import { emitOrgRealtimeEvent } from "@/lib/realtime-bus";
 import {
   calculatePaymentStatus,
   calculatePendingAmount,
@@ -160,6 +161,11 @@ export async function POST(request: NextRequest) {
       } as never);
 
       await lead.save();
+      emitOrgRealtimeEvent(lead.organisationId, "PAYMENT_RECEIVED", {
+        leadId: lead._id.toString(),
+        amount: paidInr,
+        event: eventName,
+      });
     } else if (
       eventName === "payment_link.expired" ||
       eventName === "payment_link.cancelled"
@@ -176,6 +182,10 @@ export async function POST(request: NextRequest) {
         timestamp: new Date(),
       } as never);
       await lead.save();
+      emitOrgRealtimeEvent(lead.organisationId, "PAYMENT_RECEIVED", {
+        leadId: lead._id.toString(),
+        event: eventName,
+      });
     } else if (eventName === "payment.failed") {
       const reason =
         payEntity?.error_description ||

@@ -80,9 +80,7 @@ export function MobileLeadCard({
 
   const sourceLabel =
     lead.adSource?.trim() ||
-    (lead.source === "other"
-      ? "Manual"
-      : lead.source.charAt(0).toUpperCase() + lead.source.slice(1));
+    ((lead.sourceCode || lead.source || "whatsapp").replace(/_/g, " "));
 
   const serviceNames = (lead.services || [])
     .map((s) => SERVICES_CONFIG[s]?.short || SERVICES_CONFIG[s]?.label || s)
@@ -230,6 +228,7 @@ export function MobileLeadCard({
 
           <LeadStatusCell
             lead={lead}
+            isAdmin={isAdmin}
             onChangeStatus={onStatusChangeRequest}
             onLogTalk={async (id, updates) => {
               await onUpdateLead(id, updates);

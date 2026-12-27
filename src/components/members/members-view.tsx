@@ -13,6 +13,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Ban,
   Check,
   CheckCircle2,
@@ -1007,19 +1014,27 @@ export function MembersView() {
             <span className="h-4 w-px bg-slate-200 dark:bg-zinc-700" />
             <div className="flex items-center gap-2">
               <span className="whitespace-nowrap">Per page:</span>
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
+              <Select
+                value={String(pageSize)}
+                onValueChange={(val) => {
+                  setPageSize(Number(val));
                   setPage(1);
                 }}
-                aria-label="Rows per page"
-                className="h-8 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 text-xs font-semibold text-slate-800 dark:text-zinc-100 outline-none focus:border-primary cursor-pointer"
               >
-                <option value={10}>10</option>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-              </select>
+                <SelectTrigger
+                  aria-label="Rows per page"
+                  className="h-8 w-auto min-w-[68px] gap-1.5 rounded-md border-slate-200 dark:border-zinc-700 bg-slate-50/80 dark:bg-zinc-800/70 px-2.5 text-xs font-semibold text-slate-800 dark:text-zinc-100 shadow-none"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="start" side="top" className="min-w-[88px]">
+                  {[10, 25, 50].map((size) => (
+                    <SelectItem key={size} value={String(size)} className="text-xs">
+                      {size}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

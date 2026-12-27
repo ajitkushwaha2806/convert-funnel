@@ -10,6 +10,8 @@ export interface Organisation {
   address?: string;
   isDefault?: boolean;
   autoTriggerPaymentLinkOnDiscussion?: boolean;
+  followUpMissedAction?: "wait_for_owner" | "return_to_godown";
+  followUpGraceMinutes?: number;
   role?: "Admin" | "Member";
   createdAt: string;
   updatedAt: string;
@@ -24,6 +26,8 @@ export interface CreateOrganisationInput {
   website?: string;
   address?: string;
   autoTriggerPaymentLinkOnDiscussion?: boolean;
+  followUpMissedAction?: "wait_for_owner" | "return_to_godown";
+  followUpGraceMinutes?: number;
 }
 
 export interface UpdateOrganisationInput {
@@ -34,4 +38,6 @@ export interface UpdateOrganisationInput {
   website?: string;
   address?: string;
   autoTriggerPaymentLinkOnDiscussion?: boolean;
+  followUpMissedAction?: "wait_for_owner" | "return_to_godown";
+  followUpGraceMinutes?: number;
 }

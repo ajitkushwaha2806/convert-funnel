@@ -19,6 +19,14 @@ export interface ILeadDocument extends Document {
   services: ServiceType[];
   status: LeadStatus;
   source: LeadSource;
+  sourceId?: string;
+  sourceCode?: string;
+  assignedTeamId?: string;
+  distributionState?: "waiting" | "assigned" | "processing" | "held" | "closed";
+  returnedCount?: number;
+  lastReturnedAt?: Date;
+  lastReturnedById?: string;
+  cooldownUntil?: Date;
   adSource?: string;
   sourceAccount?: string;
   zomatoUrl?: string;
@@ -127,15 +135,30 @@ const LeadSchema = new Schema<ILeadDocument>(
         "in_discussion",
         "converted",
         "not_interested",
+        "invalid_number",
       ],
       default: "new",
       index: true,
     },
     source: {
       type: String,
-      enum: ["whatsapp", "instagram", "website", "other"],
+      trim: true,
+      lowercase: true,
       default: "whatsapp",
     },
+    sourceId: { type: String, trim: true, default: "" },
+    sourceCode: { type: String, trim: true, lowercase: true, default: "" },
+    assignedTeamId: { type: String, trim: true, default: "" },
+    distributionState: {
+      type: String,
+      enum: ["waiting", "assigned", "processing", "held", "closed"],
+      default: "waiting",
+      index: true,
+    },
+    returnedCount: { type: Number, default: 0, min: 0 },
+    lastReturnedAt: { type: Date },
+    lastReturnedById: { type: String, default: "" },
+    cooldownUntil: { type: Date, index: true },
     adSource: { type: String, trim: true, default: "" },
     sourceAccount: { type: String, trim: true, default: "" },
     zomatoUrl: { type: String, trim: true, default: "" },

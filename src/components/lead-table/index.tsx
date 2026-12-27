@@ -14,6 +14,7 @@ import { DEFAULT_COLUMNS, QUICK_STATUS_TABS, SERVICES_CONFIG, formatINR } from "
 import { SOURCE_LABELS } from "@/constants/lead.constants";
 import { CalendarDays, Check, CheckCircle2, ListFilter, MessagesSquare, PhoneCall, RotateCcw, Search, Users } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { MemberMultiSelector } from "@/components/ui/member-multi-selector";
 import { MobileLeadCard } from "./components/mobile-lead-card";
 import { useLeadTable } from "./hooks/use-lead-table";
 import { LeadTableHeaderCell } from "./components/lead-table-header-cell";
@@ -726,96 +727,19 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
 
             {/* Team Members Multi-Select (Admin only) */}
             {isAdmin && assignableMembers.length > 0 && (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
-                    Team Members
-                  </span>
-                  {assignedUserFilters.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setAssignedUserFilters([])}
-                      className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
-                    >
-                      Clear ({assignedUserFilters.length})
-                    </button>
-                  )}
-                </div>
-
-                <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 overflow-hidden">
-                  {assignableMembers.length > 4 && (
-                    <div className="relative p-2 border-b border-slate-200/70 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-                      <Search className="absolute left-4.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                      <input
-                        type="text"
-                        value={mobileMemberQuery}
-                        onChange={(e) => setMobileMemberQuery(e.target.value)}
-                        placeholder="Search member..."
-                        className="w-full h-8 pl-7 pr-2.5 rounded-sm border border-slate-200/80 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950 text-xs text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:border-primary"
-                      />
-                    </div>
-                  )}
-
-                  <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/80 bg-white dark:bg-zinc-900">
-                    {assignableMembers
-                      .filter((m) => {
-                        const q = mobileMemberQuery.trim().toLowerCase();
-                        if (!q) return true;
-                        return (
-                          m.name.toLowerCase().includes(q) ||
-                          m.email.toLowerCase().includes(q)
-                        );
-                      })
-                      .map((m) => {
-                        const isActive = assignedUserFilters.includes(m.email);
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() => {
-                              setAssignedUserFilters(
-                                isActive
-                                  ? assignedUserFilters.filter((e) => e !== m.email)
-                                  : [...assignedUserFilters, m.email]
-                              );
-                            }}
-                            className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 text-left transition-colors cursor-pointer ${
-                              isActive
-                                ? "bg-primary/[0.06]"
-                                : "hover:bg-slate-50 dark:hover:bg-zinc-800/60"
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                              <MemberAvatar
-                                name={m.name}
-                                initials={m.initials}
-                                avatar={m.avatar}
-                                size="sm"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate">
-                                  {m.name}
-                                </div>
-                                <div className="text-[10.5px] text-slate-400 truncate">
-                                  {m.email}
-                                </div>
-                              </div>
-                            </div>
-                            <span
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border transition-colors ${
-                                isActive
-                                  ? "bg-primary border-primary text-primary-foreground"
-                                  : "border-slate-300 dark:border-zinc-600 bg-white dark:bg-zinc-900"
-                              }`}
-                            >
-                              {isActive && <Check className="h-3 w-3" />}
-                            </span>
-                          </button>
-                        );
-                      })}
-                  </div>
-                </div>
-              </div>
+              <MemberMultiSelector
+                label="Team Members"
+                members={assignableMembers.map((m) => ({
+                  id: m.email,
+                  name: m.name,
+                  email: m.email,
+                  avatar: m.avatar,
+                  initials: m.initials,
+                }))}
+                selectedIds={assignedUserFilters}
+                onChange={setAssignedUserFilters}
+                maxHeightClassName="max-h-64"
+              />
             )}
 
             {/* Quick Utility Actions: Refresh | Import | Export | Assign N */}
@@ -1027,10 +951,11 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           onRefresh={refetch}
           selectedCount={selectedIds.size}
           onClearSelection={clearSelection}
-          onExport={handleExport}
+          onExport={isAdmin ? handleExport : undefined}
           assignableMembers={assignableMembers}
           onBulkAssign={isAdmin ? handleBulkAssign : undefined}
-          onBulkBlank={handleBulkBlank}
+          onBulkBlank={isAdmin ? handleBulkBlank : undefined}
+          isAdmin={isAdmin}
         />
 
         {/* Combined Single Row Below Search: Status Tabs + Date Filters */}
@@ -1186,7 +1111,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                     return (
                       <TableHead
                         key="actions"
-                        className="w-12 text-right px-3 text-xs uppercase tracking-wider text-muted-foreground"
+                        className="w-28 text-right px-3.5 text-xs font-medium text-slate-500"
                       >
                         Actions
                       </TableHead>
@@ -1217,11 +1142,18 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                 data.map((lead) => {
                   const isSelected = selectedIds.has(lead.id);
 
+                  const rowStatusClass =
+                    lead.status === "converted"
+                      ? "bg-emerald-50/60 hover:bg-emerald-50/90 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/35"
+                      : lead.status === "not_interested"
+                      ? "bg-rose-50/60 hover:bg-rose-50/90 dark:bg-rose-950/20 dark:hover:bg-rose-950/35"
+                      : "";
+
                   return (
                     <TableRow
                       key={lead.id}
                       data-state={isSelected ? "selected" : undefined}
-                      className="transition-colors hover:bg-slate-50/90 dark:hover:bg-slate-800/50 cursor-pointer"
+                      className={`cursor-pointer ${rowStatusClass}`}
                       onClick={() => handleRowClick(lead)}
                     >
                       {activeColumns.map((col) => {
@@ -1267,6 +1199,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                               >
                                 <LeadStatusCell
                                   lead={lead}
+                                  isAdmin={isAdmin}
                                   onChangeStatus={handleStatusChangeRequest}
                                   onLogTalk={handleUpdateLeadFromSheet}
                                 />
@@ -1343,6 +1276,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                               >
                                 <LeadActionsCell
                                   lead={lead}
+                                  onDial={handleDialLead}
                                   onAction={handleLeadAction}
                                 />
                               </TableCell>

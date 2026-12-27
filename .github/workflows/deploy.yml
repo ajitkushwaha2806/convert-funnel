@@ -1,0 +1,35 @@
+name: Deploy to EC2
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/id_ec2
+          chmod 600 ~/.ssh/id_ec2
+          ssh -o StrictHostKeyChecking=no -i ~/.ssh/id_ec2 "ubuntu@$EC2_HOST" '
+            set -e
+            export PATH="$HOME/.nvm/versions/node/$(ls $HOME/.nvm/versions/node 2>/dev/null | tail -n 1)/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+            cd /var/www/leadio
+            git fetch origin main
+            git reset --hard origin/main
+            npm ci
+            npm run build
+            if pm2 describe leadio >/dev/null 2>&1; then
+              pm2 restart leadio --update-env
+            else
+              pm2 start npm --name leadio -- start
+            fi
+            pm2 save
+          '

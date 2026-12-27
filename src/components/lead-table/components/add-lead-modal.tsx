@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useOrganisation } from "@/contexts/organisation-context";
 import {
   Sheet,
@@ -71,7 +71,28 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
     "swiggy_onboarding",
   ]);
   const [status, setStatus] = useState<LeadStatus>("new");
-  const [source, setSource] = useState<LeadSource>("whatsapp");
+  const [source, setSource] = useState<string>("whatsapp");
+  const [orgSources, setOrgSources] = useState<
+    Array<{ id: string; name: string; code: string; isActive: boolean }>
+  >([]);
+
+  useEffect(() => {
+    if (!isOpen || !activeOrgId) return;
+    fetch(`/api/lead-distribution/sources?organisationId=${encodeURIComponent(activeOrgId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const active = Array.isArray(data?.sources)
+          ? data.sources.filter((s: { isActive?: boolean }) => s.isActive !== false)
+          : [];
+        setOrgSources(active);
+        if (active.length > 0) {
+          setSource((prev) =>
+            active.some((s: { code: string }) => s.code === prev) ? prev : active[0].code
+          );
+        }
+      })
+      .catch(() => {});
+  }, [isOpen, activeOrgId]);
   const [dealAmount, setDealAmount] = useState<number>(0);
   const [receivedAmount, setReceivedAmount] = useState<number>(0);
   const [paymentDueDate, setPaymentDueDate] = useState<string>("");
@@ -116,6 +137,9 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
       const resolvedRestaurant = restaurantName.trim() || name.trim() || cleanPhone;
       const resolvedName = name.trim() || restaurantName.trim() || cleanPhone;
 
+      const selectedOrgSource = orgSources.find((s) => s.code === source);
+      const resolvedCode = selectedOrgSource?.code || source || "whatsapp";
+
       const payload: CreateLeadInput = {
         organisationId: activeOrgId,
         restaurantName: resolvedRestaurant,
@@ -126,7 +150,9 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
         city: city.trim() || "Unspecified",
         services,
         status,
-        source,
+        source: resolvedCode,
+        sourceId: selectedOrgSource?.id,
+        sourceCode: resolvedCode,
         assignedTo,
         dealAmount: status === "converted" ? dealAmount : 0,
         receivedAmount: status === "converted" ? receivedAmount : 0,
@@ -311,16 +337,22 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   Lead Source
                 </label>
-                <Select value={source} onValueChange={(v) => setSource(v as LeadSource)}>
+                <Select value={source} onValueChange={setSource}>
                   <SelectTrigger className="h-10 text-xs rounded-md">
                     <SelectValue placeholder="Source" />
                   </SelectTrigger>
-                  <SelectContent className="w-[220px] p-1.5">
-                    {Object.entries(SOURCE_LABELS).map(([key, label]) => (
-                      <SelectItem key={key} value={key} className="py-1.5 px-2.5">
-                        {label}
-                      </SelectItem>
-                    ))}
+                  <SelectContent className="w-[240px] p-1.5">
+                    {orgSources.length > 0
+                      ? orgSources.map((s) => (
+                          <SelectItem key={s.id} value={s.code} className="py-1.5 px-2.5 text-xs">
+                            {s.name}
+                          </SelectItem>
+                        ))
+                      : Object.entries(SOURCE_LABELS).map(([key, label]) => (
+                          <SelectItem key={key} value={key} className="py-1.5 px-2.5 text-xs">
+                            {label}
+                          </SelectItem>
+                        ))}
                   </SelectContent>
                 </Select>
               </div>

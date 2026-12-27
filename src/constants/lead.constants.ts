@@ -201,6 +201,15 @@ export const STATUS_CONFIG: Record<LeadStatus, StatusMeta> = {
     iconBgClass: "bg-rose-500 text-white",
     description: "Declined or lost opportunity",
   },
+  invalid_number: {
+    label: "Invalid Number",
+    value: "invalid_number",
+    variant: "secondary",
+    dotClass: "bg-slate-500",
+    buttonClass: "bg-slate-100 text-slate-700 border-slate-300/90 hover:bg-slate-200/70 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700",
+    iconBgClass: "bg-slate-600 text-white",
+    description: "Wrong or invalid number — excluded from distribution",
+  },
 };
 
 export const NOT_INTERESTED_REASONS = [
@@ -260,6 +269,7 @@ export const QUICK_STATUS_TABS: { label: string; value: LeadStatus | "all" }[] =
   { label: "In Discussion", value: "in_discussion" },
   { label: "Converted", value: "converted" },
   { label: "Not Interested", value: "not_interested" },
+  { label: "Invalid Number", value: "invalid_number" },
 ];
 
 export const DEFAULT_PAGINATION = {

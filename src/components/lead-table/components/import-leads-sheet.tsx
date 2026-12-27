@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Sheet,
   SheetContent,
@@ -192,7 +192,28 @@ export function ImportLeadsSheet({
     services: "__none__",
     notes: "__none__",
   });
-  const [defaultSource, setDefaultSource] = useState<LeadSource>("whatsapp");
+  const [defaultSource, setDefaultSource] = useState<string>("whatsapp");
+  const [orgSources, setOrgSources] = useState<
+    Array<{ id: string; name: string; code: string; isActive: boolean }>
+  >([]);
+
+  useEffect(() => {
+    if (!open || !activeOrgId) return;
+    fetch(`/api/lead-distribution/sources?organisationId=${encodeURIComponent(activeOrgId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const active = Array.isArray(data?.sources)
+          ? data.sources.filter((s: { isActive?: boolean }) => s.isActive !== false)
+          : [];
+        setOrgSources(active);
+        if (active.length > 0) {
+          setDefaultSource((prev) =>
+            active.some((s: { code: string }) => s.code === prev) ? prev : active[0].code
+          );
+        }
+      })
+      .catch(() => {});
+  }, [open, activeOrgId]);
   const [assignMemberId, setAssignMemberId] = useState<string>("__unassigned__");
   const [skipDuplicates, setSkipDuplicates] = useState<boolean>(true);
   const [isImporting, setIsImporting] = useState(false);
@@ -287,6 +308,12 @@ export function ImportLeadsSheet({
       const rawServices = idxServices >= 0 ? r[idxServices] : undefined;
       const rawNotes = idxNotes >= 0 ? (r[idxNotes] || "").trim() : "";
 
+      const selectedOrgSource = orgSources.find((s) => s.code === defaultSource);
+      const resolvedDefaultCode = selectedOrgSource?.code || defaultSource || "whatsapp";
+      const resolvedRowSource = rawSource
+        ? parseSourceValue(rawSource, resolvedDefaultCode)
+        : resolvedDefaultCode;
+
       valid.push({
         organisationId: activeOrgId || undefined,
         phone: rawPhone,
@@ -294,7 +321,9 @@ export function ImportLeadsSheet({
         name: rawName || rawRest || rawPhone,
         city: rawCity || "Unspecified",
         email: rawEmail,
-        source: parseSourceValue(rawSource, defaultSource),
+        source: resolvedRowSource,
+        sourceId: rawSource ? undefined : selectedOrgSource?.id,
+        sourceCode: resolvedRowSource,
         adSource: rawAd,
         services: parseServicesValue(rawServices),
         notes: rawNotes,
@@ -302,7 +331,7 @@ export function ImportLeadsSheet({
     }
 
     return { validLeads: valid, skippedCount: skipped };
-  }, [rows, headers, mapping, defaultSource, activeOrgId]);
+  }, [rows, headers, mapping, defaultSource, orgSources, activeOrgId]);
 
   const handleImport = async () => {
     if (validLeads.length === 0 || isImporting) return;
@@ -579,17 +608,23 @@ export function ImportLeadsSheet({
                     </label>
                     <Select
                       value={defaultSource}
-                      onValueChange={(v) => setDefaultSource(v as LeadSource)}
+                      onValueChange={setDefaultSource}
                     >
                       <SelectTrigger className="h-9 text-xs rounded-md bg-slate-50/70 dark:bg-zinc-950/50">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {(Object.keys(SOURCE_LABELS) as LeadSource[]).map((key) => (
-                          <SelectItem key={key} value={key} className="text-xs">
-                            {SOURCE_LABELS[key]}
-                          </SelectItem>
-                        ))}
+                        {orgSources.length > 0
+                          ? orgSources.map((s) => (
+                              <SelectItem key={s.id} value={s.code} className="text-xs">
+                                {s.name}
+                              </SelectItem>
+                            ))
+                          : (Object.keys(SOURCE_LABELS) as LeadSource[]).map((key) => (
+                              <SelectItem key={key} value={key} className="text-xs">
+                                {SOURCE_LABELS[key]}
+                              </SelectItem>
+                            ))}
                       </SelectContent>
                     </Select>
                   </div>

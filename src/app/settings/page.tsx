@@ -22,6 +22,7 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  Clock,
   ExternalLink,
   Eye,
   FileAudio,
@@ -41,6 +42,26 @@ export default function SettingsPage() {
   const autoTriggerPaymentLink = Boolean(
     activeOrg?.autoTriggerPaymentLinkOnDiscussion
   );
+  const followUpMissedAction =
+    activeOrg?.followUpMissedAction === "return_to_godown"
+      ? "return_to_godown"
+      : "wait_for_owner";
+  const [graceInput, setGraceInput] = useState(
+    String(
+      typeof activeOrg?.followUpGraceMinutes === "number"
+        ? activeOrg.followUpGraceMinutes
+        : 120
+    )
+  );
+  useEffect(() => {
+    setGraceInput(
+      String(
+        typeof activeOrg?.followUpGraceMinutes === "number"
+          ? activeOrg.followUpGraceMinutes
+          : 120
+      )
+    );
+  }, [activeOrg?.followUpGraceMinutes]);
   const [isSavingOrgSetting, setIsSavingOrgSetting] = useState(false);
 
   const [autoAcceptCall, setAutoAcceptCall] = useState(false);
@@ -389,6 +410,163 @@ export default function SettingsPage() {
                     }`}
                   />
                 </button>
+              </div>
+
+              {/* Missed Follow-up Escalation (When Owner is Offline) */}
+              <div className="px-4 py-3.5 bg-white dark:bg-zinc-950 border-t border-slate-100 dark:border-zinc-800/80 space-y-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-amber-500/10 text-amber-600">
+                    <Clock className="size-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-semibold text-slate-900 dark:text-zinc-100">
+                      Follow-up Escalation (When Owner Offline)
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug mt-0.5">
+                      Decide what happens if a due follow-up is missed while the rep is offline
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {[
+                    {
+                      value: "wait_for_owner" as const,
+                      title: "Wait for Same Owner",
+                      desc: "Keep held until rep comes online",
+                    },
+                    {
+                      value: "return_to_godown" as const,
+                      title: "Return to Lead Godown",
+                      desc: "Re-distribute after grace period",
+                    },
+                  ].map((opt) => {
+                    const active = followUpMissedAction === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        disabled={isSavingOrgSetting}
+                        onClick={async () => {
+                          if (active) return;
+                          setIsSavingOrgSetting(true);
+                          setSavedMsg("");
+                          try {
+                            await updateOrganisation(activeOrg.id, {
+                              followUpMissedAction: opt.value,
+                            });
+                            setSavedMsg("Follow-up escalation updated");
+                          } finally {
+                            setIsSavingOrgSetting(false);
+                          }
+                        }}
+                        className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-sm border text-left transition-all cursor-pointer focus:outline-none ${
+                          active
+                            ? "bg-primary/[0.07] border-primary/40 text-slate-900 dark:text-zinc-100"
+                            : "bg-slate-50/70 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:bg-slate-100/70"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div
+                            className={`text-xs font-bold ${
+                              active ? "text-primary" : "text-slate-800 dark:text-zinc-200"
+                            }`}
+                          >
+                            {opt.title}
+                          </div>
+                          <div className="text-[10.5px] text-slate-400 mt-0.5">
+                            {opt.desc}
+                          </div>
+                        </div>
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            active
+                              ? "border-primary bg-primary text-white"
+                              : "border-slate-300 dark:border-zinc-600"
+                          }`}
+                        >
+                          {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {followUpMissedAction === "return_to_godown" && (
+                  <div className="rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/60 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-700 dark:text-zinc-200">
+                        Grace Period
+                      </span>
+                      <span className="px-2 py-0.5 rounded-sm bg-amber-50 text-amber-700 border border-amber-200/80 text-[10.5px] font-bold tabular-nums">
+                        {Number(graceInput) === 0
+                          ? "Immediate"
+                          : Number(graceInput) >= 60 && Number(graceInput) % 60 === 0
+                          ? `${Number(graceInput) / 60} hr`
+                          : `${Number(graceInput) || 0} min`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {[
+                        { label: "+30m", val: "30" },
+                        { label: "+1h", val: "60" },
+                        { label: "+2h", val: "120" },
+                      ].map((p) => (
+                        <button
+                          key={p.val}
+                          type="button"
+                          disabled={isSavingOrgSetting}
+                          onClick={async () => {
+                            setGraceInput(p.val);
+                            setIsSavingOrgSetting(true);
+                            setSavedMsg("");
+                            try {
+                              await updateOrganisation(activeOrg.id, {
+                                followUpGraceMinutes: Number(p.val),
+                              });
+                              setSavedMsg("Grace period saved");
+                            } finally {
+                              setIsSavingOrgSetting(false);
+                            }
+                          }}
+                          className={`h-8 min-w-[56px] px-3 rounded-sm text-[11px] font-semibold border cursor-pointer transition-all focus:outline-none shrink-0 ${
+                            graceInput === p.val
+                              ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                              : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100"
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                      <div className="relative flex-1 min-w-[80px]">
+                        <input
+                          type="number"
+                          min={0}
+                          value={graceInput}
+                          onChange={(e) => setGraceInput(e.target.value)}
+                          onBlur={async () => {
+                            const num = Math.max(0, Number(graceInput) || 0);
+                            if (num === activeOrg?.followUpGraceMinutes) return;
+                            setIsSavingOrgSetting(true);
+                            setSavedMsg("");
+                            try {
+                              await updateOrganisation(activeOrg.id, {
+                                followUpGraceMinutes: num,
+                              });
+                              setSavedMsg("Grace period saved");
+                            } finally {
+                              setIsSavingOrgSetting(false);
+                            }
+                          }}
+                          className="w-full h-8 pl-1.5 pr-8 border-0 border-b-2 border-slate-300 dark:border-zinc-700 rounded-none bg-transparent text-xs font-semibold tabular-nums focus:outline-none focus:border-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                        <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10.5px] font-semibold text-slate-400">
+                          min
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </>

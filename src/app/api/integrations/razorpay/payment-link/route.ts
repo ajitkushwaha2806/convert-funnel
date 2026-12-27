@@ -20,6 +20,18 @@ function normalizeIndianPhone(raw: string): string {
 }
 
 /**
+ * Strips 4-byte UTF-8 characters (emojis / surrogate pairs) so Razorpay's
+ * utf8mb3 MySQL backend never throws Error 3988.
+ */
+function sanitizeForRazorpay(raw: string, fallback: string): string {
+  const cleaned = raw
+    .replace(/[\uD800-\uDFFF]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || fallback;
+}
+
+/**
  * POST /api/integrations/razorpay/payment-link
  * Creates a Razorpay Payment Link using the current user's mapped Razorpay account
  * (or the org's first active Razorpay account for Admins without a specific mapping).
@@ -124,19 +136,25 @@ export async function POST(request: NextRequest) {
         : undefined;
 
     const customer: Record<string, string> = {
-      name: (lead.name || lead.restaurantName || "Customer").slice(0, 80),
+      name: sanitizeForRazorpay(
+        lead.name || lead.restaurantName || "",
+        "Customer"
+      ).slice(0, 80),
     };
     if (contact) customer.contact = contact;
     if (email) customer.email = email;
+
+    const cleanDesc = sanitizeForRazorpay(
+      description || `${lead.restaurantName || lead.name || "Leadio"} Payment`,
+      "Leadio Payment"
+    ).slice(0, 200);
 
     const payload = {
       amount: Math.round(amount * 100),
       currency: "INR",
       accept_partial: false,
       reference_id: `${lead._id.toString()}_${Date.now().toString().slice(-6)}`,
-      description:
-        description ||
-        `${lead.restaurantName || lead.name || "Leadio"} Payment`,
+      description: cleanDesc,
       customer,
       notify: {
         sms: Boolean(notifyCustomer && contact),

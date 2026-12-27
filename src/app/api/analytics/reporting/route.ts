@@ -1,0 +1,419 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/db";
+import { requireDistributionAdmin } from "@/lib/lead-distribution-auth";
+import { LeadModel } from "@/models/Lead.model";
+import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
+
+function parseDateBounds(fromParam: string | null, toParam: string | null) {
+  const now = new Date();
+  const end = toParam ? new Date(toParam) : new Date(now);
+  if (Number.isNaN(end.getTime())) end.setTime(now.getTime());
+  end.setHours(23, 59, 59, 999);
+
+  const start = fromParam ? new Date(fromParam) : new Date(end);
+  if (!fromParam || Number.isNaN(start.getTime())) {
+    start.setTime(end.getTime());
+    start.setDate(start.getDate() - 6);
+  }
+  start.setHours(0, 0, 0, 0);
+
+  return { start, end };
+}
+
+function getInitials(name: string): string {
+  return (
+    name
+      .split(" ")
+      .filter(Boolean)
+      .map((p) => p[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) || "U"
+  );
+}
+
+/**
+ * GET /api/analytics/reporting?organisationId=...&from=YYYY-MM-DD&to=YYYY-MM-DD
+ * Admin-only member call, conversion, daily trend, and source-wise analytics report.
+ */
+export async function GET(request: NextRequest) {
+  try {
+    await connectDB();
+    const { searchParams } = new URL(request.url);
+    const organisationId = searchParams.get("organisationId")?.trim() || "";
+    const auth = await requireDistributionAdmin(organisationId);
+    if (auth.error) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
+    const { start, end } = parseDateBounds(
+      searchParams.get("from"),
+      searchParams.get("to")
+    );
+    const filterMemberParam =
+      searchParams.get("memberIds")?.trim() ||
+      searchParams.get("memberId")?.trim() ||
+      "all";
+    const filterMemberIds =
+      filterMemberParam && filterMemberParam !== "all"
+        ? new Set(
+          filterMemberParam
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
+        : new Set<string>();
+
+    const filterSourceParam =
+      searchParams.get("sources")?.trim().toLowerCase() ||
+      searchParams.get("source")?.trim().toLowerCase() ||
+      "all";
+    const filterSourceCodes =
+      filterSourceParam && filterSourceParam !== "all"
+        ? new Set(
+          filterSourceParam
+            .split(",")
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean)
+        )
+        : new Set<string>();
+
+    const [members, leads] = await Promise.all([
+      OrganizationMemberModel.find({ organisationId, status: "Active" })
+        .sort({ name: 1 })
+        .lean(),
+      LeadModel.find({
+        organisationId,
+        $or: [
+          {
+            "history.timestamp": {
+              $gte: start.toISOString(),
+              $lte: end.toISOString(),
+            },
+          },
+          { assignedAt: { $gte: start, $lte: end } },
+          { createdAt: { $gte: start, $lte: end } },
+        ],
+      })
+        .select(
+          "source sourceCode status dealAmount receivedAmount assignedTo assignedAt history createdAt"
+        )
+        .lean(),
+    ]);
+
+    const memberById = new Map<string, { id: string; name: string; email: string }>();
+    const memberByEmail = new Map<string, string>();
+
+    for (const m of members) {
+      const mId = m._id.toString();
+      memberById.set(mId, { id: mId, name: m.name, email: m.email });
+      if (m.email) memberByEmail.set(m.email.toLowerCase(), mId);
+    }
+
+    interface MemberAcc {
+      memberId: string;
+      name: string;
+      email: string;
+      avatar: string;
+      initials: string;
+      assignedLeadsCount: number;
+      totalCalls: number;
+      pickedUpCalls: number;
+      notConnectedCalls: number;
+      inDiscussionCount: number;
+      conversionsCount: number;
+      totalDealAmount: number;
+      totalCollectedAmount: number;
+      totalTalkSec: number;
+      talkSamples: number;
+    }
+
+    const memberStats = new Map<string, MemberAcc>();
+    for (const m of members) {
+      const mId = m._id.toString();
+      memberStats.set(mId, {
+        memberId: mId,
+        name: m.name,
+        email: m.email,
+        avatar: m.avatar || "",
+        initials: getInitials(m.name),
+        assignedLeadsCount: 0,
+        totalCalls: 0,
+        pickedUpCalls: 0,
+        notConnectedCalls: 0,
+        inDiscussionCount: 0,
+        conversionsCount: 0,
+        totalDealAmount: 0,
+        totalCollectedAmount: 0,
+        totalTalkSec: 0,
+        talkSamples: 0,
+      });
+    }
+
+    interface SourceAcc {
+      source: string;
+      totalLeads: number;
+      callsMade: number;
+      connectedCount: number;
+      conversionsCount: number;
+      totalDealAmount: number;
+      totalCollectedAmount: number;
+    }
+    const sourceStats = new Map<string, SourceAcc>();
+
+    const getSourceAcc = (src: string) => {
+      const key = (src || "other").toLowerCase();
+      let acc = sourceStats.get(key);
+      if (!acc) {
+        acc = {
+          source: key,
+          totalLeads: 0,
+          callsMade: 0,
+          connectedCount: 0,
+          conversionsCount: 0,
+          totalDealAmount: 0,
+          totalCollectedAmount: 0,
+        };
+        sourceStats.set(key, acc);
+      }
+      return acc;
+    };
+
+    // Build daily buckets
+    const dailyMap = new Map<
+      string,
+      { date: string; label: string; calls: number; connected: number; conversions: number }
+    >();
+    const cursorDate = new Date(start);
+    while (cursorDate <= end) {
+      const iso = cursorDate.toISOString().slice(0, 10);
+      dailyMap.set(iso, {
+        date: iso,
+        label: cursorDate.toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+        }),
+        calls: 0,
+        connected: 0,
+        conversions: 0,
+      });
+      cursorDate.setDate(cursorDate.getDate() + 1);
+    }
+
+    let totalCalls = 0;
+    let pickedUpCalls = 0;
+    let notConnectedCalls = 0;
+    let totalConversions = 0;
+    let totalDealValue = 0;
+    let totalCollected = 0;
+    let globalTalkSec = 0;
+    let globalTalkSamples = 0;
+
+    const allSourceCodes = new Set<string>();
+
+    for (const lead of leads) {
+      const srcCode = (lead.sourceCode || lead.source || "other").toLowerCase();
+      allSourceCodes.add(srcCode);
+      if (filterSourceCodes.size > 0 && !filterSourceCodes.has(srcCode)) continue;
+
+      const sAcc = getSourceAcc(srcCode);
+      const createdAt = lead.createdAt ? new Date(lead.createdAt) : null;
+      if (createdAt && createdAt >= start && createdAt <= end) {
+        sAcc.totalLeads += 1;
+      }
+
+      // Count assigned leads to member within date range
+      const assignedDate = lead.assignedAt
+        ? new Date(lead.assignedAt)
+        : createdAt;
+      if (assignedDate && assignedDate >= start && assignedDate <= end) {
+        let ownerId = lead.assignedTo?.id ? String(lead.assignedTo.id) : "";
+        if (!memberStats.has(ownerId) && lead.assignedTo?.email) {
+          ownerId =
+            memberByEmail.get(String(lead.assignedTo.email).toLowerCase()) || "";
+        }
+        if (
+          ownerId &&
+          memberStats.has(ownerId) &&
+          (filterMemberIds.size === 0 || filterMemberIds.has(ownerId))
+        ) {
+          memberStats.get(ownerId)!.assignedLeadsCount += 1;
+        }
+      }
+
+      const historyList = Array.isArray(lead.history) ? lead.history : [];
+      for (const h of historyList) {
+        const ts = h.timestamp ? new Date(h.timestamp) : null;
+        if (!ts || ts < start || ts > end) continue;
+
+        // Resolve actor memberId
+        let actorId = h.changedById ? String(h.changedById) : "";
+        if (!memberStats.has(actorId) && h.changedByEmail) {
+          actorId = memberByEmail.get(String(h.changedByEmail).toLowerCase()) || "";
+        }
+        if (!memberStats.has(actorId) && lead.assignedTo?.id) {
+          actorId = String(lead.assignedTo.id);
+        }
+
+        if (filterMemberIds.size > 0 && !filterMemberIds.has(actorId)) continue;
+
+        const mAcc = actorId ? memberStats.get(actorId) : undefined;
+        const dayKey = ts.toISOString().slice(0, 10);
+        const dayBucket = dailyMap.get(dayKey);
+
+        const isCallEvent =
+          Boolean(h.callOutcome) ||
+          h.callDurationSec !== undefined ||
+          h.ringingDurationSec !== undefined ||
+          (h.action === "status_change" &&
+            ["not_connected", "in_discussion", "not_interested"].includes(
+              String(h.toStatus || "")
+            ));
+
+        const isConnected =
+          h.callOutcome === "picked_up" ||
+          h.toStatus === "in_discussion" ||
+          h.action === "converted" ||
+          h.action === "re_converted";
+
+        const isNotConnected =
+          h.toStatus === "not_connected" ||
+          (h.callOutcome && h.callOutcome !== "picked_up");
+
+        if (isCallEvent || h.action === "converted" || h.action === "re_converted") {
+          totalCalls += 1;
+          sAcc.callsMade += 1;
+          if (dayBucket) dayBucket.calls += 1;
+          if (mAcc) mAcc.totalCalls += 1;
+
+          if (isConnected) {
+            pickedUpCalls += 1;
+            sAcc.connectedCount += 1;
+            if (dayBucket) dayBucket.connected += 1;
+            if (mAcc) mAcc.pickedUpCalls += 1;
+          } else {
+            notConnectedCalls += 1;
+            if (mAcc) mAcc.notConnectedCalls += 1;
+          }
+
+          if (h.callDurationSec && Number(h.callDurationSec) > 0) {
+            const dur = Number(h.callDurationSec);
+            globalTalkSec += dur;
+            globalTalkSamples += 1;
+            if (mAcc) {
+              mAcc.totalTalkSec += dur;
+              mAcc.talkSamples += 1;
+            }
+          }
+        }
+
+        if (h.toStatus === "in_discussion" && mAcc) {
+          mAcc.inDiscussionCount += 1;
+        }
+
+        if (h.action === "converted" || h.action === "re_converted") {
+          const dealAmt = Number(h.dealAmount || lead.dealAmount || 0);
+          const recAmt = Number(h.receivedAmount || lead.receivedAmount || 0);
+          totalConversions += 1;
+          totalDealValue += dealAmt;
+          totalCollected += recAmt;
+          sAcc.conversionsCount += 1;
+          sAcc.totalDealAmount += dealAmt;
+          sAcc.totalCollectedAmount += recAmt;
+          if (dayBucket) dayBucket.conversions += 1;
+          if (mAcc) {
+            mAcc.conversionsCount += 1;
+            mAcc.totalDealAmount += dealAmt;
+            mAcc.totalCollectedAmount += recAmt;
+          }
+        }
+      }
+    }
+
+    const memberRows = Array.from(memberStats.values())
+      .map((m) => ({
+        ...m,
+        connectRatePct:
+          m.totalCalls > 0
+            ? Math.round((m.pickedUpCalls / m.totalCalls) * 100)
+            : 0,
+        conversionRatePct:
+          m.totalCalls > 0
+            ? Math.round((m.conversionsCount / m.totalCalls) * 100)
+            : 0,
+        avgCallDurationSec:
+          m.talkSamples > 0 ? Math.round(m.totalTalkSec / m.talkSamples) : 0,
+      }))
+      .filter(
+        (m) => filterMemberIds.size === 0 || filterMemberIds.has(m.memberId)
+      )
+      .sort(
+        (a, b) =>
+          b.totalCalls - a.totalCalls || b.conversionsCount - a.conversionsCount
+      );
+
+    const sourceRows = Array.from(sourceStats.values())
+      .map((s) => ({
+        ...s,
+        conversionRatePct:
+          s.callsMade > 0
+            ? Math.round((s.conversionsCount / s.callsMade) * 100)
+            : s.totalLeads > 0
+              ? Math.round((s.conversionsCount / s.totalLeads) * 100)
+              : 0,
+      }))
+      .sort((a, b) => b.totalLeads - a.totalLeads || b.callsMade - a.callsMade);
+
+    const topCaller =
+      [...memberRows].sort((a, b) => b.totalCalls - a.totalCalls)[0] || null;
+    const topConverter =
+      [...memberRows].sort(
+        (a, b) =>
+          b.conversionsCount - a.conversionsCount ||
+          b.totalDealAmount - a.totalDealAmount
+      )[0] || null;
+
+    return NextResponse.json({
+      range: {
+        from: start.toISOString().slice(0, 10),
+        to: end.toISOString().slice(0, 10),
+      },
+      summary: {
+        totalCalls,
+        pickedUpCalls,
+        notConnectedCalls,
+        connectRatePct:
+          totalCalls > 0 ? Math.round((pickedUpCalls / totalCalls) * 100) : 0,
+        totalConversions,
+        conversionRatePct:
+          totalCalls > 0 ? Math.round((totalConversions / totalCalls) * 100) : 0,
+        totalDealValue,
+        totalCollected,
+        avgCallDurationSec:
+          globalTalkSamples > 0
+            ? Math.round(globalTalkSec / globalTalkSamples)
+            : 0,
+      },
+      topCaller: topCaller && topCaller.totalCalls > 0 ? topCaller : null,
+      topConverter:
+        topConverter && topConverter.conversionsCount > 0 ? topConverter : null,
+      dailySeries: Array.from(dailyMap.values()),
+      members: memberRows,
+      sources: sourceRows,
+      allMembers: members.map((m) => ({
+        memberId: m._id.toString(),
+        name: m.name,
+        email: m.email,
+        avatar: m.avatar || "",
+        initials: getInitials(m.name),
+      })),
+      allSources: Array.from(allSourceCodes).sort(),
+    });
+  } catch (err) {
+    console.error("GET /api/analytics/reporting error:", err);
+    return NextResponse.json(
+      { error: "Failed to load reporting analytics" },
+      { status: 500 }
+    );
+  }
+}

@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 export const SESSION_COOKIE_NAME = "leadio_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -100,10 +100,16 @@ export async function verifySessionToken(
 
 export async function setSessionCookie(token: string) {
   const cookieStore = await cookies();
+  const headerStore = await headers();
+  const proto = headerStore.get("x-forwarded-proto") || "";
+  const isHttps =
+    proto.split(",")[0].trim() === "https" ||
+    process.env.COOKIE_SECURE === "true";
+
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
   });

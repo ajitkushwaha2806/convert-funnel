@@ -159,13 +159,15 @@ export async function POST(request: NextRequest) {
     const actor = await resolveActor(session, body.organisationId);
 
     let autoAssignedTo = body.assignedTo;
-    if (!autoAssignedTo && body.organisationId && session) {
-        const role = await OrganisationService.getUserRoleInOrganisation(
-          body.organisationId,
-          session.userId,
-          session.email
-        );
-        if (role === "Member") {
+    let isAdminCreator = false;
+    if (body.organisationId && session) {
+      const role = await OrganisationService.getUserRoleInOrganisation(
+        body.organisationId,
+        session.userId,
+        session.email
+      );
+      if (role === "Member") {
+        if (!autoAssignedTo) {
           const member = await OrganizationMemberModel.findOne({
             organisationId: body.organisationId,
             status: "Active",
@@ -189,6 +191,9 @@ export async function POST(request: NextRequest) {
               .slice(0, 2) || "M",
           };
         }
+      } else {
+        isAdminCreator = true;
+      }
     }
 
     const payload: CreateLeadInput = {
@@ -198,10 +203,13 @@ export async function POST(request: NextRequest) {
       phone,
       city,
       source: body.source || "whatsapp",
+      sourceId: body.sourceId || undefined,
+      sourceCode: body.sourceCode || undefined,
       sourceAccount,
       services: Array.isArray(body.services) ? body.services : [],
       status: body.status || "new",
       assignedTo: autoAssignedTo,
+      skipAutoDistribution: isAdminCreator,
     };
 
     const created = await LeadService.createLead(payload, actor);

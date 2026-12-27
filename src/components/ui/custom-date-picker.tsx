@@ -44,6 +44,7 @@ interface DatePickerProps {
   className?: string;
   align?: "start" | "center" | "end";
   showPresets?: boolean;
+  disablePast?: boolean;
 }
 
 export function DatePicker({
@@ -53,6 +54,7 @@ export function DatePicker({
   className,
   align = "start",
   showPresets = true,
+  disablePast = false,
 }: DatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -254,19 +256,27 @@ export function DatePicker({
           {daysToDisplay.map((item) => {
             const isSelected = value === item.dateStr;
             const isToday = todayStr === item.dateStr;
+            const isPastDisabled = disablePast && item.dateStr < todayStr;
 
             return (
               <button
                 key={item.dateStr}
                 type="button"
+                disabled={isPastDisabled}
                 onClick={() => {
+                  if (isPastDisabled) return;
                   onChange(item.dateStr);
                   setIsOpen(false);
                 }}
                 className={cn(
-                  "h-8 w-8 rounded-md text-xs font-medium transition-all flex items-center justify-center cursor-pointer mx-auto relative",
-                  !item.isCurrentMonth && "text-slate-300 dark:text-slate-600",
-                  item.isCurrentMonth && "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800",
+                  "h-8 w-8 rounded-md text-xs font-medium transition-all flex items-center justify-center mx-auto relative",
+                  isPastDisabled
+                    ? "text-slate-300 dark:text-slate-700 opacity-40 cursor-not-allowed"
+                    : "cursor-pointer",
+                  !isPastDisabled && !item.isCurrentMonth && "text-slate-300 dark:text-slate-600",
+                  !isPastDisabled &&
+                    item.isCurrentMonth &&
+                    "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800",
                   isToday && !isSelected && "border border-primary font-bold text-primary",
                   isSelected &&
                     "bg-primary text-primary-foreground font-bold hover:bg-primary/90 shadow-2xs"
@@ -306,8 +316,16 @@ export function DatePicker({
 interface TimePickerProps {
   value: string; // "HH:mm" e.g. "17:00"
   onChange: (time: string) => void;
+  placeholder?: string;
+  minTime?: string; // "HH:mm" — times earlier than this are disabled
   className?: string;
   align?: "start" | "center" | "end";
+}
+
+function toMinutesOfDay(timeStr: string): number {
+  const [h, m] = timeStr.split(":").map(Number);
+  if (isNaN(h) || isNaN(m)) return -1;
+  return h * 60 + m;
 }
 
 const COMMON_TIME_PRESETS = [
@@ -325,23 +343,38 @@ const COMMON_TIME_PRESETS = [
 export function TimePicker({
   value,
   onChange,
+  placeholder = "Select time",
+  minTime,
   className,
   align = "start",
 }: TimePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
+
+  const minMinutes = useMemo(() => {
+    if (!minTime || !/^\d{1,2}:\d{2}$/.test(minTime)) return -1;
+    return toMinutesOfDay(minTime);
+  }, [minTime]);
 
   const [hours, minutes] = useMemo(() => {
     if (value && /^\d{1,2}:\d{2}$/.test(value)) {
       const [h, m] = value.split(":").map(Number);
       return [h, m];
     }
+    if (minMinutes >= 0) {
+      const nextTotal = Math.min(23 * 60 + 59, minMinutes + 1);
+      return [Math.floor(nextTotal / 60), nextTotal % 60];
+    }
     return [17, 0];
-  }, [value]);
+  }, [value, minMinutes]);
 
   const period = hours >= 12 ? "PM" : "AM";
   const hour12 = hours % 12 || 12;
 
+  const isBeforeMin = (h24: number, m: number) =>
+    minMinutes >= 0 && h24 * 60 + m < minMinutes;
+
   const updateTime = (newHour24: number, newMin: number) => {
+    if (isBeforeMin(newHour24, newMin)) return;
     const formatted = `${String(newHour24).padStart(2, "0")}:${String(newMin).padStart(2, "0")}`;
     onChange(formatted);
   };
@@ -372,8 +405,13 @@ export function TimePicker({
           )}
         >
           <Clock className="h-3.5 w-3.5 text-primary shrink-0" />
-          <span className="truncate flex-1 font-semibold font-mono">
-            {formatTimeDisplay(value || "17:00")}
+          <span
+            className={cn(
+              "truncate flex-1 font-semibold font-mono",
+              !value && "text-slate-400 font-sans font-medium"
+            )}
+          >
+            {value ? formatTimeDisplay(value) : placeholder}
           </span>
         </button>
       </PopoverTrigger>
@@ -387,25 +425,30 @@ export function TimePicker({
             Quick Preset Times
           </span>
           <span className="text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md tabular-nums">
-            {formatTimeDisplay(value || "17:00")}
+            {value ? formatTimeDisplay(value) : "Not set"}
           </span>
         </div>
         <div className="grid grid-cols-3 gap-1.5 mb-3">
           {COMMON_TIME_PRESETS.map((p) => {
             const isSelected = value === p.value;
+            const isDisabled = minMinutes >= 0 && toMinutesOfDay(p.value) < minMinutes;
             return (
               <button
                 key={p.value}
                 type="button"
+                disabled={isDisabled}
                 onClick={() => {
+                  if (isDisabled) return;
                   onChange(p.value);
                   setIsOpen(false);
                 }}
                 className={cn(
-                  "px-2 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer text-center border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
-                  isSelected
-                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-                    : "bg-slate-50 text-slate-700 border-slate-200/70 hover:bg-primary/10 hover:text-primary hover:border-primary/30 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                  "px-2 py-1.5 rounded-md text-xs font-semibold transition-all text-center border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                  isDisabled
+                    ? "bg-slate-50 text-slate-300 border-slate-100 opacity-50 cursor-not-allowed dark:bg-slate-900 dark:text-slate-700 dark:border-slate-800"
+                    : isSelected
+                    ? "bg-primary text-primary-foreground border-primary shadow-2xs cursor-pointer"
+                    : "bg-slate-50 text-slate-700 border-slate-200/70 hover:bg-primary/10 hover:text-primary hover:border-primary/30 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 cursor-pointer"
                 )}
               >
                 {p.label}
@@ -420,25 +463,56 @@ export function TimePicker({
             Custom Time
           </div>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-1.5">
             {/* Hour Stepper */}
-            <div className="flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 p-0.5 flex-1 justify-between">
+            <div className="flex items-center gap-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 p-0.5 flex-1 justify-between">
               <button
                 type="button"
                 onClick={() => handleHourChange(hour12 === 1 ? 12 : hour12 - 1)}
-                className="h-7 w-8 rounded-md text-xs font-bold text-slate-600 hover:bg-white hover:text-primary hover:shadow-2xs transition-all cursor-pointer focus:outline-none"
+                className="h-7 w-7 rounded-md text-xs font-bold text-slate-600 hover:bg-white hover:text-primary hover:shadow-2xs transition-all cursor-pointer focus:outline-none"
                 aria-label="Decrease hour"
               >
                 −
               </button>
               <span className="text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                {hour12} hr
+                {hour12}h
               </span>
               <button
                 type="button"
                 onClick={() => handleHourChange(hour12 === 12 ? 1 : hour12 + 1)}
-                className="h-7 w-8 rounded-md text-xs font-bold text-slate-600 hover:bg-white hover:text-primary hover:shadow-2xs transition-all cursor-pointer focus:outline-none"
+                className="h-7 w-7 rounded-md text-xs font-bold text-slate-600 hover:bg-white hover:text-primary hover:shadow-2xs transition-all cursor-pointer focus:outline-none"
                 aria-label="Increase hour"
+              >
+                +
+              </button>
+            </div>
+
+            {/* Minute Stepper (1-minute precision) */}
+            <div className="flex items-center gap-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 p-0.5 flex-1 justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  const prevMin = minutes === 0 ? 59 : minutes - 1;
+                  const prevH = minutes === 0 ? (hours === 0 ? 23 : hours - 1) : hours;
+                  updateTime(prevH, prevMin);
+                }}
+                className="h-7 w-7 rounded-md text-xs font-bold text-slate-600 hover:bg-white hover:text-primary hover:shadow-2xs transition-all cursor-pointer focus:outline-none"
+                aria-label="Decrease minute"
+              >
+                −
+              </button>
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                {String(minutes).padStart(2, "0")}m
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMin = minutes === 59 ? 0 : minutes + 1;
+                  const nextH = minutes === 59 ? (hours + 1) % 24 : hours;
+                  updateTime(nextH, nextMin);
+                }}
+                className="h-7 w-7 rounded-md text-xs font-bold text-slate-600 hover:bg-white hover:text-primary hover:shadow-2xs transition-all cursor-pointer focus:outline-none"
+                aria-label="Increase minute"
               >
                 +
               </button>
@@ -450,7 +524,7 @@ export function TimePicker({
                 type="button"
                 onClick={() => handlePeriodToggle("AM")}
                 className={cn(
-                  "px-3 py-1.5 rounded-md text-[11px] font-bold cursor-pointer transition-all focus:outline-none",
+                  "px-2 py-1.5 rounded-md text-[11px] font-bold cursor-pointer transition-all focus:outline-none",
                   period === "AM"
                     ? "bg-primary text-primary-foreground shadow-2xs"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
@@ -462,7 +536,7 @@ export function TimePicker({
                 type="button"
                 onClick={() => handlePeriodToggle("PM")}
                 className={cn(
-                  "px-3 py-1.5 rounded-md text-[11px] font-bold cursor-pointer transition-all focus:outline-none",
+                  "px-2 py-1.5 rounded-md text-[11px] font-bold cursor-pointer transition-all focus:outline-none",
                   period === "PM"
                     ? "bg-primary text-primary-foreground shadow-2xs"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
@@ -475,21 +549,27 @@ export function TimePicker({
 
           {/* Minute Pills */}
           <div className="grid grid-cols-4 gap-1.5">
-            {[0, 15, 30, 45].map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => updateTime(hours, m)}
-                className={cn(
-                  "py-1.5 rounded-md text-[11px] font-bold cursor-pointer transition-all tabular-nums border focus:outline-none",
-                  minutes === m
-                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-                    : "bg-slate-50 text-slate-600 border-slate-200/70 hover:bg-primary/10 hover:text-primary hover:border-primary/30 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
-                )}
-              >
-                :{String(m).padStart(2, "0")}
-              </button>
-            ))}
+            {[0, 15, 30, 45].map((m) => {
+              const isDisabled = isBeforeMin(hours, m);
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  disabled={isDisabled}
+                  onClick={() => updateTime(hours, m)}
+                  className={cn(
+                    "py-1.5 rounded-md text-[11px] font-bold transition-all tabular-nums border focus:outline-none",
+                    isDisabled
+                      ? "bg-slate-50 text-slate-300 border-slate-100 opacity-50 cursor-not-allowed dark:bg-slate-900 dark:text-slate-700 dark:border-slate-800"
+                      : minutes === m && value
+                      ? "bg-primary text-primary-foreground border-primary shadow-2xs cursor-pointer"
+                      : "bg-slate-50 text-slate-600 border-slate-200/70 hover:bg-primary/10 hover:text-primary hover:border-primary/30 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 cursor-pointer"
+                  )}
+                >
+                  :{String(m).padStart(2, "0")}
+                </button>
+              );
+            })}
           </div>
         </div>
       </PopoverContent>

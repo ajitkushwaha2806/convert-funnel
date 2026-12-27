@@ -6,6 +6,7 @@ import { getWhatsAppUrl } from "@/helpers/lead.helper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
+import { HoverTooltip } from "@/components/ui/hover-tooltip";
 import {
   Select,
   SelectContent,
@@ -116,41 +117,31 @@ export function LeadContactCell({
     setTimeout(() => setCopied(false), 1500);
   };
 
+  const title = (lead.restaurantName || lead.company || lead.name || lead.phone || "").trim();
+  const ownerName = (lead.name || "").trim();
+  const phone = (lead.phone || "").trim();
+  const rawCity = (lead.city || "").trim();
+  const validCity =
+    rawCity && !["unspecified", "unknown", "n/a", "na", "-"].includes(rawCity.toLowerCase())
+      ? rawCity
+      : "";
+  const showOwner =
+    Boolean(ownerName) &&
+    ownerName.toLowerCase() !== title.toLowerCase() &&
+    ownerName.toLowerCase() !== phone.toLowerCase();
+  const showPhoneText = Boolean(phone) && phone.toLowerCase() !== title.toLowerCase();
+
   return (
-    <div className="flex flex-col min-w-[200px]">
-      <span className="font-bold text-slate-900 dark:text-zinc-100 text-sm hover:text-indigo-600 transition-colors cursor-pointer">
-        {lead.restaurantName || lead.company}
-      </span>
-      <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-        <span>{lead.name}</span>
-        {lead.city && (
-          <>
-            <span>•</span>
-            <span className="flex items-center gap-0.5 text-[11px]">
-              <MapPin className="h-3 w-3 text-slate-400" />
-              {lead.city}
-            </span>
-          </>
-        )}
-      </div>
-      <div className="mt-1 flex flex-wrap items-center gap-2.5 text-[11px] text-slate-500">
-        {lead.phone && (
-          <div className="flex items-center gap-1">
-            <a
-              href={getWhatsAppUrl(lead.phone)}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={`Open WhatsApp chat with ${lead.phone}`}
-              className="flex items-center gap-1 hover:text-emerald-600 font-semibold text-primary transition-colors"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Phone className="h-3 w-3" />
-              <span>{lead.phone}</span>
-            </a>
+    <div className="flex flex-col gap-0.5 min-w-[180px]">
+      <div className="flex items-center gap-1.5">
+        <span className="font-bold text-slate-900 dark:text-zinc-100 text-sm hover:text-primary transition-colors cursor-pointer">
+          {title || "—"}
+        </span>
+        {phone && !showPhoneText && (
+          <HoverTooltip label={copied ? "Copied!" : "Copy number"}>
             <button
               type="button"
               onClick={handleCopyPhone}
-              title={copied ? "Copied!" : "Copy number"}
               aria-label="Copy phone number"
               className="inline-flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
             >
@@ -160,23 +151,47 @@ export function LeadContactCell({
                 <Copy className="h-3 w-3" />
               )}
             </button>
-            {onDial && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDial(lead);
-                }}
-                title="Dial this lead"
-                aria-label={`Dial ${lead.restaurantName || lead.name}`}
-                className="inline-flex items-center gap-1 h-5 px-1.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 text-[10px] font-semibold transition-colors cursor-pointer"
-              >
-                <PhoneCall className="h-2.5 w-2.5" />
-                <span>Dial</span>
-              </button>
-            )}
-          </div>
+          </HoverTooltip>
         )}
+      </div>
+
+      {(showOwner || validCity) && (
+        <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+          {showOwner && <span>{ownerName}</span>}
+          {showOwner && validCity && <span>•</span>}
+          {validCity && (
+            <span className="flex items-center gap-0.5 text-[11px]">
+              <MapPin className="h-3 w-3 text-slate-400" />
+              {validCity}
+            </span>
+          )}
+        </div>
+      )}
+
+      {(showPhoneText || lead.email || lead.zomatoUrl) && (
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+          {showPhoneText && (
+            <div className="flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-zinc-300">
+                <Phone className="h-3 w-3 text-slate-400" />
+                <span>{phone}</span>
+              </span>
+              <HoverTooltip label={copied ? "Copied!" : "Copy number"}>
+                <button
+                  type="button"
+                  onClick={handleCopyPhone}
+                  aria-label="Copy phone number"
+                  className="inline-flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                >
+                  {copied ? (
+                    <Check className="h-3 w-3 text-emerald-600 stroke-[2.5]" />
+                  ) : (
+                    <Copy className="h-3 w-3" />
+                  )}
+                </button>
+              </HoverTooltip>
+            </div>
+          )}
         {lead.email && (
           <a
             href={`mailto:${lead.email}`}
@@ -204,7 +219,8 @@ export function LeadContactCell({
             <ExternalLink className="h-2.5 w-2.5" />
           </a>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -320,6 +336,12 @@ export function StatusSolidIcon({ status }: { status: LeadStatus }) {
       return (
         <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-rose-500 text-white shadow-xs">
           <X className="h-2.5 w-2.5 stroke-[3]" />
+        </span>
+      );
+    case "invalid_number":
+      return (
+        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-slate-600 text-white shadow-xs">
+          <PhoneOff className="h-2.5 w-2.5 stroke-[2.5]" />
         </span>
       );
     default:
@@ -594,12 +616,49 @@ export function getLatestRemark(lead: Lead): string {
   return "";
 }
 
+function CooldownTimerBadge({ cooldownUntil }: { cooldownUntil?: string }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!cooldownUntil) return;
+    const target = new Date(cooldownUntil).getTime();
+    if (isNaN(target) || target <= Date.now()) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [cooldownUntil]);
+
+  if (!cooldownUntil) return null;
+  const targetMs = new Date(cooldownUntil).getTime();
+  if (isNaN(targetMs) || targetMs <= nowMs) return null;
+
+  const diffMin = Math.max(1, Math.ceil((targetMs - nowMs) / 60000));
+  const hrs = Math.floor(diffMin / 60);
+  const mins = diffMin % 60;
+  const label = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+  const exactTime = new Date(targetMs).toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  return (
+    <span
+      title={`Re-eligible for distribution at ${exactTime}`}
+      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/90 text-[10px] font-semibold tabular-nums whitespace-nowrap"
+    >
+      <Clock className="h-2.5 w-2.5 shrink-0 text-amber-600" />
+      <span>Cooldown: {label}</span>
+    </span>
+  );
+}
+
 export function LeadStatusCell({
   lead,
+  isAdmin = false,
   onChangeStatus,
   onLogTalk,
 }: {
   lead: Lead;
+  isAdmin?: boolean;
   onChangeStatus: (status: LeadStatus, lead: Lead) => void;
   onLogTalk?: (id: string, updates: Partial<Lead>) => Promise<void> | void;
 }) {
@@ -610,7 +669,8 @@ export function LeadStatusCell({
   ).length;
 
   return (
-    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+    <div className="flex flex-col items-start gap-1" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-1.5">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -668,6 +728,23 @@ export function LeadStatusCell({
 
         {/* Quick Plus button to log talks */}
         {onLogTalk && <QuickLogTalkPopover lead={lead} onLogTalk={onLogTalk} />}
+      </div>
+      {((isAdmin && (lead.returnedCount || 0) > 0) || lead.cooldownUntil) && (
+        <div className="flex flex-wrap items-center gap-1">
+          {isAdmin && (lead.returnedCount || 0) > 0 && (
+            <span
+              title={`${lead.returnedCount} call ${lead.returnedCount === 1 ? "attempt" : "attempts"}`}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200/80 text-[10px] font-semibold tabular-nums whitespace-nowrap"
+            >
+              <PhoneCall className="h-2.5 w-2.5 shrink-0" />
+              <span>
+                {lead.returnedCount} {lead.returnedCount === 1 ? "Attempt" : "Attempts"}
+              </span>
+            </span>
+          )}
+          <CooldownTimerBadge cooldownUntil={lead.cooldownUntil} />
+        </div>
+      )}
     </div>
   );
 }
@@ -983,22 +1060,58 @@ export function LeadDateCell({ date }: { date: string }) {
 export function LeadActionsCell({
   lead,
   onAction,
+  onDial,
 }: {
   lead: Lead;
   onAction?: (action: string, lead: Lead) => void;
+  onDial?: (lead: Lead) => void;
 }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
-          aria-label="Lead actions"
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
+    <div className="inline-flex items-center justify-end gap-1">
+      {lead.phone && (
+        <>
+          <HoverTooltip label={`WhatsApp ${lead.phone}`}>
+            <a
+              href={getWhatsAppUrl(lead.phone)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`WhatsApp ${lead.phone}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40 transition-colors"
+            >
+              <MessageSquare className="h-4 w-4" />
+            </a>
+          </HoverTooltip>
+
+          {onDial && (
+            <HoverTooltip label={`Call ${lead.phone}`}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDial(lead);
+                }}
+                aria-label={`Call ${lead.phone}`}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+              >
+                <PhoneCall className="h-4 w-4" />
+              </button>
+            </HoverTooltip>
+          )}
+        </>
+      )}
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
+            aria-label="Lead actions"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44 p-1">
         {(lead.status === "converted" || (lead.dealAmount || 0) > 0) && (
           <DropdownMenuItem
@@ -1032,7 +1145,8 @@ export function LeadActionsCell({
           Delete Lead
         </DropdownMenuItem>
       </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenu>
+    </div>
   );
 }
 
@@ -1053,9 +1167,16 @@ export function MemberAvatar({
   name?: string;
   initials?: string;
   avatar?: string;
-  size?: "xs" | "sm";
+  size?: "xs" | "sm" | "md" | "lg";
 }) {
-  const sizeClass = size === "xs" ? "size-4 text-[9px]" : "size-5 text-[10px]";
+  const sizeClass =
+    size === "xs"
+      ? "size-4 text-[9px] rounded"
+      : size === "sm"
+      ? "size-5 text-[10px] rounded"
+      : size === "md"
+      ? "size-7 text-[11px] rounded-md"
+      : "size-8 text-xs rounded-md";
   const fallback =
     initials ||
     name
@@ -1068,7 +1189,7 @@ export function MemberAvatar({
 
   return (
     <span
-      className={`flex ${sizeClass} shrink-0 items-center justify-center rounded overflow-hidden bg-primary/10 font-bold text-primary border border-primary/15`}
+      className={`flex ${sizeClass} shrink-0 items-center justify-center overflow-hidden bg-primary/10 font-bold text-primary border border-primary/15`}
     >
       {avatar ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -1089,15 +1210,20 @@ export function LeadSourceCell({
   adSource?: string;
   sourceAccount?: string;
 }) {
-  const label = SOURCE_LABELS[source] || source || "WhatsApp";
+  const normalized = String(source || "whatsapp").toLowerCase();
+  const label =
+    SOURCE_LABELS[normalized] ||
+    String(source || "WhatsApp").replace(/_/g, " ").toUpperCase();
   const badgeStyle =
-    source === "whatsapp"
+    normalized === "whatsapp"
       ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-      : source === "instagram"
+      : normalized === "instagram"
       ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
-      : source === "website"
+      : normalized === "website"
       ? "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800"
-      : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700";
+      : normalized === "other"
+      ? "bg-slate-100 text-slate-700 border-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700"
+      : "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800";
 
   return (
     <div className="flex flex-col items-start gap-1 max-w-[190px]">

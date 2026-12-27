@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { WorkspaceShell } from "@/components/sidebar/workspace-shell";
 import { useOrganisation } from "@/contexts/organisation-context";
+import { useRealtime } from "@/contexts/realtime-context";
 import { Button } from "@/components/ui/button";
 import {
   Building2,
@@ -92,6 +93,7 @@ const STATUS_BADGES: Record<
 
 export default function AdminPaymentsPage() {
   const { activeOrgId, activeOrg } = useOrganisation();
+  const { subscribe } = useRealtime();
   const isAdmin = activeOrg?.role !== "Member";
 
   const [summary, setSummary] = useState<PaymentLinkSummary>({
@@ -143,6 +145,10 @@ export default function AdminPaymentsPage() {
     }, 180);
     return () => clearTimeout(timer);
   }, [loadLinks]);
+
+  useEffect(() => {
+    return subscribe("PAYMENT_RECEIVED", () => loadLinks());
+  }, [subscribe, loadLinks]);
 
   const handleCopy = async (id: string, url: string) => {
     try {
