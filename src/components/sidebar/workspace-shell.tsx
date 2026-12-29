@@ -49,7 +49,6 @@ export function WorkspaceShell({
 
   const isAdmin = activeOrg?.role !== "Member";
   const isAdminRoute = pathname.startsWith("/admin");
-  const isAnalytics = pathname.startsWith("/admin/analytics");
   const isReporting = pathname.startsWith("/admin/reporting");
   const isMembers = pathname.startsWith("/admin/members");
   const isDistribution = pathname.startsWith("/admin/lead-distribution");
@@ -57,9 +56,8 @@ export function WorkspaceShell({
   const isIntegrations = pathname.startsWith("/admin/integrations");
   const isDownloads = pathname.startsWith("/downloads");
   const isMyLeads = pathname === "/" || pathname.startsWith("/my-leads");
-  const isMySales = pathname.startsWith("/my-sales");
   const isSettings = pathname.startsWith("/settings");
-  const isLeads = !isAdminRoute && !isDownloads && !isMySales && !isSettings;
+  const isLeads = !isAdminRoute && !isDownloads && !isSettings;
 
   useEffect(() => {
     if (!orgLoading && organisations.length === 0) {
@@ -73,9 +71,7 @@ export function WorkspaceShell({
     }
   }, [orgLoading, isAdmin, isAdminRoute, router]);
 
-  const pageTitle = isAnalytics
-    ? "Sales Analytics"
-    : isReporting
+  const pageTitle = isReporting
     ? "Reporting"
     : isMembers
     ? "Members"
@@ -89,8 +85,6 @@ export function WorkspaceShell({
     ? "Downloads"
     : isMyLeads
     ? "My Lead Desk"
-    : isMySales
-    ? "My Sales"
     : isSettings
     ? "Settings"
     : "Leads & Pipeline";

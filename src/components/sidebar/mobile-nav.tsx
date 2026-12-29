@@ -24,20 +24,8 @@ export function MobileNav({ onAddLead }: MobileNavProps) {
       isActive: pathname.startsWith("/leads"),
       onClick: () => router.push("/leads"),
     },
-    {
-      label: "My Sales",
-      icon: TrendingUp,
-      isActive: pathname.startsWith("/my-sales"),
-      onClick: () => router.push("/my-sales"),
-    },
     ...(isAdmin
       ? [
-          {
-            label: "Analytics",
-            icon: BarChart3,
-            isActive: pathname.startsWith("/admin/analytics"),
-            onClick: () => router.push("/admin/analytics"),
-          },
           {
             label: "Members",
             icon: Users,

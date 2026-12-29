@@ -63,22 +63,8 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
       icon: Table2,
       isActive: pathname.startsWith("/leads"),
     },
-    {
-      id: "my-sales",
-      href: "/my-sales",
-      title: "My Sales",
-      icon: TrendingUp,
-      isActive: pathname.startsWith("/my-sales"),
-    },
     ...(isAdmin
       ? [
-          {
-            id: "analytics",
-            href: "/admin/analytics",
-            title: "Sales Analytics",
-            icon: BarChart3,
-            isActive: pathname.startsWith("/admin/analytics"),
-          },
           {
             id: "reporting",
             href: "/admin/reporting",
