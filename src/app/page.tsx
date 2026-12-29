@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { WorkspaceShell } from "@/components/sidebar/workspace-shell";
 import { useOrganisation } from "@/contexts/organisation-context";
 import { useRealtime } from "@/contexts/realtime-context";
@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
 import { ConvertedModal } from "@/components/lead-table/components/converted-modal";
 import { NotInterestedModal } from "@/components/lead-table/components/not-interested-modal";
-import type { Lead } from "@/types/lead";
+import type { Lead, LeadStatus } from "@/types/lead";
+import { STATUS_CONFIG } from "@/constants/lead.constants";
 import {
   Sheet,
   SheetContent,
@@ -117,6 +118,8 @@ export default function MyLeadsDeskPage() {
   const [isClaiming, setIsClaiming] = useState(false);
   const [selectedLeadIndex, setSelectedLeadIndex] = useState(0);
   const [copiedPhone, setCopiedPhone] = useState(false);
+  const [isNewLeadFlash, setIsNewLeadFlash] = useState(false);
+  const prevLeadIdRef = useRef<string | null>(null);
 
   // Connected -> In Discussion Modal
   const [isConnectOpen, setIsConnectOpen] = useState(false);
@@ -150,6 +153,23 @@ export default function MyLeadsDeskPage() {
   // Converted & Not Interested Modals
   const [isConvertedOpen, setIsConvertedOpen] = useState(false);
   const [isNotInterestedOpen, setIsNotInterestedOpen] = useState(false);
+
+  const currentLeadId =
+    (statusData?.activeLeads?.[selectedLeadIndex] || statusData?.activeLeads?.[0])?.id || null;
+
+  useEffect(() => {
+    if (!currentLeadId) {
+      prevLeadIdRef.current = null;
+      return;
+    }
+    if (prevLeadIdRef.current && prevLeadIdRef.current !== currentLeadId) {
+      setIsNewLeadFlash(true);
+      const t = setTimeout(() => setIsNewLeadFlash(false), 1600);
+      prevLeadIdRef.current = currentLeadId;
+      return () => clearTimeout(t);
+    }
+    prevLeadIdRef.current = currentLeadId;
+  }, [currentLeadId]);
 
   const loadStatus = useCallback(async () => {
     if (!activeOrgId) {
@@ -678,16 +698,30 @@ export default function MyLeadsDeskPage() {
             )}
           </div>
         ) : (
-          <div className="rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
+          <div
+            key={currentLead.id}
+            className={`rounded-sm border bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs animate-in fade-in slide-in-from-right-6 duration-300 transition-all ${
+              isNewLeadFlash
+                ? "border-emerald-400 ring-2 ring-emerald-400/40"
+                : "border-slate-200/80 dark:border-zinc-800"
+            }`}
+          >
             {/* Lead Card Top Strip */}
             <div className="px-4 py-2.5 bg-primary/[0.04] dark:bg-zinc-900 border-b border-slate-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                {(currentLead.isFollowUp || currentLead.status === "in_discussion") && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10.5px] font-bold">
-                    <Clock className="h-3 w-3" />
-                    Follow-up Due
-                  </span>
-                )}
+                {(() => {
+                  const st =
+                    STATUS_CONFIG[currentLead.status as LeadStatus] ||
+                    STATUS_CONFIG.new;
+                  return (
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm border text-[10.5px] font-bold ${st.buttonClass}`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${st.dotClass}`} />
+                      {st.label}
+                    </span>
+                  );
+                })()}
                 <span className="px-2.5 py-0.5 rounded-sm bg-purple-50 text-purple-700 border border-purple-200/80 text-[10.5px] font-bold uppercase">
                   {(currentLead.source || "whatsapp").replace(/_/g, " ")}
                 </span>
@@ -695,6 +729,11 @@ export default function MyLeadsDeskPage() {
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-sky-50 text-sky-700 border border-sky-200/80 text-[10.5px] font-semibold">
                     <Users className="h-3 w-3" />
                     {currentLead.teamName}
+                  </span>
+                )}
+                {isNewLeadFlash && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10.5px] font-bold animate-pulse">
+                    New Lead Assigned
                   </span>
                 )}
               </div>
