@@ -109,7 +109,6 @@ export function LeadTableActionButtons({
   isAdmin = true,
   onExport,
   onImport,
-  onOpenDialer,
   onOpenAssignNext,
 }: {
   visibleColumnIds: Set<string>;
@@ -120,7 +119,6 @@ export function LeadTableActionButtons({
   isAdmin?: boolean;
   onExport?: (scope: "selected" | "current" | "all", format: "csv" | "json") => void;
   onImport?: () => void;
-  onOpenDialer?: () => void;
   onOpenAssignNext?: () => void;
 }) {
   return (
@@ -140,21 +138,6 @@ export function LeadTableActionButtons({
           </Button>
         </HoverTooltip>
       )}
-      {/* Power Dialer */}
-      {onOpenDialer && (
-        <HoverTooltip label="Start Phone Dialer">
-          <Button
-            type="button"
-            size="icon"
-            onClick={onOpenDialer}
-            className="h-8 w-8 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer"
-            aria-label="Start Phone Dialer"
-          >
-            <PhoneCall className="h-3.5 w-3.5" />
-          </Button>
-        </HoverTooltip>
-      )}
-
       {/* Refresh */}
       <HoverTooltip label="Refresh leads">
         <Button

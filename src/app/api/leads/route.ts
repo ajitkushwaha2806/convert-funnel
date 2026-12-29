@@ -140,11 +140,31 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as CreateLeadInput & { account?: string };
+    const body = (await request.json()) as CreateLeadInput & {
+      account?: string;
+      mobile?: string;
+      phoneNumber?: string;
+      fullName?: string;
+      contactName?: string;
+      company?: string;
+    };
 
-    const name = (body.name || body.restaurantName || "WhatsApp Contact").trim();
-    const restaurantName = (body.restaurantName || body.name || "Restaurant").trim();
-    const phone = (body.phone || "").trim();
+    const name = (
+      body.name ||
+      body.fullName ||
+      body.contactName ||
+      body.restaurantName ||
+      body.company ||
+      "WhatsApp Contact"
+    ).trim();
+    const restaurantName = (
+      body.restaurantName ||
+      body.company ||
+      body.name ||
+      body.fullName ||
+      "Restaurant"
+    ).trim();
+    const phone = (body.phone || body.mobile || body.phoneNumber || "").trim();
     const city = (body.city || "Unspecified").trim();
     const sourceAccount = (body.sourceAccount || body.account || "").trim();
 

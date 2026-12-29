@@ -50,18 +50,18 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
 
   const mainItems = [
     {
-      id: "leads",
-      href: "/",
-      title: "Leads & Pipeline",
-      icon: Table2,
-      isActive: pathname === "/",
-    },
-    {
       id: "my-leads",
-      href: "/my-leads",
+      href: "/",
       title: "My Lead Desk",
       icon: Headphones,
-      isActive: pathname.startsWith("/my-leads"),
+      isActive: pathname === "/" || pathname.startsWith("/my-leads"),
+    },
+    {
+      id: "leads",
+      href: "/leads",
+      title: "Leads & Pipeline",
+      icon: Table2,
+      isActive: pathname.startsWith("/leads"),
     },
     {
       id: "my-sales",

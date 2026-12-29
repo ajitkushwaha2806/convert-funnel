@@ -29,33 +29,13 @@ export async function GET(request: NextRequest) {
       memberId,
     }).lean();
 
-    if (
-      config?.availabilityStatus === "ONLINE" &&
-      config?.autoDistributionEnabled !== false
-    ) {
-      const currentFresh = await LeadDistributionEngine.getEmployeeFreshCount(
-        organisationId,
-        memberId
-      );
-      if (currentFresh < (config.maxActiveLeads || 1)) {
-        await LeadDistributionEngine.claimDueFollowUpForEmployee(
-          organisationId,
-          memberId,
-          ctx.member.email
-        );
-      }
-    }
-
     const [activeLeads, heldDiscussionCount, processedTodayCount, teams, nextFollowUp] =
       await Promise.all([
         LeadModel.find({
           organisationId,
           "assignedTo.id": memberId,
           distributionState: { $ne: "held" },
-          $or: [
-            { status: { $in: ["new", "not_connected"] } },
-            { status: "in_discussion", distributionState: "assigned" },
-          ],
+          status: { $in: ["new", "not_connected"] },
         })
           .sort({ assignedAt: -1, createdAt: 1 })
           .lean(),
@@ -113,15 +93,42 @@ export async function GET(request: NextRequest) {
         email: l.email || "",
         city: l.city || "",
         status: l.status,
-        isFollowUp: l.status === "in_discussion",
+        isFollowUp: false,
         source: l.sourceCode || l.source || "other",
         services: l.services || [],
         notes: l.notes || "",
+        zomatoUrl: l.zomatoUrl || "",
+        paymentDueDate: l.paymentDueDate
+          ? new Date(l.paymentDueDate).toISOString()
+          : undefined,
         dealAmount: l.dealAmount || 0,
+        receivedAmount: l.receivedAmount || 0,
+        pendingAmount: l.pendingAmount || 0,
         collectNowAmount: l.collectNowAmount || 0,
         returnedCount: l.returnedCount || 0,
         assignedAt: l.assignedAt ? new Date(l.assignedAt).toISOString() : undefined,
         teamName: l.assignedTeamId ? teamById.get(l.assignedTeamId) || "" : "",
+        history: Array.isArray(l.history)
+          ? [...l.history]
+              .reverse()
+              .slice(0, 25)
+              .map((h) => ({
+                action: h.action,
+                fromStatus: h.fromStatus,
+                toStatus: h.toStatus,
+                notes: h.notes || "",
+                reason: h.reason || "",
+                paymentDueDate: h.paymentDueDate
+                  ? new Date(h.paymentDueDate).toISOString()
+                  : undefined,
+                changedBy: h.changedBy || "",
+                timestamp: h.timestamp
+                  ? new Date(h.timestamp).toISOString()
+                  : undefined,
+                callOutcome: h.callOutcome || "",
+                callDurationSec: h.callDurationSec,
+              }))
+          : [],
       })),
     });
   } catch (err) {

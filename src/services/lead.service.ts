@@ -1,5 +1,7 @@
 import { connectDB } from "@/lib/db";
 import { LeadModel } from "@/models/Lead.model";
+import { LeadSourceModel } from "@/models/LeadSource.model";
+import { LeadGodownModel } from "@/models/LeadGodown.model";
 import { ChallengeModel } from "@/models/Challenge.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { OrganisationService } from "@/services/organisation.service";
@@ -29,6 +31,18 @@ export class LeadService {
    * Helper to map a Mongoose document to clean client-ready Lead object
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private static toISO(val: unknown): string | undefined {
+    if (!val) return undefined;
+    if (val instanceof Date) return isNaN(val.getTime()) ? undefined : val.toISOString();
+    if (typeof val === "object" && val !== null && "$date" in val) {
+      const d = new Date((val as { $date: string }).$date);
+      return isNaN(d.getTime()) ? undefined : d.toISOString();
+    }
+    const d = new Date(val as string | number);
+    return isNaN(d.getTime()) ? undefined : d.toISOString();
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private static mapDocument(doc: any): Lead {
     return {
       id: doc._id.toString(),
@@ -53,15 +67,15 @@ export class LeadService {
       paymentLinkUrl: doc.paymentLinkUrl || undefined,
       paymentLinkStatus: doc.paymentLinkStatus || undefined,
       paymentLinkAmount: doc.paymentLinkAmount || 0,
-      paymentLinkSentAt: doc.paymentLinkSentAt ? doc.paymentLinkSentAt.toISOString() : undefined,
+      paymentLinkSentAt: this.toISO(doc.paymentLinkSentAt),
       paymentLinkSentBy: doc.paymentLinkSentBy || undefined,
       paymentLinkAccountLabel: doc.paymentLinkAccountLabel || undefined,
       receivedAmount: doc.receivedAmount || 0,
       pendingAmount: doc.pendingAmount || 0,
-      paymentDueDate: doc.paymentDueDate ? doc.paymentDueDate.toISOString() : undefined,
+      paymentDueDate: this.toISO(doc.paymentDueDate),
       paymentStatus: doc.paymentStatus,
       workDone: !!doc.workDone,
-      workDoneAt: doc.workDoneAt ? doc.workDoneAt.toISOString() : undefined,
+      workDoneAt: this.toISO(doc.workDoneAt),
       notInterestedReason: doc.notInterestedReason,
       notInterestedNotes: doc.notInterestedNotes,
       customerBudget: doc.customerBudget || 0,
@@ -71,8 +85,8 @@ export class LeadService {
       notes: doc.notes || "",
       score: doc.score || 50,
       assignedTo: doc.assignedTo || { id: "", name: "Unassigned", email: "", initials: "" },
-      assignedAt: doc.assignedAt ? doc.assignedAt.toISOString() : undefined,
-      cooldownUntil: doc.cooldownUntil ? doc.cooldownUntil.toISOString() : undefined,
+      assignedAt: this.toISO(doc.assignedAt),
+      cooldownUntil: this.toISO(doc.cooldownUntil),
       returnedCount: doc.returnedCount || 0,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       history: (doc.history || []).map((h: any) => ({
@@ -83,7 +97,7 @@ export class LeadService {
         dealAmount: h.dealAmount,
         receivedAmount: h.receivedAmount,
         pendingAmount: h.pendingAmount,
-        paymentDueDate: h.paymentDueDate ? h.paymentDueDate.toISOString() : undefined,
+        paymentDueDate: this.toISO(h.paymentDueDate),
         paymentStatus: h.paymentStatus,
         services: h.services,
         customerBudget: h.customerBudget,
@@ -99,10 +113,10 @@ export class LeadService {
         changedBy: h.changedBy,
         changedById: h.changedById,
         changedByEmail: h.changedByEmail,
-        timestamp: h.timestamp ? h.timestamp.toISOString() : new Date().toISOString(),
+        timestamp: this.toISO(h.timestamp) || new Date().toISOString(),
       })),
-      createdAt: doc.createdAt ? doc.createdAt.toISOString() : new Date().toISOString(),
-      updatedAt: doc.updatedAt ? doc.updatedAt.toISOString() : new Date().toISOString(),
+      createdAt: this.toISO(doc.createdAt) || new Date().toISOString(),
+      updatedAt: this.toISO(doc.updatedAt) || new Date().toISOString(),
     };
   }
 
@@ -330,6 +344,46 @@ export class LeadService {
 
     const leads = docs.map((d) => this.mapDocument(d));
 
+    // Attach followUpReassignAt for in_discussion leads whose Godown has due follow-up expiry
+    if (
+      organisationId &&
+      leads.some((l) => l.status === "in_discussion" && l.paymentDueDate)
+    ) {
+      const [orgSources, orgGodowns] = await Promise.all([
+        LeadSourceModel.find({ organisationId }).select("_id code godownId").lean(),
+        LeadGodownModel.find({ organisationId })
+          .select("_id followUpRetentionMinutes")
+          .lean(),
+      ]);
+      const retByGd = new Map(
+        orgGodowns.map((g) => [
+          g._id.toString(),
+          typeof g.followUpRetentionMinutes === "number"
+            ? Math.max(0, g.followUpRetentionMinutes)
+            : 0,
+        ])
+      );
+      const retBySrcId = new Map<string, number>();
+      const retBySrcCode = new Map<string, number>();
+      for (const s of orgSources) {
+        const rMin = s.godownId ? retByGd.get(s.godownId) || 0 : 0;
+        retBySrcId.set(s._id.toString(), rMin);
+        if (s.code) retBySrcCode.set(s.code.toLowerCase(), rMin);
+      }
+      for (const l of leads) {
+        if (l.status !== "in_discussion" || !l.paymentDueDate) continue;
+        const rMin =
+          (l.sourceId ? retBySrcId.get(l.sourceId) : undefined) ??
+          retBySrcCode.get(String(l.sourceCode || l.source || "").toLowerCase()) ??
+          0;
+        if (rMin > 0) {
+          l.followUpReassignAt = new Date(
+            new Date(l.paymentDueDate).getTime() + rMin * 60 * 1000
+          ).toISOString();
+        }
+      }
+    }
+
     // 8. Compute KPI summary scoped to all active filters (except status tab)
     const summaryFilter = baseConditions.length > 0 ? { $and: baseConditions } : {};
     const allDocs = await LeadModel.find(
@@ -460,9 +514,68 @@ export class LeadService {
       orgId = defaultOrg.id;
     }
 
-    const resolvedSourceCode = String(input.sourceCode || input.source || "whatsapp")
-      .trim()
-      .toLowerCase();
+    const rawSource = String(input.sourceCode || input.source || "whatsapp").trim();
+    const normalizedCode =
+      rawSource
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "") || "whatsapp";
+
+    // Match existing LeadSource by ID, code, or name; auto-create if new so the exact source is preserved
+    let resolvedSourceCode = normalizedCode;
+    let resolvedSourceId = input.sourceId || "";
+
+    const orgSources = await LeadSourceModel.find({
+      organisationId: orgId,
+    })
+      .select("_id name code")
+      .lean();
+
+    const matched =
+      (resolvedSourceId &&
+        orgSources.find((s) => s._id.toString() === resolvedSourceId)) ||
+      orgSources.find((s) => s.code === normalizedCode) ||
+      orgSources.find(
+        (s) => s.name.trim().toLowerCase() === rawSource.toLowerCase()
+      );
+
+    if (matched) {
+      resolvedSourceCode = matched.code;
+      resolvedSourceId = matched._id.toString();
+    } else {
+      const displayName =
+        rawSource.includes(" ") || /[A-Z]/.test(rawSource)
+          ? rawSource
+          : rawSource
+              .split("_")
+              .filter(Boolean)
+              .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+              .join(" ");
+
+      try {
+        const createdSource = await LeadSourceModel.create({
+          organisationId: orgId,
+          name: displayName || normalizedCode,
+          code: normalizedCode,
+          description: "Auto-created from incoming lead payload",
+          isActive: true,
+        });
+        resolvedSourceCode = createdSource.code;
+        resolvedSourceId = createdSource._id.toString();
+      } catch {
+        // Handle race condition if created concurrently
+        const existing = await LeadSourceModel.findOne({
+          organisationId: orgId,
+          code: normalizedCode,
+        })
+          .select("_id code")
+          .lean();
+        if (existing) {
+          resolvedSourceCode = existing.code;
+          resolvedSourceId = existing._id.toString();
+        }
+      }
+    }
 
     const doc = await LeadModel.create({
       organisationId: orgId,
@@ -475,7 +588,7 @@ export class LeadService {
       services: input.services || [],
       status: initialStatus,
       source: resolvedSourceCode,
-      sourceId: input.sourceId || "",
+      sourceId: resolvedSourceId,
       sourceCode: resolvedSourceCode,
       distributionState:
         assigned && assigned.name && assigned.name !== "Unassigned"

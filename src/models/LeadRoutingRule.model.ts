@@ -4,7 +4,8 @@ export type RoutingMode = "primary" | "priority" | "weighted";
 
 export interface ILeadRoutingRuleDocument extends Document {
   organisationId: string;
-  sourceId: string;
+  godownId: string;
+  sourceId?: string;
   teamId: string;
   mode: RoutingMode;
   priority: number;
@@ -17,7 +18,8 @@ export interface ILeadRoutingRuleDocument extends Document {
 const LeadRoutingRuleSchema = new Schema<ILeadRoutingRuleDocument>(
   {
     organisationId: { type: String, required: true, index: true },
-    sourceId: { type: String, required: true, index: true },
+    godownId: { type: String, default: "", index: true },
+    sourceId: { type: String, default: "", index: true },
     teamId: { type: String, required: true, index: true },
     mode: {
       type: String,
@@ -32,8 +34,11 @@ const LeadRoutingRuleSchema = new Schema<ILeadRoutingRuleDocument>(
 );
 
 LeadRoutingRuleSchema.index(
-  { organisationId: 1, sourceId: 1, teamId: 1 },
-  { unique: true }
+  { organisationId: 1, godownId: 1, teamId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { godownId: { $type: "string", $gt: "" } },
+  }
 );
 
 if (mongoose.models && mongoose.models.LeadRoutingRule) {

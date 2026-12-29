@@ -6,6 +6,8 @@ import { LeadModel } from "@/models/Lead.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { EmployeeDistributionConfigModel } from "@/models/EmployeeDistributionConfig.model";
 import { LeadTeamModel } from "@/models/LeadTeam.model";
+import { LeadGodownModel } from "@/models/LeadGodown.model";
+import { LeadSourceModel } from "@/models/LeadSource.model";
 
 /**
  * GET /api/lead-distribution/overview?organisationId=...
@@ -37,6 +39,9 @@ export async function GET(request: NextRequest) {
       totalWaitingGodown,
       totalCooldownHold,
       returnedAgg,
+      godowns,
+      sources,
+      statusBySourceAgg,
     ] = await Promise.all([
       OrganizationMemberModel.find({ organisationId, status: "Active" })
         .sort({ name: 1 })
@@ -66,7 +71,7 @@ export async function GET(request: NextRequest) {
       LeadModel.countDocuments({
         organisationId,
         status: { $in: ["new", "not_connected"] },
-        distributionState: { $ne: "held" },
+        distributionState: { $nin: ["held", "closed"] },
         $and: [
           {
             $or: [
@@ -87,7 +92,7 @@ export async function GET(request: NextRequest) {
       LeadModel.countDocuments({
         organisationId,
         status: { $in: ["new", "not_connected"] },
-        distributionState: { $ne: "held" },
+        distributionState: { $nin: ["held", "closed"] },
         cooldownUntil: { $gt: now },
         $or: [
           { "assignedTo.name": "Unassigned" },
@@ -98,6 +103,33 @@ export async function GET(request: NextRequest) {
       LeadModel.aggregate([
         { $match: { organisationId, returnedCount: { $gt: 0 } } },
         { $group: { _id: null, total: { $sum: "$returnedCount" } } },
+      ]),
+      LeadGodownModel.find({ organisationId })
+        .sort({ priority: 1, createdAt: 1 })
+        .select("_id name priority isActive")
+        .lean(),
+      LeadSourceModel.find({ organisationId })
+        .select("_id code godownId")
+        .lean(),
+      LeadModel.aggregate([
+        { $match: { organisationId } },
+        {
+          $group: {
+            _id: {
+              source: {
+                $toLower: {
+                  $cond: [
+                    { $gt: ["$sourceCode", ""] },
+                    "$sourceCode",
+                    { $ifNull: ["$source", ""] },
+                  ],
+                },
+              },
+              status: "$status",
+            },
+            count: { $sum: 1 },
+          },
+        },
       ]),
     ]);
 
@@ -164,6 +196,46 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const sourceCodesByGodown = new Map<string, Set<string>>();
+    for (const src of sources) {
+      if (!src.godownId || !src.code) continue;
+      const gId = String(src.godownId);
+      if (!sourceCodesByGodown.has(gId)) sourceCodesByGodown.set(gId, new Set());
+      sourceCodesByGodown.get(gId)!.add(src.code.toLowerCase());
+    }
+
+    const godownDispositions = godowns.map((g) => {
+      const gId = g._id.toString();
+      const codes = sourceCodesByGodown.get(gId) || new Set<string>();
+      const counts = {
+        new: 0,
+        not_connected: 0,
+        in_discussion: 0,
+        converted: 0,
+        not_interested: 0,
+        invalid_number: 0,
+      };
+      let total = 0;
+      for (const row of statusBySourceAgg) {
+        const srcCode = String(row._id?.source || "").toLowerCase();
+        if (!codes.has(srcCode)) continue;
+        const st = row._id?.status as keyof typeof counts;
+        const c = Number(row.count || 0);
+        if (st && st in counts) {
+          counts[st] += c;
+        }
+        total += c;
+      }
+      return {
+        id: gId,
+        name: g.name,
+        priority: g.priority || 1,
+        isActive: Boolean(g.isActive),
+        total,
+        counts,
+      };
+    });
+
     return NextResponse.json({
       recovery,
       summary: {
@@ -181,6 +253,7 @@ export async function GET(request: NextRequest) {
       },
       employees: employeeStats,
       teams: teamStats,
+      godownDispositions,
     });
   } catch (err) {
     console.error("GET /api/lead-distribution/overview error:", err);

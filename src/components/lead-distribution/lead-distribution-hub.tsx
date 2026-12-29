@@ -27,16 +27,16 @@ import {
 } from "@/components/ui/select";
 import { MemberAvatar } from "@/components/lead-table/components/lead-table-cell-renderers";
 import { MemberMultiSelector } from "@/components/ui/member-multi-selector";
+import { RoutingGraph } from "./routing-graph";
 import {
   Activity,
-  ArrowRight,
+  ArrowDown,
+  ArrowUp,
   Check,
   Clock,
   GitBranch,
-  Globe,
   Layers,
   Loader2,
-  Megaphone,
   MessageCircle,
   Pause,
   Pencil,
@@ -46,8 +46,25 @@ import {
   ShieldCheck,
   Trash2,
   Users,
+  Warehouse,
   X,
 } from "lucide-react";
+
+interface LeadGodownItem {
+  id: string;
+  name: string;
+  description: string;
+  priority: number;
+  notConnectedCooldownMinutes?: number;
+  maxNotConnectedAttempts?: number;
+  followUpRetentionMinutes?: number;
+  isActive: boolean;
+  sourceIds: string[];
+  sources: { id: string; name: string; code: string; isActive: boolean }[];
+  waitingCount: number;
+  cooldownCount: number;
+  assignedCount: number;
+}
 
 interface LeadSourceItem {
   id: string;
@@ -56,7 +73,8 @@ interface LeadSourceItem {
   description: string;
   isActive: boolean;
   priority: number;
-  notConnectedCooldownMinutes: number;
+  godownId?: string;
+  godownName?: string;
   waitingCount: number;
   cooldownCount: number;
   assignedCount: number;
@@ -71,12 +89,14 @@ interface LeadTeamItem {
   maxActiveLeads: number;
   allocationMode: "round_robin" | "weighted";
   priority: number;
+  godownOrder?: string[];
   isActive: boolean;
 }
 
 interface RoutingRuleItem {
   id: string;
-  sourceId: string;
+  godownId: string;
+  sourceId?: string;
   teamId: string;
   mode: "primary" | "priority" | "weighted";
   priority: number;
@@ -97,7 +117,7 @@ interface EmployeeAccessItem {
   availabilityStatus: "ONLINE" | "BUSY" | "OFFLINE";
 }
 
-type HubTab = "monitor" | "sources" | "teams" | "routing" | "employees";
+type HubTab = "monitor" | "routing" | "employees";
 
 interface OverviewData {
   summary: {
@@ -130,6 +150,21 @@ interface OverviewData {
     onlineMembers: number;
     totalMembers: number;
   }[];
+  godownDispositions?: {
+    id: string;
+    name: string;
+    priority: number;
+    isActive: boolean;
+    total: number;
+    counts: {
+      new: number;
+      not_connected: number;
+      in_discussion: number;
+      converted: number;
+      not_interested: number;
+      invalid_number: number;
+    };
+  }[];
 }
 
 export function LeadDistributionHub() {
@@ -140,6 +175,7 @@ export function LeadDistributionHub() {
   const [activeTab, setActiveTab] = useState<HubTab>("monitor");
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [managerBusyId, setManagerBusyId] = useState<string>("");
+  const [godowns, setGodowns] = useState<LeadGodownItem[]>([]);
   const [sources, setSources] = useState<LeadSourceItem[]>([]);
   const [teams, setTeams] = useState<LeadTeamItem[]>([]);
   const [rules, setRules] = useState<RoutingRuleItem[]>([]);
@@ -147,14 +183,25 @@ export function LeadDistributionHub() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
+  // Godown Modal
+  const [isGodownModalOpen, setIsGodownModalOpen] = useState(false);
+  const [editingGodown, setEditingGodown] = useState<LeadGodownItem | null>(null);
+  const [godownName, setGodownName] = useState("");
+  const [godownDesc, setGodownDesc] = useState("");
+  const [godownCooldownMinutes, setGodownCooldownMinutes] = useState("180");
+  const [godownMaxAttempts, setGodownMaxAttempts] = useState("0");
+  const [godownRetentionHours, setGodownRetentionHours] = useState("48");
+  const [godownSourceIds, setGodownSourceIds] = useState<string[]>([]);
+  const [isSavingGodown, setIsSavingGodown] = useState(false);
+  const [godownError, setGodownError] = useState("");
+
   // Source Modal
   const [isSourceModalOpen, setIsSourceModalOpen] = useState(false);
   const [editingSource, setEditingSource] = useState<LeadSourceItem | null>(null);
   const [sourceName, setSourceName] = useState("");
   const [sourceCode, setSourceCode] = useState("");
   const [sourceDesc, setSourceDesc] = useState("");
-  const [sourcePriority, setSourcePriority] = useState("1");
-  const [sourceCooldownMinutes, setSourceCooldownMinutes] = useState("180");
+  const [sourceGodownId, setSourceGodownId] = useState("");
   const [isSavingSource, setIsSavingSource] = useState(false);
 
   // Team Modal
@@ -165,12 +212,13 @@ export function LeadDistributionHub() {
   const [teamCapacity, setTeamCapacity] = useState("20");
   const [teamMode, setTeamMode] = useState<"round_robin" | "weighted">("round_robin");
   const [teamMembers, setTeamMembers] = useState<string[]>([]);
+  const [teamGodownOrder, setTeamGodownOrder] = useState<string[]>([]);
   const [isSavingTeam, setIsSavingTeam] = useState(false);
 
-  // Routing Modal (supports connecting multiple sources to a team with priority)
+  // Routing Modal (supports connecting multiple godowns to a team with priority)
   const [isRuleModalOpen, setIsRuleModalOpen] = useState(false);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
-  const [ruleSourceIds, setRuleSourceIds] = useState<string[]>([]);
+  const [ruleGodownIds, setRuleGodownIds] = useState<string[]>([]);
   const [ruleTeamId, setRuleTeamId] = useState("");
   const [ruleMode, setRuleMode] = useState<"primary" | "priority" | "weighted">("priority");
   const [rulePriority, setRulePriority] = useState("1");
@@ -187,13 +235,12 @@ export function LeadDistributionHub() {
 
   // Delete Confirmation Modal & Row Loading States
   const [deleteTarget, setDeleteTarget] = useState<{
-    type: "source" | "team" | "rule";
+    type: "godown" | "source" | "team" | "rule";
     id: string;
     name: string;
     subtitle: string;
   } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [togglingId, setTogglingId] = useState<string>("");
 
   const loadAll = useCallback(async (silent = false) => {
     if (!activeOrgId || !isAdmin) {
@@ -204,14 +251,16 @@ export function LeadDistributionHub() {
     setErrorMsg("");
     try {
       const q = `organisationId=${encodeURIComponent(activeOrgId)}`;
-      const [sRes, tRes, rRes, eRes, oRes] = await Promise.all([
+      const [gRes, sRes, tRes, rRes, eRes, oRes] = await Promise.all([
+        fetch(`/api/lead-distribution/godowns?${q}`, { cache: "no-store" }),
         fetch(`/api/lead-distribution/sources?${q}`, { cache: "no-store" }),
         fetch(`/api/lead-distribution/teams?${q}`, { cache: "no-store" }),
         fetch(`/api/lead-distribution/routing?${q}`, { cache: "no-store" }),
         fetch(`/api/lead-distribution/employee-access?${q}`, { cache: "no-store" }),
         fetch(`/api/lead-distribution/overview?${q}`, { cache: "no-store" }),
       ]);
-      const [sData, tData, rData, eData, oData] = await Promise.all([
+      const [gData, sData, tData, rData, eData, oData] = await Promise.all([
+        gRes.json(),
         sRes.json(),
         tRes.json(),
         rRes.json(),
@@ -219,6 +268,7 @@ export function LeadDistributionHub() {
         oRes.json(),
       ]);
       if (!sRes.ok) throw new Error(sData?.error || "Failed to load sources");
+      setGodowns(Array.isArray(gData?.godowns) ? gData.godowns : []);
       setSources(Array.isArray(sData?.sources) ? sData.sources : []);
       setTeams(Array.isArray(tData?.teams) ? tData.teams : []);
       setRules(Array.isArray(rData?.rules) ? rData.rules : []);
@@ -260,14 +310,98 @@ export function LeadDistributionHub() {
       .toUpperCase()
       .slice(0, 2) || "U";
 
+  // --- Godown Handlers ---
+  const openCreateGodown = () => {
+    setEditingGodown(null);
+    setGodownError("");
+    setGodownName("");
+    setGodownDesc("");
+    setGodownCooldownMinutes("180");
+    setGodownMaxAttempts("0");
+    setGodownRetentionHours("48");
+    setGodownSourceIds([]);
+    setIsGodownModalOpen(true);
+  };
+
+  const openEditGodown = (g: LeadGodownItem) => {
+    setEditingGodown(g);
+    setGodownError("");
+    setGodownName(g.name);
+    setGodownDesc(g.description);
+    setGodownCooldownMinutes(
+      String(
+        typeof g.notConnectedCooldownMinutes === "number"
+          ? g.notConnectedCooldownMinutes
+          : 180
+      )
+    );
+    setGodownMaxAttempts(
+      String(
+        typeof g.maxNotConnectedAttempts === "number"
+          ? g.maxNotConnectedAttempts
+          : 0
+      )
+    );
+    setGodownRetentionHours(
+      String(
+        typeof g.followUpRetentionMinutes === "number"
+          ? Math.round(g.followUpRetentionMinutes / 60)
+          : 0
+      )
+    );
+    setGodownSourceIds(g.sourceIds || []);
+    setIsGodownModalOpen(true);
+  };
+
+  const handleSaveGodown = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeOrgId || !godownName.trim()) return;
+    setIsSavingGodown(true);
+    setGodownError("");
+    try {
+      const res = await fetch("/api/lead-distribution/godowns", {
+        method: editingGodown ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(editingGodown ? { id: editingGodown.id } : {}),
+          organisationId: activeOrgId,
+          name: godownName.trim(),
+          description: godownDesc.trim(),
+          notConnectedCooldownMinutes: Math.max(0, Number(godownCooldownMinutes) || 0),
+          maxNotConnectedAttempts: Math.max(0, Number(godownMaxAttempts) || 0),
+          followUpRetentionMinutes: Math.max(0, (Number(godownRetentionHours) || 0) * 60),
+          sourceIds: godownSourceIds,
+        }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        setGodownError(errJson.error || "Failed to save godown");
+        return;
+      }
+      setIsGodownModalOpen(false);
+      await loadAll();
+    } finally {
+      setIsSavingGodown(false);
+    }
+  };
+
+  const handleDeleteGodown = (g: LeadGodownItem) => {
+    setDeleteTarget({
+      type: "godown",
+      id: g.id,
+      name: g.name,
+      subtitle:
+        "Connected sources will be unlinked (leads stay safe) and routing rules for this godown will be removed.",
+    });
+  };
+
   // --- Source Handlers ---
   const openCreateSource = () => {
     setEditingSource(null);
     setSourceName("");
     setSourceCode("");
     setSourceDesc("");
-    setSourcePriority(String(sources.length + 1));
-    setSourceCooldownMinutes("180");
+    setSourceGodownId(godowns[0]?.id || "");
     setIsSourceModalOpen(true);
   };
 
@@ -276,14 +410,7 @@ export function LeadDistributionHub() {
     setSourceName(s.name);
     setSourceCode(s.code);
     setSourceDesc(s.description);
-    setSourcePriority(String(s.priority));
-    setSourceCooldownMinutes(
-      String(
-        typeof s.notConnectedCooldownMinutes === "number"
-          ? s.notConnectedCooldownMinutes
-          : 180
-      )
-    );
+    setSourceGodownId(s.godownId || "");
     setIsSourceModalOpen(true);
   };
 
@@ -301,8 +428,7 @@ export function LeadDistributionHub() {
           name: sourceName.trim(),
           ...(editingSource ? {} : { code: sourceCode.trim() }),
           description: sourceDesc.trim(),
-          priority: Number(sourcePriority) || 1,
-          notConnectedCooldownMinutes: Math.max(0, Number(sourceCooldownMinutes) || 0),
+          godownId: sourceGodownId || "",
         }),
       });
       if (res.ok) {
@@ -311,25 +437,6 @@ export function LeadDistributionHub() {
       }
     } finally {
       setIsSavingSource(false);
-    }
-  };
-
-  const handleToggleSource = async (s: LeadSourceItem) => {
-    if (!activeOrgId) return;
-    setTogglingId(s.id);
-    try {
-      await fetch("/api/lead-distribution/sources", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: s.id,
-          organisationId: activeOrgId,
-          isActive: !s.isActive,
-        }),
-      });
-      await loadAll();
-    } finally {
-      setTogglingId("");
     }
   };
 
@@ -350,6 +457,7 @@ export function LeadDistributionHub() {
     setTeamCapacity("20");
     setTeamMode("round_robin");
     setTeamMembers([]);
+    setTeamGodownOrder([]);
     setIsTeamModalOpen(true);
   };
 
@@ -360,6 +468,14 @@ export function LeadDistributionHub() {
     setTeamCapacity(String(t.maxActiveLeads));
     setTeamMode(t.allocationMode);
     setTeamMembers(t.memberIds || []);
+    const routedGodownIds = Array.from(
+      new Set(rules.filter((r) => r.teamId === t.id).map((r) => r.godownId))
+    );
+    const savedOrder = (t.godownOrder || []).filter((gid) =>
+      routedGodownIds.includes(gid)
+    );
+    const missing = routedGodownIds.filter((gid) => !savedOrder.includes(gid));
+    setTeamGodownOrder([...savedOrder, ...missing]);
     setIsTeamModalOpen(true);
   };
 
@@ -379,6 +495,7 @@ export function LeadDistributionHub() {
           maxActiveLeads: Number(teamCapacity) || 20,
           allocationMode: teamMode,
           memberIds: teamMembers,
+          godownOrder: teamGodownOrder,
         }),
       });
       if (res.ok) {
@@ -387,25 +504,6 @@ export function LeadDistributionHub() {
       }
     } finally {
       setIsSavingTeam(false);
-    }
-  };
-
-  const handleToggleTeam = async (t: LeadTeamItem) => {
-    if (!activeOrgId) return;
-    setTogglingId(t.id);
-    try {
-      await fetch("/api/lead-distribution/teams", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: t.id,
-          organisationId: activeOrgId,
-          isActive: !t.isActive,
-        }),
-      });
-      await loadAll();
-    } finally {
-      setTogglingId("");
     }
   };
 
@@ -419,10 +517,11 @@ export function LeadDistributionHub() {
   };
 
   // --- Routing Handlers ---
-  const openCreateRule = () => {
+  const openCreateRule = (preselectedGodownId?: string) => {
     setEditingRuleId(null);
     setRuleError("");
-    setRuleSourceIds(sources[0]?.id ? [sources[0].id] : []);
+    const initialGodown = preselectedGodownId || godowns[0]?.id || "";
+    setRuleGodownIds(initialGodown ? [initialGodown] : []);
     setRuleTeamId(teams[0]?.id || "");
     setRuleMode("priority");
     setRulePriority("1");
@@ -433,7 +532,7 @@ export function LeadDistributionHub() {
   const openEditRule = (rule: RoutingRuleItem) => {
     setEditingRuleId(rule.id);
     setRuleError("");
-    setRuleSourceIds([rule.sourceId]);
+    setRuleGodownIds([rule.godownId]);
     setRuleTeamId(rule.teamId);
     setRuleMode(rule.mode);
     setRulePriority(String(rule.priority || 1));
@@ -443,7 +542,7 @@ export function LeadDistributionHub() {
 
   const handleSaveRule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeOrgId || ruleSourceIds.length === 0 || !ruleTeamId) return;
+    if (!activeOrgId || ruleGodownIds.length === 0 || !ruleTeamId) return;
     setIsSavingRule(true);
     setRuleError("");
     try {
@@ -472,13 +571,13 @@ export function LeadDistributionHub() {
       }
 
       const responses = await Promise.all(
-        ruleSourceIds.map((srcId) =>
+        ruleGodownIds.map((gId) =>
           fetch("/api/lead-distribution/routing", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               organisationId: activeOrgId,
-              sourceId: srcId,
+              godownId: gId,
               teamId: ruleTeamId,
               mode: ruleMode,
               priority: ruleMode === "primary" ? 1 : Number(rulePriority) || 1,
@@ -506,7 +605,7 @@ export function LeadDistributionHub() {
       type: "rule",
       id,
       name: label,
-      subtitle: "Leads from this source will stop routing to this team.",
+      subtitle: "Leads from this godown will stop routing to this team.",
     });
   };
 
@@ -515,7 +614,9 @@ export function LeadDistributionHub() {
     setIsDeleting(true);
     try {
       const endpoint =
-        deleteTarget.type === "source"
+        deleteTarget.type === "godown"
+          ? "/api/lead-distribution/godowns"
+          : deleteTarget.type === "source"
           ? "/api/lead-distribution/sources"
           : deleteTarget.type === "team"
           ? "/api/lead-distribution/teams"
@@ -583,6 +684,7 @@ export function LeadDistributionHub() {
     }
   };
 
+  const godownMap = new Map(godowns.map((g) => [g.id, g]));
   const sourceMap = new Map(sources.map((s) => [s.id, s]));
   const teamMap = new Map(teams.map((t) => [t.id, t]));
   const totalWaiting = sources.reduce((sum, s) => sum + (s.waitingCount || 0), 0);
@@ -653,20 +755,6 @@ export function LeadDistributionHub() {
               icon: Activity,
               iconBg: "bg-primary text-white",
               count: overview?.summary.onlineCount ?? 0,
-            },
-            {
-              id: "sources" as const,
-              label: "Sources",
-              icon: Layers,
-              iconBg: "bg-purple-500 text-white",
-              count: sources.length,
-            },
-            {
-              id: "teams" as const,
-              label: "Teams",
-              icon: Users,
-              iconBg: "bg-sky-500 text-white",
-              count: teams.length,
             },
             {
               id: "routing" as const,
@@ -743,34 +831,12 @@ export function LeadDistributionHub() {
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
           </Button>
-          {activeTab === "sources" && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={openCreateSource}
-              className="h-9 px-3.5 gap-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add Source</span>
-            </Button>
-          )}
-          {activeTab === "teams" && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={openCreateTeam}
-              className="h-9 px-3.5 gap-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Create Team</span>
-            </Button>
-          )}
           {activeTab === "routing" && (
             <Button
               type="button"
               size="sm"
-              disabled={sources.length === 0 || teams.length === 0}
-              onClick={openCreateRule}
+              disabled={godowns.length === 0 || teams.length === 0}
+              onClick={() => openCreateRule()}
               className="h-9 px-3.5 gap-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -794,6 +860,77 @@ export function LeadDistributionHub() {
         </div>
       ) : activeTab === "monitor" ? (
         <div className="space-y-2.5">
+          {/* Godown-wise Disposition Breakdown */}
+          {(overview?.godownDispositions?.length || 0) > 0 && (
+            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
+              <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-amber-50/40 dark:bg-zinc-900 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-amber-100 text-amber-700">
+                    <Layers className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                    Godown-wise Disposition Count
+                  </span>
+                </div>
+                <span className="px-2 py-0.5 rounded-sm bg-white border border-amber-200/70 text-[10.5px] font-semibold text-amber-700">
+                  {overview?.godownDispositions?.length}{" "}
+                  {overview?.godownDispositions?.length === 1 ? "godown" : "godowns"}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/70 dark:bg-zinc-900/60 hover:bg-slate-50/70">
+                      <TableHead className="text-[11px] font-semibold h-8">Godown</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 text-right">New</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 text-right">Not Connected</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 text-right">In Discussion</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 text-right">Converted</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 text-right">Not Interested</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 text-right">Invalid</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 text-right">Total</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(overview?.godownDispositions || []).map((gd) => (
+                      <TableRow key={gd.id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40">
+                        <TableCell className="py-2 text-xs font-semibold text-slate-800 dark:text-zinc-100">
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-[10px] font-bold text-slate-600 dark:text-zinc-300 tabular-nums">
+                              P{gd.priority}
+                            </span>
+                            <span>{gd.name}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-sky-700 dark:text-sky-400">
+                          {gd.counts.new}
+                        </TableCell>
+                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-amber-700 dark:text-amber-400">
+                          {gd.counts.not_connected}
+                        </TableCell>
+                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-violet-700 dark:text-violet-400">
+                          {gd.counts.in_discussion}
+                        </TableCell>
+                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-emerald-700 dark:text-emerald-400">
+                          {gd.counts.converted}
+                        </TableCell>
+                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-rose-700 dark:text-rose-400">
+                          {gd.counts.not_interested}
+                        </TableCell>
+                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-slate-500 dark:text-zinc-400">
+                          {gd.counts.invalid_number}
+                        </TableCell>
+                        <TableCell className="py-2 text-xs text-right tabular-nums font-bold text-slate-900 dark:text-zinc-100">
+                          {gd.total}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          )}
+
           {/* Team-wise Live Workload Table */}
           {(overview?.teams?.length || 0) > 0 && (
             <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
@@ -876,30 +1013,37 @@ export function LeadDistributionHub() {
                               const teamRules = rules
                                 .filter((r) => {
                                   if (r.teamId !== tm.id || r.isActive === false) return false;
-                                  const s = sourceMap.get(r.sourceId);
-                                  return Boolean(s && s.isActive);
+                                  const g = godownMap.get(r.godownId);
+                                  return Boolean(g && g.isActive);
                                 })
                                 .sort((a, b) => {
-                                  const sA = sourceMap.get(a.sourceId)?.priority || 1;
-                                  const sB = sourceMap.get(b.sourceId)?.priority || 1;
-                                  return sA - sB || (a.priority || 1) - (b.priority || 1);
+                                  const fullTeam = teamMap.get(tm.id);
+                                  const gOrder = fullTeam?.godownOrder || [];
+                                  const idxA = gOrder.indexOf(a.godownId);
+                                  const idxB = gOrder.indexOf(b.godownId);
+                                  const rA = idxA >= 0 ? idxA : Number.MAX_SAFE_INTEGER;
+                                  const rB = idxB >= 0 ? idxB : Number.MAX_SAFE_INTEGER;
+                                  if (rA !== rB) return rA - rB;
+                                  const gA = godownMap.get(a.godownId)?.priority || 1;
+                                  const gB = godownMap.get(b.godownId)?.priority || 1;
+                                  return gA - gB || (a.priority || 1) - (b.priority || 1);
                                 });
 
                               if (teamRules.length === 0) {
                                 return (
                                   <span className="text-[11px] text-slate-400">
-                                    No sources routed
+                                    No godowns routed
                                   </span>
                                 );
                               }
 
                               const evaluatedRules = teamRules.map((r) => {
-                                const src = sourceMap.get(r.sourceId)!;
+                                const g = godownMap.get(r.godownId)!;
                                 const blockingHigherRule = [...rules]
                                   .sort((a, b) => (a.priority || 1) - (b.priority || 1))
                                   .find((other) => {
                                     if (
-                                      other.sourceId !== r.sourceId ||
+                                      other.godownId !== r.godownId ||
                                       other.teamId === r.teamId ||
                                       other.isActive === false ||
                                       (other.priority || 1) >= (r.priority || 1)
@@ -928,7 +1072,7 @@ export function LeadDistributionHub() {
                                       )
                                     );
                                   });
-                                return { r, src, blockingHigherRule };
+                                return { r, g, blockingHigherRule };
                               });
 
                               const unblockedOnline =
@@ -936,15 +1080,15 @@ export function LeadDistributionHub() {
                                   ? evaluatedRules.filter((item) => !item.blockingHigherRule)
                                   : [];
                               const activeTarget =
-                                unblockedOnline.find((item) => (item.src.waitingCount || 0) > 0) ||
+                                unblockedOnline.find((item) => (item.g.waitingCount || 0) > 0) ||
                                 null;
 
                               return (
                                 <div className="flex flex-wrap gap-1.5">
-                                  {evaluatedRules.map(({ r, src, blockingHigherRule }) => {
+                                  {evaluatedRules.map(({ r, g, blockingHigherRule }) => {
                                     const isTeamActive = tm.isActive;
                                     const isOnline = tm.onlineMembers > 0;
-                                    const hasLeads = (src.waitingCount || 0) > 0;
+                                    const hasLeads = (g.waitingCount || 0) > 0;
                                     const blockingTeamName = blockingHigherRule
                                       ? teamMap.get(blockingHigherRule.teamId)?.name ||
                                         "Higher Team"
@@ -978,8 +1122,8 @@ export function LeadDistributionHub() {
                                       : isNoLeads
                                       ? "(Unavailable: No leads)"
                                       : isCurrentActive
-                                      ? `(Active · ${src.waitingCount} in godown)`
-                                      : `(Queued: after P${activeTarget?.src.priority || 1})`;
+                                      ? `(Active · ${g.waitingCount} waiting)`
+                                      : `(Queued: after P${activeTarget?.g.priority || 1})`;
 
                                     const badgeStyle = isCurrentActive
                                       ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
@@ -1008,22 +1152,22 @@ export function LeadDistributionHub() {
                                             : blockingHigherRule
                                             ? `Unavailable — ${blockingTeamName} is online and has higher priority`
                                             : isNoLeads
-                                            ? "Unavailable — 0 leads waiting in godown for this source"
+                                            ? "Unavailable — 0 leads waiting in this godown"
                                             : isCurrentActive
-                                            ? `Active — ${tm.name} is currently pulling from this source`
-                                            : `Queued — will activate after P${activeTarget?.src.priority || 1} finishes`
+                                            ? `Active — ${tm.name} is currently pulling from ${g.name}`
+                                            : `Queued — will activate after P${activeTarget?.g.priority || 1} finishes`
                                         }
                                         className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm border text-[10.5px] font-semibold ${badgeStyle}`}
                                       >
                                         <span className={`h-1.5 w-1.5 rounded-full ${dotStyle}`} />
                                         <span className="font-bold opacity-80">
-                                          P{src.priority}
+                                          P{g.priority}
                                         </span>
                                         <span className="truncate max-w-[160px]">
-                                          {src.name}
+                                          {g.name}
                                         </span>
                                         <span className="px-1.5 py-0.2 rounded bg-white/80 dark:bg-zinc-900/60 border border-current/15 text-[9.5px] font-bold tabular-nums">
-                                          Godown: {src.waitingCount || 0} · Hold: {src.cooldownCount || 0} · Active: {src.assignedCount || 0}
+                                          Waiting: {g.waitingCount || 0} · Hold: {g.cooldownCount || 0} · Active: {g.assignedCount || 0}
                                         </span>
                                         <span className="text-[9.5px] opacity-80">
                                           {statusLabel}
@@ -1376,734 +1520,75 @@ export function LeadDistributionHub() {
             </div>
           </div>
         </div>
-      ) : activeTab === "sources" ? (
-        sources.length === 0 ? (
-          <div className="rounded-md border border-slate-200/80 bg-white dark:bg-zinc-900 p-8 text-center space-y-3">
-            <p className="text-xs font-semibold text-slate-600 dark:text-zinc-300">
-              No lead sources configured
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              onClick={openCreateSource}
-              className="h-9 px-4 gap-1.5 rounded-md bg-primary text-primary-foreground text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add Lead Source</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
-            <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-purple-50/40 dark:bg-zinc-900 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-purple-100 text-purple-600">
-                  <Layers className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
-                  Lead Sources
-                </span>
-              </div>
-              <span className="px-2 py-0.5 rounded-sm bg-white border border-purple-200/80 text-[10.5px] font-semibold text-purple-700">
-                {sources.length} {sources.length === 1 ? "source" : "sources"}
-              </span>
-            </div>
-
-            {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead>Source</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead>Cooldown</TableHead>
-                    <TableHead>In Godown</TableHead>
-                    <TableHead>Hold</TableHead>
-                    <TableHead>Assigned</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sources.map((s) => {
-                    const isWhatsapp = s.code.includes("whatsapp");
-                    const isSocial =
-                      s.code.includes("instagram") ||
-                      s.code.includes("facebook") ||
-                      s.code.includes("meta");
-                    const isWeb = s.code.includes("website");
-                    const Icon = isWhatsapp
-                      ? MessageCircle
-                      : isSocial
-                      ? Megaphone
-                      : isWeb
-                      ? Globe
-                      : Layers;
-                    const iconCls = isWhatsapp
-                      ? "bg-emerald-50 text-emerald-600 border-emerald-200/80"
-                      : isSocial
-                      ? "bg-rose-50 text-rose-600 border-rose-200/80"
-                      : isWeb
-                      ? "bg-sky-50 text-sky-600 border-sky-200/80"
-                      : "bg-primary/10 text-primary border-primary/20";
-
-                    return (
-                      <TableRow key={s.id}>
-                        <TableCell className="py-2.5 align-middle">
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${iconCls}`}
-                            >
-                              <Icon className="h-4 w-4" />
-                            </span>
-                            <div className="min-w-0 leading-tight">
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
-                                  {s.name}
-                                </span>
-                                <span className="px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-zinc-800 text-[10px] font-mono text-slate-500">
-                                  {s.code}
-                                </span>
-                              </div>
-                              {s.description && (
-                                <div className="text-[10.5px] text-slate-400 truncate mt-0.5">
-                                  {s.description}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[10.5px] font-semibold border ${
-                              s.isActive
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-slate-100 text-slate-500 border-slate-200"
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                s.isActive ? "bg-emerald-500" : "bg-slate-400"
-                              }`}
-                            />
-                            {s.isActive ? "Active" : "Paused"}
-                          </span>
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle">
-                          <span className="px-2 py-0.5 rounded-sm bg-primary/10 text-primary border border-primary/20 text-[11px] font-bold">
-                            P{s.priority}
-                          </span>
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle">
-                          <span className="px-2 py-0.5 rounded-sm bg-amber-50 text-amber-700 border border-amber-200/80 text-[11px] font-semibold tabular-nums">
-                            {s.notConnectedCooldownMinutes === 0
-                              ? "None"
-                              : s.notConnectedCooldownMinutes >= 60 &&
-                                s.notConnectedCooldownMinutes % 60 === 0
-                              ? `${s.notConnectedCooldownMinutes / 60}h`
-                              : `${s.notConnectedCooldownMinutes}m`}
-                          </span>
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle text-xs font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
-                          {s.waitingCount.toLocaleString("en-IN")}
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle text-xs font-bold text-amber-600 tabular-nums">
-                          {(s.cooldownCount || 0).toLocaleString("en-IN")}
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle text-xs font-bold text-primary tabular-nums">
-                          {s.assignedCount.toLocaleString("en-IN")}
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle text-right">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openEditSource(s)}
-                              className="h-7 px-2.5 gap-1 text-[11px] font-semibold rounded-md cursor-pointer"
-                            >
-                              <Pencil className="h-3 w-3" />
-                              <span>Edit</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={togglingId === s.id}
-                              onClick={() => handleToggleSource(s)}
-                              className="h-7 px-2.5 gap-1 text-[11px] font-semibold rounded-md cursor-pointer"
-                            >
-                              {togglingId === s.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : s.isActive ? (
-                                <Pause className="h-3 w-3" />
-                              ) : (
-                                <Play className="h-3 w-3" />
-                              )}
-                              <span>{s.isActive ? "Pause" : "Enable"}</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              onClick={() => handleDeleteSource(s)}
-                              className="h-7 w-7 text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-
-            {/* Mobile Cards (< md) */}
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-zinc-800">
-              {sources.map((s) => (
-                <div key={s.id} className="p-3.5 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
-                          {s.name}
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded-sm bg-slate-100 text-[10px] font-mono text-slate-500">
-                          {s.code}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Waiting: {s.waitingCount} · Assigned: {s.assignedCount} · P{s.priority}
-                      </p>
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-sm text-[10px] font-semibold border shrink-0 ${
-                        s.isActive
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : "bg-slate-100 text-slate-500 border-slate-200"
-                      }`}
-                    >
-                      {s.isActive ? "Active" : "Paused"}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-end gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditSource(s)}
-                      className="h-8 px-2.5 gap-1 text-xs font-semibold rounded-md cursor-pointer"
-                    >
-                      <Pencil className="h-3 w-3" />
-                      <span>Edit</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={togglingId === s.id}
-                      onClick={() => handleToggleSource(s)}
-                      className="h-8 px-2.5 gap-1 text-xs font-semibold rounded-md cursor-pointer"
-                    >
-                      {togglingId === s.id && (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      )}
-                      <span>{s.isActive ? "Pause" : "Enable"}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => handleDeleteSource(s)}
-                      className="h-8 w-8 text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )
-      ) : activeTab === "teams" ? (
-        teams.length === 0 ? (
-          <div className="rounded-md border border-slate-200/80 bg-white dark:bg-zinc-900 p-8 text-center space-y-3">
-            <p className="text-xs font-semibold text-slate-600">
-              No teams created yet
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              onClick={openCreateTeam}
-              className="h-9 px-4 gap-1.5 rounded-md bg-primary text-primary-foreground text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Create First Team</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
-            <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-sky-50/40 dark:bg-zinc-900 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-sky-100 text-sky-600">
-                  <Users className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
-                  Sales &amp; Calling Teams
-                </span>
-              </div>
-              <span className="px-2 py-0.5 rounded-sm bg-white border border-sky-200/80 text-[10.5px] font-semibold text-sky-700">
-                {teams.length} {teams.length === 1 ? "team" : "teams"}
-              </span>
-            </div>
-
-            {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead>Team</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Members</TableHead>
-                    <TableHead>Capacity</TableHead>
-                    <TableHead>Algorithm</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {teams.map((t) => (
-                    <TableRow key={t.id}>
-                      <TableCell className="py-2.5 align-middle">
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-sky-50 text-sky-600 border border-sky-200/80">
-                            <Users className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0 leading-tight">
-                            <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
-                              {t.name}
-                            </div>
-                            {t.description && (
-                              <div className="text-[10.5px] text-slate-400 truncate mt-0.5">
-                                {t.description}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-2.5 align-middle">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[10.5px] font-semibold border ${
-                            t.isActive
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-slate-100 text-slate-500 border-slate-200"
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              t.isActive ? "bg-emerald-500" : "bg-slate-400"
-                            }`}
-                          />
-                          {t.isActive ? "Active" : "Paused"}
-                        </span>
-                      </TableCell>
-                      <TableCell className="py-2.5 align-middle">
-                        <span className="px-2 py-0.5 rounded-sm bg-sky-50 text-sky-700 border border-sky-200/80 text-[11px] font-semibold tabular-nums">
-                          {t.memberIds.length}{" "}
-                          {t.memberIds.length === 1 ? "member" : "members"}
-                        </span>
-                      </TableCell>
-                      <TableCell className="py-2.5 align-middle">
-                        <span className="px-2 py-0.5 rounded-sm bg-primary/10 text-primary border border-primary/20 text-[11px] font-bold tabular-nums">
-                          Max {t.maxActiveLeads}
-                        </span>
-                      </TableCell>
-                      <TableCell className="py-2.5 align-middle">
-                        <span className="px-2 py-0.5 rounded-sm bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 text-[11px] font-semibold capitalize">
-                          {t.allocationMode.replace("_", " ")}
-                        </span>
-                      </TableCell>
-                      <TableCell className="py-2.5 align-middle text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openEditTeam(t)}
-                            className="h-7 px-2.5 gap-1 text-[11px] font-semibold rounded-md cursor-pointer"
-                          >
-                            <Pencil className="h-3 w-3" />
-                            <span>Edit</span>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={togglingId === t.id}
-                            onClick={() => handleToggleTeam(t)}
-                            className="h-7 px-2.5 gap-1 text-[11px] font-semibold rounded-md cursor-pointer"
-                          >
-                            {togglingId === t.id ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : t.isActive ? (
-                              <Pause className="h-3 w-3" />
-                            ) : (
-                              <Play className="h-3 w-3" />
-                            )}
-                            <span>{t.isActive ? "Pause" : "Enable"}</span>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            onClick={() => handleDeleteTeam(t)}
-                            className="h-7 w-7 text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-
-            {/* Mobile Cards (< md) */}
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-zinc-800">
-              {teams.map((t) => (
-                <div key={t.id} className="p-3.5 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
-                        {t.name}
-                      </div>
-                      {t.description && (
-                        <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                          {t.description}
-                        </p>
-                      )}
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-sm text-[10px] font-semibold border shrink-0 ${
-                        t.isActive
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : "bg-slate-100 text-slate-500 border-slate-200"
-                      }`}
-                    >
-                      {t.isActive ? "Active" : "Paused"}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                    <span className="px-2 py-0.5 rounded-sm bg-sky-50 text-sky-700 border border-sky-200 font-semibold">
-                      {t.memberIds.length} members
-                    </span>
-                    <span className="px-2 py-0.5 rounded-sm bg-primary/10 text-primary border border-primary/20 font-bold">
-                      Max {t.maxActiveLeads}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-sm bg-slate-100 text-slate-600 font-semibold capitalize">
-                      {t.allocationMode.replace("_", " ")}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-end gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditTeam(t)}
-                      className="h-8 px-2.5 gap-1 text-xs font-semibold rounded-md cursor-pointer"
-                    >
-                      <Pencil className="h-3 w-3" />
-                      <span>Edit</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={togglingId === t.id}
-                      onClick={() => handleToggleTeam(t)}
-                      className="h-8 px-2.5 gap-1 text-xs font-semibold rounded-md cursor-pointer"
-                    >
-                      {togglingId === t.id && (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      )}
-                      <span>{t.isActive ? "Pause" : "Enable"}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => handleDeleteTeam(t)}
-                      className="h-8 w-8 text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )
       ) : activeTab === "routing" ? (
-        rules.length === 0 ? (
-          <div className="rounded-md border border-slate-200/80 bg-white dark:bg-zinc-900 p-8 text-center space-y-3">
-            <p className="text-xs font-semibold text-slate-600">
-              No routing rules configured yet
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              disabled={sources.length === 0 || teams.length === 0}
-              onClick={openCreateRule}
-              className="h-9 px-4 gap-1.5 rounded-md bg-primary text-primary-foreground text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Connect Source to Team</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
-            <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-amber-50/40 dark:bg-zinc-900 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-amber-100 text-amber-600">
-                  <GitBranch className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
-                  Source → Team Routing Rules
-                </span>
-              </div>
-              <span className="px-2 py-0.5 rounded-sm bg-white border border-amber-200/80 text-[10.5px] font-semibold text-amber-700">
-                {rules.length} {rules.length === 1 ? "rule" : "rules"}
-              </span>
-            </div>
-
-            {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead>Lead Source</TableHead>
-                    <TableHead>Target Team</TableHead>
-                    <TableHead>Routing Type</TableHead>
-                    <TableHead>Team Order</TableHead>
-                    <TableHead>Weight</TableHead>
-                    <TableHead>Live Status</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rules.map((r) => {
-                    const src = sourceMap.get(r.sourceId);
-                    const tm = teamMap.get(r.teamId);
-                    return (
-                      <TableRow key={r.id}>
-                        <TableCell className="py-2.5 align-middle">
-                          <div className="inline-flex items-center gap-2">
-                            <span className="px-2.5 py-1 rounded-sm bg-purple-50 text-purple-700 border border-purple-200/80 text-xs font-semibold">
-                              {src?.name || "Unknown Source"}
-                            </span>
-                            {src?.code && (
-                              <span className="text-[10.5px] font-mono text-slate-400">
-                                {src.code}
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-sky-50 text-sky-700 border border-sky-200/80 text-xs font-semibold">
-                            <Users className="h-3 w-3" />
-                            {tm?.name || "Unknown Team"}
-                          </span>
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle">
-                          <span
-                            className={`px-2 py-0.5 rounded-sm text-[11px] font-semibold ${
-                              r.mode === "primary"
-                                ? "bg-indigo-50 text-indigo-700 border border-indigo-200/80"
-                                : r.mode === "weighted"
-                                ? "bg-violet-50 text-violet-700 border border-violet-200/80"
-                                : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300"
-                            }`}
-                          >
-                            {r.mode === "primary"
-                              ? "Primary"
-                              : r.mode === "weighted"
-                              ? "Weighted"
-                              : "Fallback"}
-                          </span>
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle">
-                          <span className="inline-flex px-2 py-0.5 rounded-sm bg-primary/10 text-primary border border-primary/20 text-[11px] font-bold">
-                            {r.priority === 1
-                              ? "1st (P1)"
-                              : r.priority === 2
-                              ? "2nd (P2)"
-                              : r.priority === 3
-                              ? "3rd (P3)"
-                              : `${r.priority}th (P${r.priority})`}
-                          </span>
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle text-xs font-semibold text-slate-600 dark:text-zinc-300 tabular-nums">
-                          {r.mode === "weighted" ? `${r.weight}%` : "—"}
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle">
-                          {(() => {
-                            const isTeamActive = tm?.isActive !== false;
-                            const teamOnlineCount = (tm?.memberIds || []).filter((mId) =>
-                              employees.some(
-                                (e) =>
-                                  e.memberId === mId &&
-                                  e.availabilityStatus === "ONLINE" &&
-                                  e.autoDistributionEnabled !== false
-                              )
-                            ).length;
-                            const blockingHigherRule = [...rules]
-                              .sort((a, b) => (a.priority || 1) - (b.priority || 1))
-                              .find((other) => {
-                                if (
-                                  other.sourceId !== r.sourceId ||
-                                  other.teamId === r.teamId ||
-                                  (other.priority || 1) >= (r.priority || 1)
-                                ) {
-                                  return false;
-                                }
-                                const otherTeam = teamMap.get(other.teamId);
-                                if (!otherTeam || otherTeam.isActive === false) return false;
-                                return (otherTeam.memberIds || []).some((mId) =>
-                                  employees.some(
-                                    (e) =>
-                                      e.memberId === mId &&
-                                      e.availabilityStatus === "ONLINE" &&
-                                      e.autoDistributionEnabled !== false
-                                  )
-                                );
-                              });
-
-                            if (!isTeamActive) {
-                              return (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-slate-100 text-slate-500 border border-slate-200 text-[10.5px] font-semibold">
-                                  Team Paused
-                                </span>
-                              );
-                            }
-                            if (blockingHigherRule) {
-                              const blockingTeamName =
-                                teamMap.get(blockingHigherRule.teamId)?.name || "Primary Team";
-                              return (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-amber-50 text-amber-700 border border-amber-200/80 text-[10.5px] font-semibold">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                                  Waiting ({blockingTeamName} online)
-                                </span>
-                              );
-                            }
-                            if (teamOnlineCount > 0) {
-                              return (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10.5px] font-semibold">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                  Active ({teamOnlineCount} online)
-                                </span>
-                              );
-                            }
-                            return (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-slate-100 text-slate-500 border border-slate-200 text-[10.5px] font-semibold">
-                                <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                                Team Offline
-                              </span>
-                            );
-                          })()}
-                        </TableCell>
-                        <TableCell className="py-2.5 align-middle text-right">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              onClick={() => openEditRule(r)}
-                              title="Edit rule"
-                              aria-label="Edit rule"
-                              className="h-7 w-7 text-slate-600 hover:bg-slate-50 dark:hover:bg-zinc-800 border-slate-200 dark:border-zinc-700 rounded-md cursor-pointer"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              onClick={() =>
-                                handleDeleteRule(
-                                  r.id,
-                                  `${src?.name || "Source"} → ${tm?.name || "Team"}`
-                                )
-                              }
-                              className="h-7 w-7 text-rose-600 hover:bg-rose-50 border-slate-200 dark:border-zinc-700 rounded-md cursor-pointer"
-                              aria-label="Delete rule"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-
-            {/* Mobile Cards (< md) */}
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-zinc-800">
-              {rules.map((r) => {
-                const src = sourceMap.get(r.sourceId);
-                const tm = teamMap.get(r.teamId);
-                return (
-                  <div
-                    key={r.id}
-                    className="p-3.5 flex items-center justify-between gap-2.5"
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold min-w-0">
-                      <span className="px-2 py-0.5 rounded-sm bg-purple-50 text-purple-700 border border-purple-200">
-                        {src?.name || "Unknown Source"}
-                      </span>
-                      <ArrowRight className="h-3 w-3 text-slate-400 shrink-0" />
-                      <span className="px-2 py-0.5 rounded-sm bg-sky-50 text-sky-700 border border-sky-200">
-                        {tm?.name || "Unknown Team"}
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded-sm bg-primary/10 text-primary text-[10.5px] font-bold">
-                        P{r.priority}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => openEditRule(r)}
-                        className="h-8 w-8 text-slate-600 hover:bg-slate-50 rounded-md cursor-pointer"
-                        aria-label="Edit rule"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() =>
-                          handleDeleteRule(
-                            r.id,
-                            `${src?.name || "Source"} → ${tm?.name || "Team"}`
-                          )
-                        }
-                        className="h-8 w-8 text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
-                        aria-label="Delete rule"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )
+        <RoutingGraph
+          sources={sources}
+          godowns={godowns}
+          teams={teams}
+          rules={rules}
+          onlineCountByTeam={Object.fromEntries(
+            teams.map((tm) => {
+              const ot = overview?.teams?.find((x) => x.id === tm.id);
+              const count = ot
+                ? ot.onlineMembers
+                : (tm.memberIds || []).filter((mId) =>
+                    employees.some(
+                      (e) =>
+                        e.memberId === mId &&
+                        e.availabilityStatus === "ONLINE" &&
+                        e.autoDistributionEnabled !== false
+                    )
+                  ).length;
+              return [tm.id, count];
+            })
+          )}
+          workloadByTeam={Object.fromEntries(
+            teams.map((tm) => {
+              const ot = overview?.teams?.find((x) => x.id === tm.id);
+              return [tm.id, ot?.currentWorkload || 0];
+            })
+          )}
+          onAddSource={openCreateSource}
+          onEditSource={(s) => {
+            const full = sourceMap.get(s.id);
+            if (full) openEditSource(full);
+          }}
+          onDeleteSource={(s) => {
+            const full = sourceMap.get(s.id);
+            if (full) handleDeleteSource(full);
+          }}
+          onAddGodown={openCreateGodown}
+          onEditGodown={(g) => {
+            const full = godownMap.get(g.id);
+            if (full) openEditGodown(full);
+          }}
+          onDeleteGodown={(g) => {
+            const full = godownMap.get(g.id);
+            if (full) handleDeleteGodown(full);
+          }}
+          onAddTeam={openCreateTeam}
+          onEditTeam={(t) => {
+            const full = teamMap.get(t.id);
+            if (full) openEditTeam(full);
+          }}
+          onDeleteTeam={(t) => {
+            const full = teamMap.get(t.id);
+            if (full) handleDeleteTeam(full);
+          }}
+          onAddRuleForGodown={(gId) => openCreateRule(gId)}
+          onEditRule={(r) => {
+            const full = rules.find((x) => x.id === r.id);
+            if (full) openEditRule(full);
+          }}
+          onDeleteRule={(r) => {
+            const gd = godownMap.get(r.godownId);
+            const tm = teamMap.get(r.teamId);
+            handleDeleteRule(
+              r.id,
+              `${gd?.name || "Godown"} → ${tm?.name || "Team"}`
+            );
+          }}
+        />
       ) : (
         <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
           <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-emerald-50/40 dark:bg-zinc-900 flex items-center justify-between">
@@ -2292,6 +1777,479 @@ export function LeadDistributionHub() {
         </div>
       )}
 
+      {/* Godown Modal */}
+      <Dialog
+        open={isGodownModalOpen}
+        onOpenChange={(open) => {
+          setIsGodownModalOpen(open);
+          if (!open) setGodownError("");
+        }}
+      >
+        <DialogContent className="p-0 gap-0 w-[calc(100%-1.5rem)] max-w-[480px] max-h-[90vh] flex flex-col rounded-sm bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-xl overflow-hidden">
+          <DialogHeader className="px-4 py-3.5 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40 text-left shrink-0">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-indigo-50 text-indigo-600 border border-indigo-200/80">
+                <Warehouse className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <DialogTitle className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                  {editingGodown ? "Edit Lead Godown" : "Create Lead Godown"}
+                </DialogTitle>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Configure godown rules, connected sources, then route godown to teams
+                </p>
+              </div>
+            </div>
+          </DialogHeader>
+          <form onSubmit={handleSaveGodown} className="p-4 space-y-3.5 overflow-y-auto">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                Godown Name *
+              </label>
+              <input
+                type="text"
+                value={godownName}
+                onChange={(e) => setGodownName(e.target.value)}
+                placeholder="e.g. Hot Leads Godown"
+                className="w-full h-9 px-3 rounded-sm border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs focus:outline-none focus:border-primary"
+                required
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                Description
+              </label>
+              <input
+                type="text"
+                value={godownDesc}
+                onChange={(e) => setGodownDesc(e.target.value)}
+                placeholder="Optional"
+                className="w-full h-9 px-3 rounded-sm border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs focus:outline-none focus:border-primary"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                    Connect Sources
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold tabular-nums">
+                    {godownSourceIds.length} selected
+                  </span>
+                </div>
+                {(() => {
+                  const availableIds = sources
+                    .filter(
+                      (s) =>
+                        !s.godownId ||
+                        (editingGodown && s.godownId === editingGodown.id)
+                    )
+                    .map((s) => s.id);
+                  return (
+                    <div className="flex items-center gap-2">
+                      {availableIds.length > 0 &&
+                        godownSourceIds.length < availableIds.length && (
+                          <button
+                            type="button"
+                            onClick={() => setGodownSourceIds(availableIds)}
+                            className="text-[11px] font-semibold text-slate-500 hover:text-primary cursor-pointer"
+                          >
+                            Select available
+                          </button>
+                        )}
+                      {godownSourceIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setGodownSourceIds([])}
+                          className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+              <p className="text-[10.5px] text-slate-500">
+                Each lead source can only be connected to 1 godown at a time.
+              </p>
+              <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 p-2.5 max-h-48 overflow-y-auto space-y-2.5">
+                {sources.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-2">
+                    Create lead sources first in the Sources tab
+                  </p>
+                ) : (
+                  (() => {
+                    const availableSources = sources.filter(
+                      (s) =>
+                        !s.godownId ||
+                        (editingGodown && s.godownId === editingGodown.id)
+                    );
+                    const assignedElsewhere = sources.filter(
+                      (s) =>
+                        Boolean(s.godownId) &&
+                        (!editingGodown || s.godownId !== editingGodown.id)
+                    );
+
+                    return (
+                      <>
+                        {availableSources.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {availableSources.map((s) => {
+                              const selected = godownSourceIds.includes(s.id);
+                              return (
+                                <button
+                                  key={s.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setGodownSourceIds((prev) =>
+                                      prev.includes(s.id)
+                                        ? prev.filter((x) => x !== s.id)
+                                        : [...prev, s.id]
+                                    )
+                                  }
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border text-xs font-semibold transition-all cursor-pointer ${
+                                    selected
+                                      ? "bg-indigo-50 border-indigo-500 text-indigo-700 shadow-2xs"
+                                      : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:border-indigo-300"
+                                  }`}
+                                >
+                                  <span
+                                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-xs border ${
+                                      selected
+                                        ? "bg-indigo-600 border-indigo-600 text-white"
+                                        : "border-slate-300 bg-white dark:bg-zinc-950"
+                                    }`}
+                                  >
+                                    {selected && (
+                                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                    )}
+                                  </span>
+                                  <span>{s.name}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-slate-400 text-center py-1">
+                            All sources are currently connected to other godowns.
+                          </p>
+                        )}
+
+                        {assignedElsewhere.length > 0 && (
+                          <div className="pt-2 border-t border-slate-200/70 dark:border-zinc-800 space-y-1.5">
+                            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                              Already Connected to Another Godown
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {assignedElsewhere.map((s) => (
+                                <span
+                                  key={s.id}
+                                  title={`Connected to ${s.godownName || "another godown"} — remove it from there first to move it here`}
+                                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-slate-100/80 dark:bg-zinc-900/60 text-[11px] font-medium text-slate-400 cursor-not-allowed"
+                                >
+                                  <span>{s.name}</span>
+                                  <span className="px-1.5 py-0.2 rounded-xs bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-[9.5px] font-semibold text-slate-500">
+                                    {s.godownName || "Assigned"}
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()
+                )}
+              </div>
+
+              {godownSourceIds.length > 1 && (
+                <div className="rounded-sm border border-primary/20 bg-primary/[0.03] p-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-200">
+                      Source Queue Order (P1 pulled first)
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      Use ↑ ↓ to reorder
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {godownSourceIds.map((sid, idx) => {
+                      const src = sourceMap.get(sid);
+                      return (
+                        <div
+                          key={sid}
+                          className="flex items-center justify-between gap-2 rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="px-1.5 py-0.5 rounded-sm bg-primary/10 text-primary text-[10px] font-bold shrink-0">
+                              P{idx + 1}
+                            </span>
+                            <span className="font-semibold text-slate-800 dark:text-zinc-200 truncate">
+                              {src?.name || "Unknown Source"}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() =>
+                                setGodownSourceIds((prev) => {
+                                  const next = [...prev];
+                                  [next[idx - 1], next[idx]] = [
+                                    next[idx],
+                                    next[idx - 1],
+                                  ];
+                                  return next;
+                                })
+                              }
+                              className="h-6 w-6 inline-flex items-center justify-center rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-primary disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                              aria-label="Move up"
+                            >
+                              <ArrowUp className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === godownSourceIds.length - 1}
+                              onClick={() =>
+                                setGodownSourceIds((prev) => {
+                                  const next = [...prev];
+                                  [next[idx + 1], next[idx]] = [
+                                    next[idx],
+                                    next[idx + 1],
+                                  ];
+                                  return next;
+                                })
+                              }
+                              className="h-6 w-6 inline-flex items-center justify-center rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-primary disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                              aria-label="Move down"
+                            >
+                              <ArrowDown className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Disposition Stay & Retry Rules */}
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Disposition Rules (How long data stays in this Godown)
+                </span>
+              </div>
+
+              {/* 1. Not Connected */}
+              <div className="rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/40 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-sm bg-amber-50 text-amber-600 border border-amber-200/80">
+                      <Clock className="h-3 w-3" />
+                    </span>
+                    <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                      Not Connected
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-sm bg-amber-50 text-amber-700 border border-amber-200/80 text-[10.5px] font-bold tabular-nums">
+                    {Number(godownCooldownMinutes) === 0
+                      ? "No hold"
+                      : Number(godownCooldownMinutes) >= 60 &&
+                        Number(godownCooldownMinutes) % 60 === 0
+                      ? `${Number(godownCooldownMinutes) / 60}h cooldown`
+                      : `${Number(godownCooldownMinutes) || 0}m cooldown`}{" "}
+                    ·{" "}
+                    {Number(godownMaxAttempts) === 0
+                      ? "Unlimited"
+                      : `Max ${Number(godownMaxAttempts)}x`}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { label: "None", val: "0" },
+                    { label: "+1h", val: "60" },
+                    { label: "+3h", val: "180" },
+                  ].map((p) => (
+                    <button
+                      key={p.val}
+                      type="button"
+                      onClick={() => setGodownCooldownMinutes(p.val)}
+                      className={`h-7 px-2.5 rounded-sm text-[11px] font-semibold border cursor-pointer transition-all shrink-0 ${
+                        godownCooldownMinutes === p.val
+                          ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                          : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                  <div className="relative flex-1 min-w-[72px]">
+                    <input
+                      type="number"
+                      min={0}
+                      value={godownCooldownMinutes}
+                      onChange={(e) => setGodownCooldownMinutes(e.target.value)}
+                      className="w-full h-7 pl-1.5 pr-8 border-0 border-b-2 border-slate-300 dark:border-zinc-700 rounded-none bg-transparent text-xs font-semibold tabular-nums focus:outline-none focus:border-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                    <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400">
+                      min
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/60 dark:border-zinc-800">
+                  {[
+                    { label: "Unlimited", val: "0" },
+                    { label: "3x", val: "3" },
+                    { label: "5x", val: "5" },
+                    { label: "10x", val: "10" },
+                  ].map((p) => (
+                    <button
+                      key={p.val}
+                      type="button"
+                      onClick={() => setGodownMaxAttempts(p.val)}
+                      className={`h-7 px-2.5 rounded-sm text-[11px] font-semibold border cursor-pointer transition-all shrink-0 ${
+                        godownMaxAttempts === p.val
+                          ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                          : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                  <div className="relative flex-1 min-w-[70px]">
+                    <input
+                      type="number"
+                      min={0}
+                      value={godownMaxAttempts}
+                      onChange={(e) => setGodownMaxAttempts(e.target.value)}
+                      className="w-full h-7 pl-1.5 pr-10 border-0 border-b-2 border-slate-300 dark:border-zinc-700 rounded-none bg-transparent text-xs font-semibold tabular-nums focus:outline-none focus:border-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                    <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400">
+                      tries
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. In Discussion / Due Follow-up */}
+              <div className="rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/40 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-sm bg-primary/10 text-primary border border-primary/20">
+                      <MessageCircle className="h-3 w-3" />
+                    </span>
+                    <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                      Due Follow-up Expiry
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-sm bg-primary/10 text-primary border border-primary/20 text-[10.5px] font-bold tabular-nums">
+                    {Number(godownRetentionHours) === 0
+                      ? "Stay permanently"
+                      : `New in same godown after ${Number(godownRetentionHours)}h`}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { label: "Permanent", val: "0" },
+                    { label: "24h", val: "24" },
+                    { label: "48h", val: "48" },
+                    { label: "72h", val: "72" },
+                  ].map((p) => (
+                    <button
+                      key={p.val}
+                      type="button"
+                      onClick={() => setGodownRetentionHours(p.val)}
+                      className={`h-7 px-2.5 rounded-sm text-[11px] font-semibold border cursor-pointer transition-all shrink-0 ${
+                        godownRetentionHours === p.val
+                          ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                          : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                  <div className="relative flex-1 min-w-[70px]">
+                    <input
+                      type="number"
+                      min={0}
+                      value={godownRetentionHours}
+                      onChange={(e) => setGodownRetentionHours(e.target.value)}
+                      className="w-full h-7 pl-1.5 pr-8 border-0 border-b-2 border-slate-300 dark:border-zinc-700 rounded-none bg-transparent text-xs font-semibold tabular-nums focus:outline-none focus:border-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                    <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400">
+                      hrs
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Terminal Dispositions (Closed in same godown) */}
+              <div className="rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2.5 flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-slate-700 dark:text-zinc-300">
+                  Converted, Not Interested &amp; Invalid Number
+                </span>
+                <span className="px-2 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold text-[10.5px] shrink-0">
+                  Closed in same godown
+                </span>
+              </div>
+            </div>
+
+            {godownError && (
+              <div className="rounded-sm border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {godownError}
+              </div>
+            )}
+
+            <div className="pt-2 flex items-center gap-2">
+              {editingGodown && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setIsGodownModalOpen(false);
+                    handleDeleteGodown(editingGodown);
+                  }}
+                  className="h-9 px-3 text-rose-600 border-rose-200 hover:bg-rose-50 rounded-sm cursor-pointer shrink-0"
+                  title="Delete godown"
+                  aria-label="Delete godown"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsGodownModalOpen(false)}
+                className="flex-1 h-9 text-xs font-semibold rounded-sm cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSavingGodown || !godownName.trim()}
+                className="flex-1 h-9 gap-1.5 text-xs font-bold rounded-sm bg-primary text-primary-foreground cursor-pointer"
+              >
+                {isSavingGodown && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>
+                  {isSavingGodown
+                    ? "Saving..."
+                    : editingGodown
+                    ? "Update Godown"
+                    : "Create Godown"}
+                </span>
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* Source Modal */}
       <Dialog open={isSourceModalOpen} onOpenChange={setIsSourceModalOpen}>
         <DialogContent className="p-0 gap-0 w-[calc(100%-1.5rem)] max-w-[440px] rounded-sm bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-xl overflow-hidden">
@@ -2305,7 +2263,7 @@ export function LeadDistributionHub() {
                   {editingSource ? "Edit Lead Source" : "Add Lead Source"}
                 </DialogTitle>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  Configure source priority &amp; not-connected cooldown
+                  Assign source details &amp; target godown
                 </p>
               </div>
             </div>
@@ -2338,96 +2296,62 @@ export function LeadDistributionHub() {
                 />
               </div>
             )}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                  Priority
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-primary">
-                    P
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    value={sourcePriority}
-                    onChange={(e) => setSourcePriority(e.target.value)}
-                    className="w-full h-9 pl-6 pr-3 rounded-sm border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs font-semibold tabular-nums focus:outline-none focus:border-primary"
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                  Description
-                </label>
-                <input
-                  type="text"
-                  value={sourceDesc}
-                  onChange={(e) => setSourceDesc(e.target.value)}
-                  placeholder="Optional"
-                  className="w-full h-9 px-3 rounded-sm border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs focus:outline-none focus:border-primary"
-                />
-              </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                Description
+              </label>
+              <input
+                type="text"
+                value={sourceDesc}
+                onChange={(e) => setSourceDesc(e.target.value)}
+                placeholder="Optional"
+                className="w-full h-9 px-3 rounded-sm border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs focus:outline-none focus:border-primary"
+              />
             </div>
-            <div className="space-y-2.5 rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/40 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-sm bg-amber-50 text-amber-600 border border-amber-200/80">
-                    <Clock className="h-3 w-3" />
-                  </span>
-                  <label className="text-xs font-bold text-slate-700 dark:text-zinc-200">
-                    Not Connected Cooldown
-                  </label>
-                </div>
-                <span className="px-2 py-0.5 rounded-sm bg-amber-50 text-amber-700 border border-amber-200/80 text-[10.5px] font-bold tabular-nums">
-                  {Number(sourceCooldownMinutes) === 0
-                    ? "No hold"
-                    : Number(sourceCooldownMinutes) >= 60 &&
-                      Number(sourceCooldownMinutes) % 60 === 0
-                    ? `${Number(sourceCooldownMinutes) / 60} hr`
-                    : `${Number(sourceCooldownMinutes) || 0} min`}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                {[
-                  { label: "None", val: "0" },
-                  { label: "+1h", val: "60" },
-                  { label: "+3h", val: "180" },
-                ].map((p) => (
-                  <button
-                    key={p.val}
-                    type="button"
-                    onClick={() => setSourceCooldownMinutes(p.val)}
-                    className={`h-8 min-w-[56px] px-3 rounded-sm text-[11px] font-semibold border cursor-pointer transition-all focus:outline-none shrink-0 ${
-                      sourceCooldownMinutes === p.val
-                        ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-                        : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100"
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-                <div className="relative flex-1 min-w-[84px]">
-                  <input
-                    type="number"
-                    min={0}
-                    value={sourceCooldownMinutes}
-                    onChange={(e) => setSourceCooldownMinutes(e.target.value)}
-                    placeholder="Custom"
-                    className="w-full h-8 pl-1.5 pr-8 border-0 border-b-2 border-slate-300 dark:border-zinc-700 rounded-none bg-transparent text-xs font-semibold tabular-nums focus:outline-none focus:border-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  />
-                  <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10.5px] font-semibold text-slate-400">
-                    min
-                  </span>
-                </div>
-              </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                Godown (Lead Bucket)
+              </label>
+              <Select
+                value={sourceGodownId || "__none__"}
+                onValueChange={(v) => setSourceGodownId(v === "__none__" ? "" : v)}
+              >
+                <SelectTrigger className="w-full h-9 text-xs font-semibold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-700 rounded-sm">
+                  <SelectValue placeholder="Select a godown (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__" className="text-xs text-slate-500">
+                    Unassigned (No Godown)
+                  </SelectItem>
+                  {godowns.map((g) => (
+                    <SelectItem key={g.id} value={g.id} className="text-xs">
+                      {g.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <div className="pt-1 grid grid-cols-2 gap-2.5">
+            <div className="pt-1 flex items-center gap-2">
+              {editingSource && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setIsSourceModalOpen(false);
+                    handleDeleteSource(editingSource);
+                  }}
+                  className="h-10 px-3 text-rose-600 border-rose-200 hover:bg-rose-50 rounded-sm cursor-pointer shrink-0"
+                  title="Delete source"
+                  aria-label="Delete source"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setIsSourceModalOpen(false)}
-                className="h-10 gap-1.5 text-xs font-semibold rounded-sm cursor-pointer"
+                className="flex-1 h-10 gap-1.5 text-xs font-semibold rounded-sm cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
                 <span>Cancel</span>
@@ -2435,7 +2359,7 @@ export function LeadDistributionHub() {
               <Button
                 type="submit"
                 disabled={isSavingSource}
-                className="h-10 gap-1.5 text-xs font-bold rounded-sm bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer shadow-xs"
+                className="flex-1 h-10 gap-1.5 text-xs font-bold rounded-sm bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer shadow-xs"
               >
                 {isSavingSource ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2516,19 +2440,104 @@ export function LeadDistributionHub() {
               maxHeightClassName="max-h-52"
               showSelectAll
             />
-            <div className="pt-2 grid grid-cols-2 gap-2">
+            {editingTeam && teamGodownOrder.length > 0 && (
+              <div className="rounded-sm border border-primary/20 bg-primary/[0.03] p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-200">
+                    Godown Priority Order (P1 consumed first)
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    Use ↑ ↓ to reorder
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  {teamGodownOrder.map((gid, idx) => {
+                    const gd = godownMap.get(gid);
+                    return (
+                      <div
+                        key={gid}
+                        className="flex items-center justify-between gap-2 rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="px-1.5 py-0.5 rounded-sm bg-primary/10 text-primary text-[10px] font-bold shrink-0">
+                            P{idx + 1}
+                          </span>
+                          <span className="font-semibold text-slate-800 dark:text-zinc-200 truncate">
+                            {gd?.name || "Unknown Godown"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() =>
+                              setTeamGodownOrder((prev) => {
+                                const next = [...prev];
+                                [next[idx - 1], next[idx]] = [
+                                  next[idx],
+                                  next[idx - 1],
+                                ];
+                                return next;
+                              })
+                            }
+                            className="h-6 w-6 inline-flex items-center justify-center rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-primary disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                            aria-label="Move godown up"
+                          >
+                            <ArrowUp className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === teamGodownOrder.length - 1}
+                            onClick={() =>
+                              setTeamGodownOrder((prev) => {
+                                const next = [...prev];
+                                [next[idx + 1], next[idx]] = [
+                                  next[idx],
+                                  next[idx + 1],
+                                ];
+                                return next;
+                              })
+                            }
+                            className="h-6 w-6 inline-flex items-center justify-center rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-primary disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                            aria-label="Move godown down"
+                          >
+                            <ArrowDown className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <div className="pt-2 flex items-center gap-2">
+              {editingTeam && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setIsTeamModalOpen(false);
+                    handleDeleteTeam(editingTeam);
+                  }}
+                  className="h-9 px-3 text-rose-600 border-rose-200 hover:bg-rose-50 rounded-md cursor-pointer shrink-0"
+                  title="Delete team"
+                  aria-label="Delete team"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setIsTeamModalOpen(false)}
-                className="h-9 text-xs font-semibold rounded-md cursor-pointer"
+                className="flex-1 h-9 text-xs font-semibold rounded-md cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={isSavingTeam}
-                className="h-9 text-xs font-bold rounded-md bg-primary text-primary-foreground cursor-pointer"
+                className="flex-1 h-9 text-xs font-bold rounded-md bg-primary text-primary-foreground cursor-pointer"
               >
                 {isSavingTeam ? "Saving..." : "Save Team"}
               </Button>
@@ -2553,55 +2562,55 @@ export function LeadDistributionHub() {
               </span>
               <div className="min-w-0">
                 <DialogTitle className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-                  {editingRuleId ? "Edit Routing Rule" : "Connect Sources to Team"}
+                  {editingRuleId ? "Edit Routing Rule" : "Connect Godowns to Team"}
                 </DialogTitle>
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   {editingRuleId
                     ? "Update target team, routing mode, priority, or weight %"
-                    : "Route incoming leads from selected sources to a calling team"}
+                    : "Route leads from selected godowns to a calling team"}
                 </p>
               </div>
             </div>
           </DialogHeader>
 
           <form onSubmit={handleSaveRule} className="p-4 space-y-4">
-            {/* Sources Multi-Select (locked to source when editing) */}
+            {/* Godowns Multi-Select (locked to godown when editing) */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-violet-50 text-violet-600">
-                    <Layers className="h-3 w-3" />
+                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-50 text-indigo-600">
+                    <Warehouse className="h-3 w-3" />
                   </span>
                   <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
-                    {editingRuleId ? "Lead Source" : "Sources"}
+                    {editingRuleId ? "Lead Godown" : "Godowns"}
                   </span>
                   {!editingRuleId && (
                     <span
                       className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border tabular-nums ${
-                        ruleSourceIds.length > 0
+                        ruleGodownIds.length > 0
                           ? "bg-primary/10 text-primary border-primary/25"
                           : "bg-slate-100 text-slate-500 border-slate-200"
                       }`}
                     >
-                      {ruleSourceIds.length} selected
+                      {ruleGodownIds.length} selected
                     </span>
                   )}
                 </div>
                 {!editingRuleId && (
                   <div className="flex items-center gap-2.5">
-                    {sources.length > 1 && ruleSourceIds.length < sources.length && (
+                    {godowns.length > 1 && ruleGodownIds.length < godowns.length && (
                       <button
                         type="button"
-                        onClick={() => setRuleSourceIds(sources.map((s) => s.id))}
+                        onClick={() => setRuleGodownIds(godowns.map((g) => g.id))}
                         className="text-[11px] font-semibold text-slate-500 hover:text-primary cursor-pointer"
                       >
                         Select all
                       </button>
                     )}
-                    {ruleSourceIds.length > 0 && (
+                    {ruleGodownIds.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setRuleSourceIds([])}
+                        onClick={() => setRuleGodownIds([])}
                         className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
                       >
                         Clear
@@ -2613,28 +2622,29 @@ export function LeadDistributionHub() {
 
               <div className="rounded-lg border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/40 p-2.5 max-h-36 overflow-y-auto">
                 {editingRuleId ? (
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-purple-50 text-purple-700 border border-purple-200/80 text-xs font-semibold">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold">
+                    <Warehouse className="h-3 w-3" />
                     <span>
-                      {sourceMap.get(ruleSourceIds[0])?.name || "Unknown Source"}
+                      {godownMap.get(ruleGodownIds[0])?.name || "Unknown Godown"}
                     </span>
                   </div>
-                ) : sources.length === 0 ? (
+                ) : godowns.length === 0 ? (
                   <p className="text-xs text-slate-400 text-center py-2">
-                    No lead sources available
+                    No godowns available — create one in the Godowns tab first
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
-                    {sources.map((s) => {
-                      const selected = ruleSourceIds.includes(s.id);
+                    {godowns.map((g) => {
+                      const selected = ruleGodownIds.includes(g.id);
                       return (
                         <button
-                          key={s.id}
+                          key={g.id}
                           type="button"
                           onClick={() =>
-                            setRuleSourceIds((prev) =>
-                              prev.includes(s.id)
-                                ? prev.filter((x) => x !== s.id)
-                                : [...prev, s.id]
+                            setRuleGodownIds((prev) =>
+                              prev.includes(g.id)
+                                ? prev.filter((x) => x !== g.id)
+                                : [...prev, g.id]
                             )
                           }
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer ${
@@ -2652,13 +2662,87 @@ export function LeadDistributionHub() {
                           >
                             {selected && <Check className="h-2.5 w-2.5 stroke-[3]" />}
                           </span>
-                          <span>{s.name}</span>
+                          <span>{g.name}</span>
+                          <span className="text-[10px] opacity-70">
+                            ({g.sources.length})
+                          </span>
                         </button>
                       );
                     })}
                   </div>
                 )}
               </div>
+
+              {godownSourceIds.length > 1 && (
+                <div className="rounded-sm border border-primary/20 bg-primary/[0.03] p-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-200">
+                      Source Queue Order (P1 pulled first)
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      Use ↑ ↓ to reorder
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {godownSourceIds.map((sid, idx) => {
+                      const src = sourceMap.get(sid);
+                      return (
+                        <div
+                          key={sid}
+                          className="flex items-center justify-between gap-2 rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="px-1.5 py-0.5 rounded-sm bg-primary/10 text-primary text-[10px] font-bold shrink-0">
+                              P{idx + 1}
+                            </span>
+                            <span className="font-semibold text-slate-800 dark:text-zinc-200 truncate">
+                              {src?.name || "Unknown Source"}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() =>
+                                setGodownSourceIds((prev) => {
+                                  const next = [...prev];
+                                  [next[idx - 1], next[idx]] = [
+                                    next[idx],
+                                    next[idx - 1],
+                                  ];
+                                  return next;
+                                })
+                              }
+                              className="h-6 w-6 inline-flex items-center justify-center rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-primary disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                              aria-label="Move up"
+                            >
+                              <ArrowUp className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === godownSourceIds.length - 1}
+                              onClick={() =>
+                                setGodownSourceIds((prev) => {
+                                  const next = [...prev];
+                                  [next[idx + 1], next[idx]] = [
+                                    next[idx],
+                                    next[idx + 1],
+                                  ];
+                                  return next;
+                                })
+                              }
+                              className="h-6 w-6 inline-flex items-center justify-center rounded-sm border border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-primary disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                              aria-label="Move down"
+                            >
+                              <ArrowDown className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Target Team */}
@@ -2693,16 +2777,16 @@ export function LeadDistributionHub() {
             {/* Routing Strategy Card */}
             {(() => {
               const requestedWeight = Number(ruleWeight) || 0;
-              const maxUsedWeightOnSelected = ruleSourceIds.reduce((maxUsed, sId) => {
-                const usedForSource = rules
+              const maxUsedWeightOnSelected = ruleGodownIds.reduce((maxUsed, gId) => {
+                const usedForGodown = rules
                   .filter(
                     (r) =>
-                      r.sourceId === sId &&
+                      r.godownId === gId &&
                       r.mode === "weighted" &&
                       (editingRuleId ? r.id !== editingRuleId : r.teamId !== ruleTeamId)
                   )
                   .reduce((sum, r) => sum + (Number(r.weight) || 0), 0);
-                return Math.max(maxUsed, usedForSource);
+                return Math.max(maxUsed, usedForGodown);
               }, 0);
               const remainingWeight = Math.max(0, 100 - maxUsedWeightOnSelected);
               const hasWeightOverflow =
@@ -2715,7 +2799,7 @@ export function LeadDistributionHub() {
                 ruleMode === "primary" &&
                 rules.some(
                   (r) =>
-                    ruleSourceIds.includes(r.sourceId) &&
+                    ruleGodownIds.includes(r.godownId) &&
                     r.mode === "primary" &&
                     (editingRuleId ? r.id !== editingRuleId : r.teamId !== ruleTeamId)
                 );
@@ -2723,9 +2807,9 @@ export function LeadDistributionHub() {
               const conflictMessage =
                 ruleError ||
                 (hasPrimaryConflict
-                  ? "This source already has a Primary team. Only 1 Primary team is allowed per source — add this team as Priority (P2+) fallback instead."
+                  ? "This godown already has a Primary team. Only 1 Primary team is allowed per godown — add this team as Priority (P2+) fallback instead."
                   : hasWeightOverflow
-                  ? `Total weight for a source cannot exceed 100% (${maxUsedWeightOnSelected}% already allocated, ${remainingWeight}% remaining).`
+                  ? `Total weight for a godown cannot exceed 100% (${maxUsedWeightOnSelected}% already allocated, ${remainingWeight}% remaining).`
                   : "");
 
               return (
@@ -2849,7 +2933,7 @@ export function LeadDistributionHub() {
                       type="submit"
                       disabled={
                         isSavingRule ||
-                        ruleSourceIds.length === 0 ||
+                        ruleGodownIds.length === 0 ||
                         !ruleTeamId ||
                         hasPrimaryConflict ||
                         hasWeightOverflow

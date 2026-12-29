@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/db";
 import { LeadModel } from "@/models/Lead.model";
 import { LeadSourceModel } from "@/models/LeadSource.model";
+import { LeadGodownModel } from "@/models/LeadGodown.model";
 import { LeadTeamModel } from "@/models/LeadTeam.model";
 import { LeadRoutingRuleModel } from "@/models/LeadRoutingRule.model";
 import { EmployeeDistributionConfigModel } from "@/models/EmployeeDistributionConfig.model";
@@ -45,10 +46,7 @@ export class LeadDistributionEngine {
       organisationId,
       "assignedTo.id": memberId,
       distributionState: { $ne: "held" },
-      $or: [
-        { status: { $in: ["new", "not_connected"] } },
-        { status: "in_discussion", distributionState: "assigned" },
-      ],
+      status: { $in: ["new", "not_connected"] },
     });
   }
 
@@ -155,27 +153,20 @@ export class LeadDistributionEngine {
       return { lead: null, reason: "capacity_reached" };
     }
 
-    // Priority 0: Serve this employee's own due follow-up before pulling from Godown
-    const dueFollowUp = await this.claimDueFollowUpForEmployee(
-      organisationId,
-      memberId,
-      member.email
-    );
-    if (dueFollowUp) {
-      return { lead: dueFollowUp, reason: "due_followup" };
-    }
-
     await Promise.all([
       this.releaseExpiredCooldownLeads(organisationId),
       this.releaseMissedFollowUps(organisationId),
     ]);
 
-    // Load active teams, sources, and routing rules
-    const [allActiveTeams, sources, rules] = await Promise.all([
+    // Load active teams, godowns, sources, and routing rules
+    const [allActiveTeams, godowns, sources, rules] = await Promise.all([
       LeadTeamModel.find({
         organisationId,
         isActive: true,
       })
+        .sort({ priority: 1 })
+        .lean(),
+      LeadGodownModel.find({ organisationId, isActive: true })
         .sort({ priority: 1 })
         .lean(),
       LeadSourceModel.find({ organisationId, isActive: true })
@@ -206,9 +197,20 @@ export class LeadDistributionEngine {
     const activeSourceById = new Map(
       sources.map((s) => [s._id.toString(), s])
     );
+    const activeGodownById = new Map(
+      godowns.map((g) => [g._id.toString(), g])
+    );
+    const sourcesByGodownId = new Map<string, typeof sources>();
+    for (const s of sources) {
+      const gId = s.godownId || "";
+      if (!gId || !activeGodownById.has(gId)) continue;
+      const list = sourcesByGodownId.get(gId) || [];
+      list.push(s);
+      sourcesByGodownId.set(gId, list);
+    }
 
-    // Determine eligible source groups ordered by priority (1 = highest)
-    let prioritizedSourceGroups: { codes: string[]; teamId: string }[] = [];
+    // Determine eligible source groups ordered by Team godownOrder & Godown sourceOrder
+    const prioritizedSourceGroups: { codes: string[]; teamId: string }[] = [];
 
     if (rules.length > 0) {
       if (eligibleTeams.length === 0) {
@@ -218,8 +220,8 @@ export class LeadDistributionEngine {
         eligibleTeams.map((t) => t._id.toString())
       );
 
-      // Source-based priority check: if a higher-priority rule for the same source
-      // has an active team with at least one online & available member, reserve that source for it.
+      // Godown-based priority check: if a higher-priority rule for the same godown
+      // has an active team with at least one online & available member, reserve that godown for it.
       const activeTeamById = new Map(
         allActiveTeams.map((t) => [t._id.toString(), t])
       );
@@ -235,11 +237,22 @@ export class LeadDistributionEngine {
         | null = null;
       const teamAvailabilityCache = new Map<string, boolean>();
 
-      const isHigherPriorityTeamAvailableForSource = async (
+      const getPermittedSourcesForGodown = (
+        godownId: string,
+        memberAllowedIds: string[]
+      ) => {
+        const gSources = sourcesByGodownId.get(godownId) || [];
+        if (memberAllowedIds.length === 0) return gSources;
+        return gSources.filter((s) =>
+          memberAllowedIds.includes(s._id.toString())
+        );
+      };
+
+      const isHigherPriorityTeamAvailableForGodown = async (
         teamId: string,
-        sourceId: string
+        godownId: string
       ): Promise<boolean> => {
-        const cacheKey = `${teamId}:${sourceId}`;
+        const cacheKey = `${teamId}:${godownId}`;
         if (teamAvailabilityCache.has(cacheKey)) {
           return teamAvailabilityCache.get(cacheKey)!;
         }
@@ -262,13 +275,11 @@ export class LeadDistributionEngine {
         for (const mId of team.memberIds || []) {
           const cfg = onlineConfigsCache.get(mId);
           if (!cfg) continue;
-          if (
-            cfg.allowedSourceIds &&
-            cfg.allowedSourceIds.length > 0 &&
-            !cfg.allowedSourceIds.includes(sourceId)
-          ) {
-            continue;
-          }
+          const permitted = getPermittedSourcesForGodown(
+            godownId,
+            cfg.allowedSourceIds || []
+          );
+          if (permitted.length === 0) continue;
           hasOnlineMember = true;
           break;
         }
@@ -276,38 +287,36 @@ export class LeadDistributionEngine {
         return hasOnlineMember;
       };
 
+      const getRuleGodownId = (r: (typeof rules)[number]) =>
+        r.godownId ||
+        (r.sourceId ? activeSourceById.get(r.sourceId)?.godownId || "" : "");
+
       const candidateRules = rules
         .filter((r) => {
           if (!eligibleTeamIds.has(r.teamId)) return false;
-          if (!activeSourceById.has(r.sourceId)) return false;
-          if (
-            allowedSourceIds.length > 0 &&
-            !allowedSourceIds.includes(r.sourceId)
-          ) {
-            return false;
-          }
-          return true;
+          const gId = getRuleGodownId(r);
+          if (!gId || !activeGodownById.has(gId)) return false;
+          return getPermittedSourcesForGodown(gId, allowedSourceIds).length > 0;
         })
         .sort((a, b) => {
-          const sA = activeSourceById.get(a.sourceId)?.priority || 1;
-          const sB = activeSourceById.get(b.sourceId)?.priority || 1;
-          if (sA !== sB) return sA - sB;
+          const gA = activeGodownById.get(getRuleGodownId(a))?.priority || 1;
+          const gB = activeGodownById.get(getRuleGodownId(b))?.priority || 1;
+          if (gA !== gB) return gA - gB;
           return (a.priority || 1) - (b.priority || 1);
         });
 
       const matchingRules: typeof candidateRules = [];
       for (const r of candidateRules) {
-        const higherRulesForSource = rules.filter(
+        const gId = getRuleGodownId(r);
+        const higherRulesForGodown = rules.filter(
           (other) =>
-            other.sourceId === r.sourceId &&
+            getRuleGodownId(other) === gId &&
             other.teamId !== r.teamId &&
             (other.priority || 1) < (r.priority || 1)
         );
         let claimedByHigherTeam = false;
-        for (const hr of higherRulesForSource) {
-          if (
-            await isHigherPriorityTeamAvailableForSource(hr.teamId, r.sourceId)
-          ) {
+        for (const hr of higherRulesForGodown) {
+          if (await isHigherPriorityTeamAvailableForGodown(hr.teamId, gId)) {
             claimedByHigherTeam = true;
             break;
           }
@@ -321,23 +330,46 @@ export class LeadDistributionEngine {
         return { lead: null, reason: "no_eligible_routing_rule" };
       }
 
-      // Group by Lead Source Priority so higher-priority sources (e.g. P1 Hot Leads)
-      // are always finished before lower-priority sources (e.g. P2 All-Time Data)
-      const bySourcePriority = new Map<number, { codes: string[]; teamId: string }>();
-      for (const r of matchingRules) {
-        const sp = activeSourceById.get(r.sourceId)?.priority || 1;
-        const code = activeSourceById.get(r.sourceId)?.code || "";
-        if (!code) continue;
-        const existing = bySourcePriority.get(sp);
-        if (existing) {
-          if (!existing.codes.includes(code)) existing.codes.push(code);
-        } else {
-          bySourcePriority.set(sp, { codes: [code], teamId: r.teamId });
+      // Order by the Team's Godown Priority (team.godownOrder), then by each Godown's internal sourceOrder
+      const orderedRules = [...matchingRules].sort((a, b) => {
+        const teamA = activeTeamById.get(a.teamId);
+        const teamB = activeTeamById.get(b.teamId);
+        const gIdA = getRuleGodownId(a);
+        const gIdB = getRuleGodownId(b);
+        const orderA = Array.isArray(teamA?.godownOrder) ? teamA.godownOrder : [];
+        const orderB = Array.isArray(teamB?.godownOrder) ? teamB.godownOrder : [];
+        const idxA = orderA.indexOf(gIdA);
+        const idxB = orderB.indexOf(gIdB);
+        const rankA = idxA >= 0 ? idxA : Number.MAX_SAFE_INTEGER;
+        const rankB = idxB >= 0 ? idxB : Number.MAX_SAFE_INTEGER;
+        if (rankA !== rankB) return rankA - rankB;
+        const gA = activeGodownById.get(gIdA)?.priority || 1;
+        const gB = activeGodownById.get(gIdB)?.priority || 1;
+        if (gA !== gB) return gA - gB;
+        return (a.priority || 1) - (b.priority || 1);
+      });
+
+      const seenSourceCodes = new Set<string>();
+      for (const r of orderedRules) {
+        const gId = getRuleGodownId(r);
+        const godown = activeGodownById.get(gId);
+        const orderList = Array.isArray(godown?.sourceOrder)
+          ? godown.sourceOrder
+          : [];
+        const orderIdx = new Map(orderList.map((sid, i) => [sid, i]));
+        const permittedSources = [...getPermittedSourcesForGodown(gId, allowedSourceIds)].sort(
+          (a, b) => {
+            const idxA = orderIdx.get(a._id.toString()) ?? Number.MAX_SAFE_INTEGER;
+            const idxB = orderIdx.get(b._id.toString()) ?? Number.MAX_SAFE_INTEGER;
+            return idxA - idxB;
+          }
+        );
+        for (const src of permittedSources) {
+          if (!src.code || seenSourceCodes.has(src.code)) continue;
+          seenSourceCodes.add(src.code);
+          prioritizedSourceGroups.push({ codes: [src.code], teamId: r.teamId });
         }
       }
-      prioritizedSourceGroups = Array.from(bySourcePriority.entries())
-        .sort((a, b) => a[0] - b[0])
-        .map((entry) => entry[1]);
     } else if (sources.length > 0) {
       const permittedSources =
         allowedSourceIds.length > 0
@@ -403,6 +435,7 @@ export class LeadDistributionEngine {
       const baseQuery: Record<string, unknown> = {
         organisationId,
         status: { $in: ["new", "not_connected"] },
+        distributionState: { $nin: ["held", "closed"] },
         ...UNASSIGNED_FILTER,
         $and: andClauses,
       };
@@ -504,11 +537,19 @@ export class LeadDistributionEngine {
     let hasConfiguredRulesForSource = false;
 
     if (source) {
-      const rules = await LeadRoutingRuleModel.find({
-        organisationId,
-        sourceId: source._id.toString(),
-        isActive: true,
-      })
+      const godownId = source.godownId || "";
+      const ruleFilter = godownId
+        ? {
+            organisationId,
+            isActive: true,
+            $or: [{ godownId }, { sourceId: source._id.toString() }],
+          }
+        : {
+            organisationId,
+            sourceId: source._id.toString(),
+            isActive: true,
+          };
+      const rules = await LeadRoutingRuleModel.find(ruleFilter)
         .sort({ priority: 1 })
         .lean();
 
@@ -720,8 +761,42 @@ export class LeadDistributionEngine {
     }
 
     const previousStatus = lead.status;
+    const nextReturnedCount = (lead.returnedCount || 0) + 1;
+
+    // Check per-godown max not-connected attempts limit
+    let maxAttempts = 0;
+    if (nextStatus === "not_connected") {
+      const srcCode = String(lead.sourceCode || lead.source || "").toLowerCase();
+      const srcDoc = lead.sourceId
+        ? await LeadSourceModel.findOne({ _id: lead.sourceId, organisationId })
+            .select("godownId")
+            .lean()
+        : srcCode
+        ? await LeadSourceModel.findOne({ organisationId, code: srcCode })
+            .select("godownId")
+            .lean()
+        : null;
+      const godownDoc = srcDoc?.godownId
+        ? await LeadGodownModel.findOne({
+            _id: srcDoc.godownId,
+            organisationId,
+          })
+            .select("maxNotConnectedAttempts")
+            .lean()
+        : null;
+      maxAttempts =
+        typeof godownDoc?.maxNotConnectedAttempts === "number"
+          ? Math.max(0, godownDoc.maxNotConnectedAttempts)
+          : 0;
+    }
+
+    const reachedMaxAttempts =
+      nextStatus === "not_connected" &&
+      maxAttempts > 0 &&
+      nextReturnedCount >= maxAttempts;
+
     lead.status = nextStatus;
-    lead.distributionState = "waiting";
+    lead.distributionState = reachedMaxAttempts ? "closed" : "waiting";
     lead.assignedTo = {
       id: "",
       name: "Unassigned",
@@ -730,11 +805,11 @@ export class LeadDistributionEngine {
     };
     lead.assignedAt = undefined;
     lead.assignedTeamId = "";
-    lead.returnedCount = (lead.returnedCount || 0) + 1;
+    lead.returnedCount = nextReturnedCount;
     lead.lastReturnedAt = new Date();
     lead.lastReturnedById = memberId;
     lead.cooldownUntil =
-      cooldownMinutes > 0
+      !reachedMaxAttempts && cooldownMinutes > 0
         ? new Date(Date.now() + cooldownMinutes * 60 * 1000)
         : undefined;
 
@@ -742,7 +817,9 @@ export class LeadDistributionEngine {
       action: "status_change",
       fromStatus: previousStatus,
       toStatus: nextStatus,
-      notes: reason || "Returned to Lead Godown (Not Connected)",
+      notes: reachedMaxAttempts
+        ? `${reason || "Not Connected"} — max attempts (${maxAttempts}) reached, closed from distribution`
+        : reason || "Returned to Lead Godown (Not Connected)",
       changedBy: actorName,
       changedById: memberId,
       changedByEmail: actorEmail,
@@ -803,8 +880,9 @@ export class LeadDistributionEngine {
   }
 
   /**
-   * If org setting `followUpMissedAction === "return_to_godown"`,
-   * returns overdue `in_discussion` leads whose owner is not ONLINE back to Lead Godown.
+   * Releases overdue follow-up (`in_discussion`) leads back as `new` in the SAME Godown when:
+   * 1. Godown's `followUpRetentionMinutes > 0` and `paymentDueDate` has been overdue past that duration (e.g. 48h).
+   * 2. Org setting `followUpMissedAction === "return_to_godown"` and owner is offline past `followUpGraceMinutes`.
    */
   static async releaseMissedFollowUps(organisationId: string): Promise<number> {
     if (!organisationId) return 0;
@@ -817,82 +895,195 @@ export class LeadDistributionEngine {
       followUpGraceMinutes?: number;
     } | null;
 
-    if (org?.followUpMissedAction !== "return_to_godown") return 0;
+    if (!org) return 0;
 
-    const graceMin =
-      typeof org.followUpGraceMinutes === "number"
-        ? Math.max(0, org.followUpGraceMinutes)
-        : 120;
-    const cutoff = new Date(Date.now() - graceMin * 60 * 1000);
-
-    const overdueLeads = await LeadModel.find({
-      organisationId,
-      status: "in_discussion",
-      distributionState: { $in: ["held", "assigned"] },
-      paymentDueDate: { $ne: null, $lte: cutoff },
-    })
-      .select("_id assignedTo")
-      .lean();
-
-    if (overdueLeads.length === 0) return 0;
-
-    const onlineConfigs = await EmployeeDistributionConfigModel.find({
-      organisationId,
-      availabilityStatus: "ONLINE",
-    })
-      .select("memberId")
-      .lean();
-    const onlineSet = new Set(onlineConfigs.map((c) => c.memberId));
-
-    const toRelease = overdueLeads.filter(
-      (l) => !l.assignedTo?.id || !onlineSet.has(l.assignedTo.id)
-    );
-    if (toRelease.length === 0) return 0;
-
+    let totalReleased = 0;
     const now = new Date();
-    const bulkOps = toRelease.map((l) => ({
-      updateOne: {
-        filter: { _id: l._id },
-        update: {
-          $set: {
-            status: "new",
-            distributionState: "waiting",
-            assignedTeamId: "",
-            assignedTo: {
-              id: "",
-              name: "Unassigned",
-              email: "",
-              initials: "",
-            },
-          },
-          $unset: {
-            assignedAt: 1,
-            cooldownUntil: 1,
-          },
-          $push: {
-            history: {
-              action: "status_change",
-              fromStatus: "in_discussion",
-              toStatus: "new",
-              notes: `Missed follow-up by ${
-                l.assignedTo?.name || "rep"
-              } after grace period — returned to Lead Godown`,
-              changedBy: "Distribution Engine",
-              changedById: "",
-              changedByEmail: "",
-              timestamp: now,
-            },
-          },
-        },
-      },
-    }));
 
-    await LeadModel.bulkWrite(bulkOps);
-    emitOrgRealtimeEvent(organisationId, "LEAD_RETURNED", {
-      count: toRelease.length,
-      missedFollowUp: true,
-    });
-    return toRelease.length;
+    const [orgSources, orgGodowns] = await Promise.all([
+      LeadSourceModel.find({ organisationId })
+        .select("_id code godownId")
+        .lean(),
+      LeadGodownModel.find({ organisationId })
+        .select("_id followUpRetentionMinutes")
+        .lean(),
+    ]);
+    const godownRetentionById = new Map<string, number>();
+    for (const gd of orgGodowns) {
+      godownRetentionById.set(
+        gd._id.toString(),
+        typeof gd.followUpRetentionMinutes === "number"
+          ? Math.max(0, gd.followUpRetentionMinutes)
+          : 0
+      );
+    }
+
+    const retentionBySourceId = new Map<string, number>();
+    const retentionBySourceCode = new Map<string, number>();
+    let hasAnyRetention = false;
+    for (const src of orgSources) {
+      const rMin = src.godownId ? godownRetentionById.get(src.godownId) || 0 : 0;
+      if (rMin > 0) hasAnyRetention = true;
+      retentionBySourceId.set(src._id.toString(), rMin);
+      if (src.code) {
+        retentionBySourceCode.set(src.code.toLowerCase(), rMin);
+      }
+    }
+
+    // 1. Per-godown overdue follow-up expiry -> return as New in the same Godown
+    if (hasAnyRetention) {
+      const candidateFollowUps = await LeadModel.find({
+        organisationId,
+        status: "in_discussion",
+        distributionState: { $ne: "closed" },
+        paymentDueDate: { $ne: null },
+      })
+        .select("_id paymentDueDate sourceId sourceCode source")
+        .lean();
+
+      const overdueLeads = candidateFollowUps.filter((l) => {
+        if (!l.paymentDueDate) return false;
+        const srcMin =
+          (l.sourceId ? retentionBySourceId.get(l.sourceId) : undefined) ??
+          retentionBySourceCode.get(
+            String(l.sourceCode || l.source || "").toLowerCase()
+          ) ??
+          0;
+        if (srcMin <= 0) return false;
+        return (
+          new Date(l.paymentDueDate).getTime() <=
+          now.getTime() - srcMin * 60 * 1000
+        );
+      });
+
+      if (overdueLeads.length > 0) {
+        const overdueOps = overdueLeads.map((l) => ({
+          updateOne: {
+            filter: { _id: l._id },
+            update: {
+              $set: {
+                status: "new",
+                distributionState: "waiting",
+                returnedCount: 0,
+                assignedTeamId: "",
+                assignedTo: {
+                  id: "",
+                  name: "Unassigned",
+                  email: "",
+                  initials: "",
+                },
+              },
+              $unset: {
+                assignedAt: 1,
+                cooldownUntil: 1,
+                paymentDueDate: 1,
+                lastReturnedAt: 1,
+                lastReturnedById: 1,
+              },
+              $push: {
+                history: {
+                  action: "status_change",
+                  fromStatus: "in_discussion",
+                  toStatus: "new",
+                  notes: "Due follow-up expired — returned as New in same Godown",
+                  changedBy: "Distribution Engine",
+                  changedById: "",
+                  changedByEmail: "",
+                  timestamp: now,
+                },
+              },
+            },
+          },
+        }));
+        await LeadModel.bulkWrite(overdueOps);
+        totalReleased += overdueOps.length;
+      }
+    }
+
+    // 2. Missed follow-up grace period -> return to godown if owner offline
+    if (org.followUpMissedAction === "return_to_godown") {
+      const graceMin =
+        typeof org.followUpGraceMinutes === "number"
+          ? Math.max(0, org.followUpGraceMinutes)
+          : 120;
+      const cutoff = new Date(Date.now() - graceMin * 60 * 1000);
+
+      const overdueLeads = await LeadModel.find({
+        organisationId,
+        status: "in_discussion",
+        distributionState: { $in: ["held", "assigned"] },
+        paymentDueDate: { $ne: null, $lte: cutoff },
+      })
+        .select("_id assignedTo")
+        .lean();
+
+      if (overdueLeads.length > 0) {
+        const onlineConfigs = await EmployeeDistributionConfigModel.find({
+          organisationId,
+          availabilityStatus: "ONLINE",
+        })
+          .select("memberId")
+          .lean();
+        const onlineSet = new Set(onlineConfigs.map((c) => c.memberId));
+
+        const toRelease = overdueLeads.filter(
+          (l) => !l.assignedTo?.id || !onlineSet.has(l.assignedTo.id)
+        );
+        if (toRelease.length > 0) {
+          const bulkOps = toRelease.map((l) => ({
+            updateOne: {
+              filter: { _id: l._id },
+              update: {
+                $set: {
+                  status: "new",
+                  distributionState: "waiting",
+                  returnedCount: 0,
+                  assignedTeamId: "",
+                  assignedTo: {
+                    id: "",
+                    name: "Unassigned",
+                    email: "",
+                    initials: "",
+                  },
+                },
+                $unset: {
+                  assignedAt: 1,
+                  cooldownUntil: 1,
+                  paymentDueDate: 1,
+                  lastReturnedAt: 1,
+                  lastReturnedById: 1,
+                },
+                $push: {
+                  history: {
+                    action: "status_change",
+                    fromStatus: "in_discussion",
+                    toStatus: "new",
+                    notes: `Missed follow-up by ${
+                      l.assignedTo?.name || "rep"
+                    } after grace period — returned to Lead Godown`,
+                    changedBy: "Distribution Engine",
+                    changedById: "",
+                    changedByEmail: "",
+                    timestamp: now,
+                  },
+                },
+              },
+            },
+          }));
+
+          await LeadModel.bulkWrite(bulkOps);
+          totalReleased += toRelease.length;
+        }
+      }
+    }
+
+    if (totalReleased > 0) {
+      emitOrgRealtimeEvent(organisationId, "LEAD_RETURNED", {
+        count: totalReleased,
+        missedFollowUp: true,
+      });
+    }
+    return totalReleased;
   }
 
   /**

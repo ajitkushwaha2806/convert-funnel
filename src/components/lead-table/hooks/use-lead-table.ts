@@ -29,7 +29,7 @@ export function useLeadTable(organisationId?: string) {
   const [sourceFilter, setSourceFilter] = useState<LeadSource | "all">("all");
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>("all");
   const [assignedUserFilters, setAssignedUserFilters] = useState<string[]>([]);
-  const [selectedDate, setSelectedDate] = useState<string>("today");
+  const [selectedDate, setSelectedDate] = useState<string>("all");
   const [fetchTrigger, setFetchTrigger] = useState<number>(0);
 
   const [data, setData] = useState<Lead[]>([]);
@@ -75,6 +75,7 @@ export function useLeadTable(organisationId?: string) {
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    setIsLoading(true);
 
     const queryParams: Record<string, string> = {
       page: String(page),
@@ -107,6 +108,7 @@ export function useLeadTable(organisationId?: string) {
         }
 
         const result: LeadApiResponse = await response.json();
+        if (controller.signal.aborted) return;
         setData(result.leads || []);
         setPagination(result.pagination);
         setSummary(result.summary);
@@ -116,7 +118,9 @@ export function useLeadTable(organisationId?: string) {
           setError(err.message || "An unexpected error occurred");
         }
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     }
 
@@ -209,7 +213,7 @@ export function useLeadTable(organisationId?: string) {
     setSourceFilter("all");
     setAssignmentFilter("all");
     setAssignedUserFilters([]);
-    setSelectedDate("today");
+    setSelectedDate("all");
     setSortBy(DEFAULT_SORT.sortBy);
     setSortOrder(DEFAULT_SORT.sortOrder);
     setPage(1);
@@ -223,7 +227,7 @@ export function useLeadTable(organisationId?: string) {
       sourceFilter !== "all" ||
       assignmentFilter !== "all" ||
       assignedUserFilters.length > 0 ||
-      selectedDate !== "today"
+      selectedDate !== "all"
     );
   }, [searchInput, statusFilter, serviceFilters, sourceFilter, assignmentFilter, assignedUserFilters, selectedDate]);
 

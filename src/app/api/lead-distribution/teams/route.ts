@@ -33,6 +33,7 @@ export async function GET(request: NextRequest) {
         maxActiveLeads: t.maxActiveLeads || 20,
         allocationMode: t.allocationMode || "round_robin",
         priority: t.priority || 1,
+        godownOrder: Array.isArray(t.godownOrder) ? t.godownOrder : [],
         isActive: Boolean(t.isActive),
       })),
     });
@@ -92,6 +93,9 @@ export async function POST(request: NextRequest) {
       allocationMode:
         body?.allocationMode === "weighted" ? "weighted" : "round_robin",
       priority: Math.max(1, Number(body?.priority) || 1),
+      godownOrder: Array.isArray(body?.godownOrder)
+        ? body.godownOrder.map(String).filter(Boolean)
+        : [],
       isActive: body?.isActive !== false,
     });
 
@@ -106,6 +110,7 @@ export async function POST(request: NextRequest) {
         maxActiveLeads: created.maxActiveLeads,
         allocationMode: created.allocationMode,
         priority: created.priority,
+        godownOrder: created.godownOrder || [],
         isActive: created.isActive,
       },
     });
@@ -165,6 +170,9 @@ export async function PATCH(request: NextRequest) {
     }
     if (body?.priority !== undefined) {
       doc.priority = Math.max(1, Number(body.priority) || 1);
+    }
+    if (Array.isArray(body?.godownOrder)) {
+      doc.godownOrder = body.godownOrder.map(String).filter(Boolean);
     }
     if (body?.isActive !== undefined) {
       doc.isActive = Boolean(body.isActive);

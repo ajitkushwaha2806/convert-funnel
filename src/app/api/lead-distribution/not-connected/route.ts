@@ -4,6 +4,7 @@ import { getActiveMemberForSession } from "@/lib/employee-member";
 import { LeadDistributionEngine } from "@/services/lead-distribution-engine";
 import { LeadModel } from "@/models/Lead.model";
 import { LeadSourceModel } from "@/models/LeadSource.model";
+import { LeadGodownModel } from "@/models/LeadGodown.model";
 import { emitOrgRealtimeEvent } from "@/lib/realtime-bus";
 
 /**
@@ -98,12 +99,21 @@ export async function POST(request: NextRequest) {
       ? { organisationId, _id: existingLead.sourceId }
       : { organisationId, code: srcCode };
     const sourceDoc = (await LeadSourceModel.findOne(srcQuery)
-      .select("notConnectedCooldownMinutes")
-      .lean()) as { notConnectedCooldownMinutes?: number } | null;
+      .select("godownId")
+      .lean()) as { godownId?: string } | null;
+
+    const godownDoc = sourceDoc?.godownId
+      ? ((await LeadGodownModel.findOne({
+          _id: sourceDoc.godownId,
+          organisationId,
+        })
+          .select("notConnectedCooldownMinutes")
+          .lean()) as { notConnectedCooldownMinutes?: number } | null)
+      : null;
 
     const cooldownMinutes =
-      typeof sourceDoc?.notConnectedCooldownMinutes === "number"
-        ? Math.max(0, sourceDoc.notConnectedCooldownMinutes)
+      typeof godownDoc?.notConnectedCooldownMinutes === "number"
+        ? Math.max(0, godownDoc.notConnectedCooldownMinutes)
         : 180;
 
     const cooldownLabel =

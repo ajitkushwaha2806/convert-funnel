@@ -11,7 +11,7 @@ export default function AdminAnalyticsPage() {
     <WorkspaceShell>
       <div className="bg-white dark:bg-zinc-900 rounded-md border border-slate-200/70 dark:border-zinc-800 p-3 sm:p-4">
         <section aria-label="Sales Analytics Intelligence">
-          <SalesAnalyticsView onNavigateToLeads={() => router.push("/")} />
+          <SalesAnalyticsView onNavigateToLeads={() => router.push("/leads")} />
         </section>
       </div>
     </WorkspaceShell>

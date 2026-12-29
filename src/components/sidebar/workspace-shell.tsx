@@ -56,7 +56,7 @@ export function WorkspaceShell({
   const isPayments = pathname.startsWith("/admin/payments");
   const isIntegrations = pathname.startsWith("/admin/integrations");
   const isDownloads = pathname.startsWith("/downloads");
-  const isMyLeads = pathname.startsWith("/my-leads");
+  const isMyLeads = pathname === "/" || pathname.startsWith("/my-leads");
   const isMySales = pathname.startsWith("/my-sales");
   const isSettings = pathname.startsWith("/settings");
   const isLeads = !isAdminRoute && !isDownloads && !isMySales && !isSettings;
@@ -99,7 +99,7 @@ export function WorkspaceShell({
     if (onLeadCreated) {
       onLeadCreated(newLead);
     } else {
-      router.push("/");
+      router.push("/leads");
     }
   };
 

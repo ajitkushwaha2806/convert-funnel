@@ -100,6 +100,7 @@ export interface Lead {
   receivedAmount: number;
   pendingAmount: number;
   paymentDueDate?: string; // Date on which we need to message for payment
+  followUpReassignAt?: string;
   paymentStatus: PaymentStatus;
   workDone?: boolean;
   workDoneAt?: string;

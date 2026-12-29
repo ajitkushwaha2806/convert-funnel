@@ -21,8 +21,8 @@ export function MobileNav({ onAddLead }: MobileNavProps) {
     {
       label: "Leads",
       icon: Table2,
-      isActive: pathname === "/",
-      onClick: () => router.push("/"),
+      isActive: pathname.startsWith("/leads"),
+      onClick: () => router.push("/leads"),
     },
     {
       label: "My Sales",

@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db";
 import { requireDistributionAdmin } from "@/lib/lead-distribution-auth";
 import { getActiveMemberForSession } from "@/lib/employee-member";
 import { LeadSourceModel } from "@/models/LeadSource.model";
+import { LeadGodownModel } from "@/models/LeadGodown.model";
 import { LeadRoutingRuleModel } from "@/models/LeadRoutingRule.model";
 import { LeadModel } from "@/models/Lead.model";
 import { LeadDistributionEngine } from "@/services/lead-distribution-engine";
@@ -33,9 +34,15 @@ export async function GET(request: NextRequest) {
       LeadDistributionEngine.releaseMissedFollowUps(organisationId),
     ]);
 
-    const sources = await LeadSourceModel.find({ organisationId })
-      .sort({ priority: 1, createdAt: 1 })
-      .lean();
+    const [sources, godowns] = await Promise.all([
+      LeadSourceModel.find({ organisationId })
+        .sort({ priority: 1, createdAt: 1 })
+        .lean(),
+      LeadGodownModel.find({ organisationId }).select("_id name").lean(),
+    ]);
+    const godownNameById = new Map(
+      godowns.map((g) => [g._id.toString(), g.name])
+    );
 
     // Aggregate ready-in-godown, cooldown-hold, and assigned counts per source code
     const now = new Date();
@@ -44,7 +51,7 @@ export async function GET(request: NextRequest) {
         $match: {
           organisationId,
           status: { $in: ["new", "not_connected"] },
-          distributionState: { $ne: "held" },
+          distributionState: { $nin: ["held", "closed"] },
         },
       },
       {
@@ -116,10 +123,8 @@ export async function GET(request: NextRequest) {
         description: s.description || "",
         isActive: Boolean(s.isActive),
         priority: s.priority || 1,
-        notConnectedCooldownMinutes:
-          typeof s.notConnectedCooldownMinutes === "number"
-            ? s.notConnectedCooldownMinutes
-            : 180,
+        godownId: s.godownId || "",
+        godownName: s.godownId ? godownNameById.get(s.godownId) || "" : "",
         waitingCount: countsByCode[s.code]?.waiting || 0,
         cooldownCount: countsByCode[s.code]?.cooldown || 0,
         assignedCount: countsByCode[s.code]?.assigned || 0,
@@ -163,11 +168,7 @@ export async function POST(request: NextRequest) {
       name,
       code,
       description: String(body?.description || "").trim(),
-      priority: Math.max(1, Number(body?.priority) || 1),
-      notConnectedCooldownMinutes:
-        body?.notConnectedCooldownMinutes !== undefined
-          ? Math.max(0, Number(body.notConnectedCooldownMinutes) || 0)
-          : 180,
+      godownId: String(body?.godownId || "").trim(),
       isActive: body?.isActive !== false,
       createdBy: auth.session?.email || "",
     });
@@ -181,7 +182,7 @@ export async function POST(request: NextRequest) {
         description: created.description,
         isActive: created.isActive,
         priority: created.priority,
-        notConnectedCooldownMinutes: created.notConnectedCooldownMinutes,
+        godownId: created.godownId || "",
         waitingCount: 0,
         cooldownCount: 0,
         assignedCount: 0,
@@ -221,17 +222,11 @@ export async function PATCH(request: NextRequest) {
     if (body?.description !== undefined) {
       doc.description = String(body.description).trim();
     }
-    if (body?.priority !== undefined) {
-      doc.priority = Math.max(1, Number(body.priority) || 1);
-    }
-    if (body?.notConnectedCooldownMinutes !== undefined) {
-      doc.notConnectedCooldownMinutes = Math.max(
-        0,
-        Number(body.notConnectedCooldownMinutes) || 0
-      );
-    }
     if (body?.isActive !== undefined) {
       doc.isActive = Boolean(body.isActive);
+    }
+    if (body?.godownId !== undefined) {
+      doc.godownId = String(body.godownId || "").trim();
     }
 
     await doc.save();

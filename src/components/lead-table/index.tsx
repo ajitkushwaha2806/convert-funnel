@@ -38,7 +38,6 @@ import { LeadTableActionButtons, LeadTableSearchAndService, LeadTableToolbar } f
 import { LeadTablePagination } from "./components/lead-table-pagination";
 import { ImportLeadsSheet } from "./components/import-leads-sheet";
 import { AssignNextModal } from "./components/assign-next-modal";
-import { PowerDialerSheet } from "./components/power-dialer-sheet";
 import { LeadTableEmpty } from "./components/lead-table-empty";
 import { LeadTableLoading } from "./components/lead-table-loading";
 import { ConvertedModal } from "./components/converted-modal";
@@ -121,12 +120,12 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const [activeDetailLead, setActiveDetailLead] = useState<Lead | null>(null);
   const [isDetailSheetOpen, setIsDetailSheetOpen] = useState(false);
   const [isImportSheetOpen, setIsImportSheetOpen] = useState(false);
-  const [isDialerOpen, setIsDialerOpen] = useState(false);
-  const [dialTargetLeadId, setDialTargetLeadId] = useState<string | null>(null);
 
   const handleDialLead = (lead: Lead) => {
-    setDialTargetLeadId(lead.id);
-    setIsDialerOpen(true);
+    const cleanPhone = (lead.phone || "").replace(/[^0-9+]/g, "");
+    if (cleanPhone && typeof window !== "undefined") {
+      window.location.href = `tel:${cleanPhone}`;
+    }
   };
 
   useEffect(() => {
@@ -162,7 +161,6 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     return DEFAULT_COLUMNS.filter((col) => {
       if (
         (col.id === "assignedTo" ||
-          col.id === "actions" ||
           col.id === "source" ||
           col.id === "createdAt") &&
         !isAdmin
@@ -581,18 +579,6 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
               </span>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setDialTargetLeadId(null);
-              setIsDialerOpen(true);
-            }}
-            className="w-full h-11 rounded-md bg-[#0F6E43] hover:bg-[#0c5936] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer"
-          >
-            <PhoneCall className="h-4 w-4" />
-            <span>Start calling</span>
-          </button>
         </div>
       </div>
 
@@ -843,10 +829,6 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
             isAdmin={isAdmin}
             onExport={handleExport}
             onImport={() => setIsImportSheetOpen(true)}
-            onOpenDialer={() => {
-              setDialTargetLeadId(null);
-              setIsDialerOpen(true);
-            }}
             onOpenAssignNext={isAdmin ? () => setIsAssignNextOpen(true) : undefined}
           />
           <DateStripBar
@@ -1276,6 +1258,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                               >
                                 <LeadActionsCell
                                   lead={lead}
+                                  isAdmin={isAdmin}
                                   onDial={handleDialLead}
                                   onAction={handleLeadAction}
                                 />
@@ -1432,26 +1415,6 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         assignableMembers={assignableMembers}
         isAdmin={isAdmin}
         onSuccess={refetch}
-      />
-
-      {/* Sequential Phone Dialer & Call Recording Sheet */}
-      <PowerDialerSheet
-        open={isDialerOpen}
-        onOpenChange={(next) => {
-          setIsDialerOpen(next);
-          if (!next) setDialTargetLeadId(null);
-        }}
-        leads={data}
-        initialLeadId={dialTargetLeadId}
-        onUpdateLead={updateLead}
-        onOpenConvertModal={(l) => {
-          setActiveModalLead(l);
-          setIsConvertedModalOpen(true);
-        }}
-        onOpenNotInterestedModal={(l) => {
-          setActiveModalLead(l);
-          setIsNotInterestedModalOpen(true);
-        }}
       />
     </>
   );

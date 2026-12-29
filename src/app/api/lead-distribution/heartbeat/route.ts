@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     }
 
     const memberId = ctx.member._id.toString();
-    const cfg = (await EmployeeDistributionConfigModel.findOneAndUpdate(
+    await EmployeeDistributionConfigModel.findOneAndUpdate(
       {
         organisationId,
         memberId,
@@ -27,21 +27,7 @@ export async function POST(request: NextRequest) {
       },
       { $set: { lastHeartbeatAt: new Date() } },
       { new: true }
-    ).lean()) as { availabilityStatus?: string; autoDistributionEnabled?: boolean; maxActiveLeads?: number } | null;
-
-    if (cfg && cfg.autoDistributionEnabled !== false) {
-      const currentFresh = await LeadDistributionEngine.getEmployeeFreshCount(
-        organisationId,
-        memberId
-      );
-      if (currentFresh < (cfg.maxActiveLeads || 1)) {
-        await LeadDistributionEngine.claimDueFollowUpForEmployee(
-          organisationId,
-          memberId,
-          ctx.member.email
-        );
-      }
-    }
+    ).lean();
 
     return NextResponse.json({ ok: true, timestamp: new Date().toISOString() });
   } catch (err) {

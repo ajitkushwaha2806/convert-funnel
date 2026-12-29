@@ -7,7 +7,7 @@ export interface ILeadSourceDocument extends Document {
   description: string;
   isActive: boolean;
   priority: number;
-  notConnectedCooldownMinutes: number;
+  godownId?: string;
   createdBy?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -21,7 +21,7 @@ const LeadSourceSchema = new Schema<ILeadSourceDocument>(
     description: { type: String, trim: true, default: "" },
     isActive: { type: Boolean, default: true },
     priority: { type: Number, default: 1, min: 1 },
-    notConnectedCooldownMinutes: { type: Number, default: 180, min: 0 },
+    godownId: { type: String, default: "", index: true },
     createdBy: { type: String, default: "" },
   },
   { timestamps: true }

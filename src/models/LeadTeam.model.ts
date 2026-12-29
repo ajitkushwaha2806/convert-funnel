@@ -9,6 +9,7 @@ export interface ILeadTeamDocument extends Document {
   maxActiveLeads: number;
   allocationMode: "round_robin" | "weighted";
   priority: number;
+  godownOrder: string[];
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -28,6 +29,7 @@ const LeadTeamSchema = new Schema<ILeadTeamDocument>(
       default: "round_robin",
     },
     priority: { type: Number, default: 1, min: 1 },
+    godownOrder: { type: [String], default: [] },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

@@ -983,6 +983,14 @@ export function LeadDueDateCell({ lead }: { lead: Lead }) {
     );
   }
 
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!lead.followUpReassignAt) return;
+    const id = setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, [lead.followUpReassignAt]);
+
   if (!lead.paymentDueDate) {
     return (
       <span className="text-xs text-muted-foreground italic flex items-center gap-1">
@@ -993,6 +1001,21 @@ export function LeadDueDateCell({ lead }: { lead: Lead }) {
   }
 
   const dueInfo = getDueDateStatus(lead.paymentDueDate);
+  const dueMs = new Date(lead.paymentDueDate).getTime();
+  const reassignMs = lead.followUpReassignAt
+    ? new Date(lead.followUpReassignAt).getTime()
+    : 0;
+  const showReassignWarning =
+    lead.status === "in_discussion" && reassignMs > 0;
+  const remainingMs = reassignMs - nowMs;
+  const formatRemaining = (ms: number) => {
+    const totalMin = Math.max(1, Math.floor(ms / 60000));
+    const hrs = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m`;
+    if (hrs > 0) return `${hrs}h`;
+    return `${mins}m`;
+  };
 
   return (
     <div className="flex flex-col gap-0.5 min-w-[140px]">
@@ -1015,6 +1038,21 @@ export function LeadDueDateCell({ lead }: { lead: Lead }) {
       <span className="text-[11px] text-muted-foreground">
         {lead.status === "converted" ? "Payment Reminder" : "Follow-up Callback"}: {formatDateTime(lead.paymentDueDate)}
       </span>
+      {showReassignWarning && (
+        <span
+          className={`mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] font-semibold border w-fit ${
+            dueMs <= nowMs
+              ? "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/30 dark:text-rose-300 dark:border-rose-800/60"
+              : "bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800/60"
+          }`}
+        >
+          {remainingMs <= 0
+            ? "Will assign to other person if not connected"
+            : dueMs <= nowMs
+            ? `Will assign to other person in ${formatRemaining(remainingMs)} if not connected`
+            : `Will assign to other person ${formatRemaining(reassignMs - dueMs)} after due time if not connected`}
+        </span>
+      )}
     </div>
   );
 }
@@ -1059,10 +1097,12 @@ export function LeadDateCell({ date }: { date: string }) {
 
 export function LeadActionsCell({
   lead,
+  isAdmin = true,
   onAction,
   onDial,
 }: {
   lead: Lead;
+  isAdmin?: boolean;
   onAction?: (action: string, lead: Lead) => void;
   onDial?: (lead: Lead) => void;
 }) {
@@ -1101,51 +1141,53 @@ export function LeadActionsCell({
         </>
       )}
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
-            aria-label="Lead actions"
-          >
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44 p-1">
-        {(lead.status === "converted" || (lead.dealAmount || 0) > 0) && (
-          <DropdownMenuItem
-            onClick={() => onAction?.("toggle_work_done", lead)}
-            className="cursor-pointer py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 focus:text-emerald-700 focus:bg-emerald-50 dark:focus:bg-emerald-950/40"
-          >
-            <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-600" />
-            {lead.workDone ? "Unmark Work Done" : "Mark Work Done"}
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem
-          onClick={() => onAction?.("edit", lead)}
-          className="cursor-pointer py-1.5 text-xs font-semibold"
-        >
-          <Pencil className="mr-2 h-3.5 w-3.5 text-slate-600" />
-          Edit Lead
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => onAction?.("blank", lead)}
-          className="cursor-pointer py-1.5 text-xs font-semibold"
-        >
-          <RotateCcw className="mr-2 h-3.5 w-3.5 text-slate-600" />
-          Blank Lead
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="text-rose-600 focus:text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/40 cursor-pointer py-1.5 text-xs font-semibold"
-          onClick={() => onAction?.("delete", lead)}
-        >
-          <Trash2 className="mr-2 h-3.5 w-3.5 text-rose-600" />
-          Delete Lead
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-      </DropdownMenu>
+      {isAdmin && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
+              aria-label="Lead actions"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44 p-1">
+            {(lead.status === "converted" || (lead.dealAmount || 0) > 0) && (
+              <DropdownMenuItem
+                onClick={() => onAction?.("toggle_work_done", lead)}
+                className="cursor-pointer py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 focus:text-emerald-700 focus:bg-emerald-50 dark:focus:bg-emerald-950/40"
+              >
+                <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-600" />
+                {lead.workDone ? "Unmark Work Done" : "Mark Work Done"}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              onClick={() => onAction?.("edit", lead)}
+              className="cursor-pointer py-1.5 text-xs font-semibold"
+            >
+              <Pencil className="mr-2 h-3.5 w-3.5 text-slate-600" />
+              Edit Lead
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => onAction?.("blank", lead)}
+              className="cursor-pointer py-1.5 text-xs font-semibold"
+            >
+              <RotateCcw className="mr-2 h-3.5 w-3.5 text-slate-600" />
+              Blank Lead
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-rose-600 focus:text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/40 cursor-pointer py-1.5 text-xs font-semibold"
+              onClick={() => onAction?.("delete", lead)}
+            >
+              <Trash2 className="mr-2 h-3.5 w-3.5 text-rose-600" />
+              Delete Lead
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   );
 }

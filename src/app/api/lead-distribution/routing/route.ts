@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { requireDistributionAdmin } from "@/lib/lead-distribution-auth";
 import { LeadRoutingRuleModel } from "@/models/LeadRoutingRule.model";
-import { LeadSourceModel } from "@/models/LeadSource.model";
+import { LeadGodownModel } from "@/models/LeadGodown.model";
 import { LeadTeamModel } from "@/models/LeadTeam.model";
+import { ensureGodownMigration } from "@/app/api/lead-distribution/godowns/route";
 
 /**
  * GET /api/lead-distribution/routing?organisationId=...
@@ -18,15 +19,18 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
+    await ensureGodownMigration(organisationId);
+
     const rules = await LeadRoutingRuleModel.find({ organisationId })
-      .sort({ sourceId: 1, priority: 1, createdAt: 1 })
+      .sort({ godownId: 1, priority: 1, createdAt: 1 })
       .lean();
 
     return NextResponse.json({
       rules: rules.map((r) => ({
         id: r._id.toString(),
         organisationId: r.organisationId,
-        sourceId: r.sourceId,
+        godownId: r.godownId || "",
+        sourceId: r.sourceId || "",
         teamId: r.teamId,
         mode: r.mode || "priority",
         priority: r.priority || 1,
@@ -45,6 +49,7 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/lead-distribution/routing
+ * Connects a Godown to a Team.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -56,35 +61,41 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
-    const sourceId = String(body?.sourceId || "").trim();
+    await ensureGodownMigration(organisationId);
+
+    const godownId = String(body?.godownId || "").trim();
     const teamId = String(body?.teamId || "").trim();
-    if (!sourceId || !teamId) {
+    if (!godownId || !teamId) {
       return NextResponse.json(
-        { error: "sourceId and teamId are required" },
+        { error: "godownId and teamId are required" },
         { status: 400 }
       );
     }
 
-    // Tenant isolation check: both source and team must belong to this organisation
-    const [source, team] = await Promise.all([
-      LeadSourceModel.findOne({ _id: sourceId, organisationId }).select("_id").lean(),
-      LeadTeamModel.findOne({ _id: teamId, organisationId }).select("_id").lean(),
+    // Tenant isolation check: both godown and team must belong to this organisation
+    const [godown, team] = await Promise.all([
+      LeadGodownModel.findOne({ _id: godownId, organisationId })
+        .select("_id")
+        .lean(),
+      LeadTeamModel.findOne({ _id: teamId, organisationId })
+        .select("_id")
+        .lean(),
     ]);
-    if (!source || !team) {
+    if (!godown || !team) {
       return NextResponse.json(
-        { error: "Source or team not found in this organisation" },
+        { error: "Godown or team not found in this organisation" },
         { status: 404 }
       );
     }
 
     const existing = await LeadRoutingRuleModel.findOne({
       organisationId,
-      sourceId,
+      godownId,
       teamId,
     }).lean();
     if (existing) {
       return NextResponse.json(
-        { error: "This source is already routed to the selected team" },
+        { error: "This godown is already routed to the selected team" },
         { status: 409 }
       );
     }
@@ -96,7 +107,7 @@ export async function POST(request: NextRequest) {
     if (mode === "primary") {
       const existingPrimary = await LeadRoutingRuleModel.findOne({
         organisationId,
-        sourceId,
+        godownId,
         mode: "primary",
         teamId: { $ne: teamId },
       }).lean();
@@ -104,7 +115,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "This source already has a Primary team. Only one Primary team is allowed per source (add other teams as Priority P2+ fallback).",
+              "This godown already has a Primary team. Only one Primary team is allowed per godown (add other teams as Priority P2+ fallback).",
           },
           { status: 409 }
         );
@@ -121,7 +132,7 @@ export async function POST(request: NextRequest) {
     if (mode === "weighted") {
       const otherWeightedRules = await LeadRoutingRuleModel.find({
         organisationId,
-        sourceId,
+        godownId,
         mode: "weighted",
         teamId: { $ne: teamId },
       })
@@ -135,7 +146,7 @@ export async function POST(request: NextRequest) {
         const remaining = Math.max(0, 100 - usedWeight);
         return NextResponse.json(
           {
-            error: `Total weight for this source cannot exceed 100% (${usedWeight}% already allocated, ${remaining}% remaining).`,
+            error: `Total weight for this godown cannot exceed 100% (${usedWeight}% already allocated, ${remaining}% remaining).`,
           },
           { status: 409 }
         );
@@ -144,7 +155,7 @@ export async function POST(request: NextRequest) {
 
     const created = await LeadRoutingRuleModel.create({
       organisationId,
-      sourceId,
+      godownId,
       teamId,
       mode,
       priority: parsedPriority,
@@ -156,7 +167,7 @@ export async function POST(request: NextRequest) {
       rule: {
         id: created._id.toString(),
         organisationId: created.organisationId,
-        sourceId: created.sourceId,
+        godownId: created.godownId,
         teamId: created.teamId,
         mode: created.mode,
         priority: created.priority,
@@ -211,13 +222,13 @@ export async function PATCH(request: NextRequest) {
       }
       const dupRule = await LeadRoutingRuleModel.findOne({
         organisationId,
-        sourceId: doc.sourceId,
+        godownId: doc.godownId,
         teamId: nextTeamId,
         _id: { $ne: id },
       }).lean();
       if (dupRule) {
         return NextResponse.json(
-          { error: "This source is already routed to the selected team" },
+          { error: "This godown is already routed to the selected team" },
           { status: 409 }
         );
       }
@@ -236,7 +247,7 @@ export async function PATCH(request: NextRequest) {
     if (nextMode === "primary") {
       const existingPrimary = await LeadRoutingRuleModel.findOne({
         organisationId,
-        sourceId: doc.sourceId,
+        godownId: doc.godownId,
         mode: "primary",
         _id: { $ne: id },
       }).lean();
@@ -244,7 +255,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "This source already has a Primary team. Only one Primary team is allowed per source.",
+              "This godown already has a Primary team. Only one Primary team is allowed per godown.",
           },
           { status: 409 }
         );
@@ -254,7 +265,7 @@ export async function PATCH(request: NextRequest) {
     if (nextMode === "weighted") {
       const otherWeightedRules = await LeadRoutingRuleModel.find({
         organisationId,
-        sourceId: doc.sourceId,
+        godownId: doc.godownId,
         mode: "weighted",
         _id: { $ne: id },
       })
@@ -268,7 +279,7 @@ export async function PATCH(request: NextRequest) {
         const remaining = Math.max(0, 100 - usedWeight);
         return NextResponse.json(
           {
-            error: `Total weight for this source cannot exceed 100% (${usedWeight}% already allocated, ${remaining}% remaining).`,
+            error: `Total weight for this godown cannot exceed 100% (${usedWeight}% already allocated, ${remaining}% remaining).`,
           },
           { status: 409 }
         );
