@@ -76,6 +76,8 @@ const HistoryItemSchema = new Schema(
         "not_connected",
         "work_done",
         "assigned",
+        "unassigned",
+        "returned_to_godown",
         "note_added",
       ],
       default: "status_change",
