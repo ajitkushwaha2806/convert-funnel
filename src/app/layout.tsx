@@ -4,6 +4,7 @@ import { Poppins } from "next/font/google";
 import { OrganisationProvider } from "@/contexts/organisation-context";
 import { RealtimeProvider } from "@/contexts/realtime-context";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { SplashScreen } from "@/components/splash-screen";
 import "./globals.css";
 
@@ -89,9 +90,11 @@ export default function RootLayout({
         </Script>
         <SplashScreen />
         <ThemeProvider>
-          <OrganisationProvider>
-            <RealtimeProvider>{children}</RealtimeProvider>
-          </OrganisationProvider>
+          <PostHogProvider>
+            <OrganisationProvider>
+              <RealtimeProvider>{children}</RealtimeProvider>
+            </OrganisationProvider>
+          </PostHogProvider>
         </ThemeProvider>
       </body>
     </html>
