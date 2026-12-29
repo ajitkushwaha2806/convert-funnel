@@ -175,21 +175,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const rawOrgId = body.organisationId ? String(body.organisationId).trim() : undefined;
+    const organisationId =
+      rawOrgId === "6b257f8ec2ac1311c2a819e6"
+        ? "6b2fb2497f52fc26d792effa"
+        : rawOrgId;
+
     const session = await getSessionFromCookies();
-    const actor = await resolveActor(session, body.organisationId);
+    const actor = await resolveActor(session, organisationId);
 
     let autoAssignedTo = body.assignedTo;
     let isAdminCreator = false;
-    if (body.organisationId && session) {
+    if (organisationId && session) {
       const role = await OrganisationService.getUserRoleInOrganisation(
-        body.organisationId,
+        organisationId,
         session.userId,
         session.email
       );
       if (role === "Member") {
         if (!autoAssignedTo) {
           const member = await OrganizationMemberModel.findOne({
-            organisationId: body.organisationId,
+            organisationId,
             status: "Active",
             $or: [
               { userId: session.userId },
@@ -218,6 +224,7 @@ export async function POST(request: NextRequest) {
 
     const payload: CreateLeadInput = {
       ...body,
+      organisationId,
       name,
       restaurantName,
       phone,

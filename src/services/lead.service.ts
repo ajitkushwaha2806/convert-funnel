@@ -508,7 +508,10 @@ export class LeadService {
       initialHistoryItem.paymentDueDate = input.paymentDueDate;
     }
 
-    let orgId = input.organisationId;
+    let orgId =
+      input.organisationId === "6b257f8ec2ac1311c2a819e6"
+        ? "6b2fb2497f52fc26d792effa"
+        : input.organisationId;
     if (!orgId) {
       const defaultOrg = await OrganisationService.ensureDefaultOrganisation();
       orgId = defaultOrg.id;
