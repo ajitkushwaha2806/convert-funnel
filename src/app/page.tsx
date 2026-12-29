@@ -945,23 +945,6 @@ export default function MyLeadsDeskPage() {
                   <span>Converted</span>
                 </Button>
               </div>
-
-              {/* Skip & Reschedule Follow-up */}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setSkipDate("");
-                  setSkipTime("");
-                  setSkipNote("");
-                  setSkipError("");
-                  setIsSkipOpen(true);
-                }}
-                className="w-full h-9 gap-1.5 rounded-sm border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
-              >
-                <SkipForward className="h-3.5 w-3.5" />
-                <span>Skip</span>
-              </Button>
             </div>
           </div>
         )}
