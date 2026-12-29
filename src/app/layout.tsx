@@ -94,11 +94,11 @@ export default function RootLayout({
       <body className={`${poppins.className} font-sans antialiased`} suppressHydrationWarning>
         <SplashScreen />
         <ThemeProvider>
-          <PostHogProvider>
-            <OrganisationProvider>
+          <OrganisationProvider>
+            <PostHogProvider>
               <RealtimeProvider>{children}</RealtimeProvider>
-            </OrganisationProvider>
-          </PostHogProvider>
+            </PostHogProvider>
+          </OrganisationProvider>
         </ThemeProvider>
       </body>
     </html>
