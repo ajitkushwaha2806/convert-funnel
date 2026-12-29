@@ -132,6 +132,7 @@ const LeadSchema = new Schema<ILeadDocument>(
       enum: [
         "new",
         "not_connected",
+        "call_again",
         "in_discussion",
         "converted",
         "not_interested",

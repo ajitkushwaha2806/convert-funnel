@@ -159,6 +159,7 @@ interface OverviewData {
     counts: {
       new: number;
       not_connected: number;
+      call_again?: number;
       in_discussion: number;
       converted: number;
       not_interested: number;
@@ -884,6 +885,7 @@ export function LeadDistributionHub() {
                       <TableHead className="text-[11px] font-semibold h-8">Godown</TableHead>
                       <TableHead className="text-[11px] font-semibold h-8 text-right">New</TableHead>
                       <TableHead className="text-[11px] font-semibold h-8 text-right">Not Connected</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 text-right">Call Again</TableHead>
                       <TableHead className="text-[11px] font-semibold h-8 text-right">In Discussion</TableHead>
                       <TableHead className="text-[11px] font-semibold h-8 text-right">Converted</TableHead>
                       <TableHead className="text-[11px] font-semibold h-8 text-right">Not Interested</TableHead>
@@ -907,6 +909,9 @@ export function LeadDistributionHub() {
                         </TableCell>
                         <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-amber-700 dark:text-amber-400">
                           {gd.counts.not_connected}
+                        </TableCell>
+                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-orange-600 dark:text-orange-400">
+                          {gd.counts.call_again ?? 0}
                         </TableCell>
                         <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-violet-700 dark:text-violet-400">
                           {gd.counts.in_discussion}

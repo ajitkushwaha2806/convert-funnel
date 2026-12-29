@@ -320,6 +320,12 @@ export function StatusSolidIcon({ status }: { status: LeadStatus }) {
           <PhoneOff className="h-2.5 w-2.5 stroke-[2.5]" />
         </span>
       );
+    case "call_again":
+      return (
+        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-amber-500 text-white shadow-xs">
+          <Clock className="h-2.5 w-2.5 stroke-[2.5]" />
+        </span>
+      );
     case "in_discussion":
       return (
         <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs bg-indigo-600 text-white shadow-xs">

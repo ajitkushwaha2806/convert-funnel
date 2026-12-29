@@ -139,6 +139,14 @@ export default function MyLeadsDeskPage() {
   const [notConnReason, setNotConnReason] = useState(NOT_CONNECTED_REASONS[0]);
   const [isSubmittingNotConn, setIsSubmittingNotConn] = useState(false);
 
+  // Call Again Modal
+  const [isCallAgainOpen, setIsCallAgainOpen] = useState(false);
+  const [callAgainDate, setCallAgainDate] = useState("");
+  const [callAgainTime, setCallAgainTime] = useState("");
+  const [callAgainNote, setCallAgainNote] = useState("");
+  const [isSubmittingCallAgain, setIsSubmittingCallAgain] = useState(false);
+  const [callAgainError, setCallAgainError] = useState("");
+
   // Converted & Not Interested Modals
   const [isConvertedOpen, setIsConvertedOpen] = useState(false);
   const [isNotInterestedOpen, setIsNotInterestedOpen] = useState(false);
@@ -945,10 +953,240 @@ export default function MyLeadsDeskPage() {
                   <span>Converted</span>
                 </Button>
               </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCallAgainDate("");
+                  setCallAgainTime("");
+                  setCallAgainNote("");
+                  setCallAgainError("");
+                  setIsCallAgainOpen(true);
+                }}
+                className="w-full h-9 gap-1.5 rounded-sm border-amber-300/80 bg-amber-50/50 text-amber-800 hover:bg-amber-100/60 text-xs font-bold cursor-pointer"
+              >
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+                <span>Call Again (Hold &amp; Schedule Callback)</span>
+              </Button>
             </div>
           </div>
         )}
       </div>
+
+      {/* Call Again -> Hold & Schedule Callback Drawer */}
+      <Sheet open={isCallAgainOpen} onOpenChange={setIsCallAgainOpen}>
+        <SheetContent
+          side="bottom"
+          hideCloseButton
+          className="p-0 gap-0 rounded-t-xl sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-[460px] sm:rounded-sm bg-white dark:bg-zinc-900 border-t sm:border border-slate-200/90 dark:border-zinc-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+        >
+          <SheetHeader className="px-4 pt-2.5 pb-3.5 border-b border-slate-100 dark:border-zinc-800 bg-amber-50/50 dark:bg-zinc-900 text-left space-y-2.5">
+            <div className="flex justify-center sm:hidden">
+              <span className="h-1 w-10 rounded-full bg-slate-300 dark:bg-zinc-700" />
+            </div>
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-amber-100 text-amber-700">
+                  <Clock className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <SheetTitle className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                    Call Again — Hold &amp; Schedule
+                  </SheetTitle>
+                  <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                    Hold this lead and set callback date &amp; time
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCallAgainOpen(false)}
+                aria-label="Close drawer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer focus:outline-none"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </SheetHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!currentLead || !activeOrgId) return;
+              if (!callAgainDate || !callAgainTime) {
+                setCallAgainError("Please select callback date and time.");
+                return;
+              }
+              const [y, m, d] = callAgainDate.split("-").map(Number);
+              const [hh, mm] = callAgainTime.split(":").map(Number);
+              const due = new Date(y, m - 1, d, hh, mm, 0);
+              if (due.getTime() <= Date.now()) {
+                setCallAgainError("Please choose a future date and time.");
+                return;
+              }
+              setIsSubmittingCallAgain(true);
+              setCallAgainError("");
+              try {
+                const res = await fetch("/api/lead-distribution/call-again", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    organisationId: activeOrgId,
+                    leadId: currentLead.id,
+                    paymentDueDate: due.toISOString(),
+                    notes: callAgainNote.trim(),
+                  }),
+                });
+                const json = await res.json();
+                if (!res.ok) {
+                  setCallAgainError(json.error || "Failed to schedule callback");
+                  return;
+                }
+                setIsCallAgainOpen(false);
+                await loadStatus();
+              } catch {
+                setCallAgainError("Network error scheduling callback");
+              } finally {
+                setIsSubmittingCallAgain(false);
+              }
+            }}
+            className="p-4 pb-6 sm:pb-4 space-y-3.5 overflow-y-auto"
+          >
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Quick Presets
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "+10 min", mins: 10 },
+                  { label: "+30 min", mins: 30 },
+                  { label: "+1 hr", mins: 60 },
+                  { label: "+2 hrs", mins: 120 },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => {
+                      const t = new Date(Date.now() + opt.mins * 60 * 1000);
+                      setCallAgainDate(
+                        `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`
+                      );
+                      setCallAgainTime(
+                        `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`
+                      );
+                      setCallAgainError("");
+                    }}
+                    className="text-[11px] px-2.5 py-1.5 rounded-sm border border-amber-200/80 bg-amber-50/60 hover:bg-amber-100/70 font-semibold text-amber-800 cursor-pointer transition-colors"
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const t = new Date();
+                    t.setDate(t.getDate() + 1);
+                    setCallAgainDate(
+                      `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`
+                    );
+                    setCallAgainTime("11:00");
+                    setCallAgainError("");
+                  }}
+                  className="text-[11px] px-2.5 py-1.5 rounded-sm border border-amber-200/80 bg-amber-50/60 hover:bg-amber-100/70 font-semibold text-amber-800 cursor-pointer transition-colors"
+                >
+                  Tomorrow 11 AM
+                </button>
+              </div>
+            </div>
+
+            {(() => {
+              const now = new Date();
+              const todayStr = `${now.getFullYear()}-${String(
+                now.getMonth() + 1
+              ).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+              const minTimeToday =
+                callAgainDate === todayStr
+                  ? `${String(now.getHours()).padStart(2, "0")}:${String(
+                      now.getMinutes()
+                    ).padStart(2, "0")}`
+                  : undefined;
+
+              return (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300 flex items-center gap-1">
+                      <Clock className="h-3 w-3 text-slate-400" />
+                      <span>Callback Date *</span>
+                    </label>
+                    <DatePicker
+                      value={callAgainDate}
+                      disablePast
+                      onChange={(v) => {
+                        setCallAgainDate(v);
+                        setCallAgainError("");
+                        if (v === todayStr && callAgainTime) {
+                          const [fh, fm] = callAgainTime.split(":").map(Number);
+                          if (fh * 60 + fm < now.getHours() * 60 + now.getMinutes()) {
+                            setCallAgainTime("");
+                          }
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300">
+                      Callback Time *
+                    </label>
+                    <TimePicker
+                      value={callAgainTime}
+                      minTime={minTimeToday}
+                      onChange={(v) => {
+                        setCallAgainTime(v);
+                        setCallAgainError("");
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                Remark (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={callAgainNote}
+                onChange={(e) => setCallAgainNote(e.target.value)}
+                placeholder="e.g., Busy right now, asked to call back after 1 hr..."
+                className="w-full p-2.5 rounded-sm border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs focus:outline-none focus:border-primary resize-none"
+              />
+            </div>
+
+            {callAgainError && (
+              <p className="text-xs font-medium text-rose-600">{callAgainError}</p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsCallAgainOpen(false)}
+                className="h-9 px-3 rounded-sm text-xs cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmittingCallAgain}
+                className="h-9 px-4 rounded-sm bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+              >
+                {isSubmittingCallAgain ? "Saving..." : "Hold & Schedule Callback"}
+              </Button>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
 
       {/* Connected -> Hold in Discussion Bottom Drawer */}
       <Sheet open={isConnectOpen} onOpenChange={setIsConnectOpen}>

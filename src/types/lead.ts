@@ -1,6 +1,7 @@
 export type LeadStatus =
   | "new"
   | "not_connected"
+  | "call_again"
   | "in_discussion"
   | "converted"
   | "not_interested"

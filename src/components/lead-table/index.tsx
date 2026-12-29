@@ -44,6 +44,7 @@ import { ConvertedModal } from "./components/converted-modal";
 import { NotInterestedModal } from "./components/not-interested-modal";
 import { NotConnectedModal } from "./components/not-connected-modal";
 import { InDiscussionModal } from "./components/in-discussion-modal";
+import { CallAgainModal } from "./components/call-again-modal";
 import { convertLeadsToCSV, downloadFile } from "@/helpers/export.helper";
 import { LeadHistoryModal } from "./components/lead-history-modal";
 import { EditLeadModal } from "./components/edit-lead-modal";
@@ -108,6 +109,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const [isConvertedModalOpen, setIsConvertedModalOpen] = useState(false);
   const [isNotInterestedModalOpen, setIsNotInterestedModalOpen] = useState(false);
   const [isNotConnectedModalOpen, setIsNotConnectedModalOpen] = useState(false);
+  const [isCallAgainModalOpen, setIsCallAgainModalOpen] = useState(false);
   const [isInDiscussionModalOpen, setIsInDiscussionModalOpen] = useState(false);
   const [activeHistoryLead, setActiveHistoryLead] = useState<Lead | null>(null);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
@@ -260,6 +262,9 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     } else if (newStatus === "not_connected") {
       setActiveModalLead(lead);
       setIsNotConnectedModalOpen(true);
+    } else if (newStatus === "call_again") {
+      setActiveModalLead(lead);
+      setIsCallAgainModalOpen(true);
     } else if (newStatus === "in_discussion") {
       setActiveModalLead(lead);
       setIsInDiscussionModalOpen(true);
@@ -290,6 +295,9 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     } else if (action === "not_connected") {
       setActiveModalLead(lead);
       setIsNotConnectedModalOpen(true);
+    } else if (action === "call_again") {
+      setActiveModalLead(lead);
+      setIsCallAgainModalOpen(true);
     } else if (action === "in_discussion") {
       setActiveModalLead(lead);
       setIsInDiscussionModalOpen(true);
@@ -341,6 +349,16 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
         setActiveDetailLead(updated);
       }
       onLeadAction?.("not_interested", (updated || { ...activeModalLead, ...updates }) as Lead);
+    }
+  };
+
+  const handleConfirmCallAgain = async (updates: Partial<Lead>) => {
+    if (activeModalLead) {
+      const updated = await updateLead(activeModalLead.id, updates);
+      if (updated && activeDetailLead?.id === activeModalLead.id) {
+        setActiveDetailLead(updated);
+      }
+      onLeadAction?.("status_change", (updated || { ...activeModalLead, ...updates }) as Lead);
     }
   };
 
@@ -1355,6 +1373,17 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           setActiveModalLead(null);
         }}
         onConfirm={handleConfirmInDiscussion}
+      />
+
+      {/* Call Again Modal */}
+      <CallAgainModal
+        lead={activeModalLead}
+        isOpen={isCallAgainModalOpen}
+        onClose={() => {
+          setIsCallAgainModalOpen(false);
+          setActiveModalLead(null);
+        }}
+        onConfirm={handleConfirmCallAgain}
       />
 
       {/* Lead Transaction & Transition History Modal (Admin only) */}

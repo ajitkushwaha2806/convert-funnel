@@ -397,6 +397,7 @@ export class LeadService {
     const statusCounts: Record<LeadStatus, number> = {
       new: 0,
       not_connected: 0,
+      call_again: 0,
       in_discussion: 0,
       converted: 0,
       not_interested: 0,
@@ -761,8 +762,9 @@ export class LeadService {
     // Apply updates
     if (updates.status) {
       lead.status = updates.status;
-      if (updates.status === "in_discussion") {
+      if (updates.status === "in_discussion" || updates.status === "call_again") {
         lead.distributionState = "held";
+        lead.cooldownUntil = undefined;
       } else if (
         updates.status === "converted" ||
         updates.status === "not_interested" ||

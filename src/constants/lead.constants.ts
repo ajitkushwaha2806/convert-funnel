@@ -174,6 +174,15 @@ export const STATUS_CONFIG: Record<LeadStatus, StatusMeta> = {
     iconBgClass: "bg-purple-500 text-white",
     description: "Call unanswered, busy, or switched off",
   },
+  call_again: {
+    label: "Call Again",
+    value: "call_again",
+    variant: "warning",
+    dotClass: "bg-amber-500",
+    buttonClass: "bg-amber-50/90 text-amber-800 border-amber-200/90 hover:bg-amber-100 hover:border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
+    iconBgClass: "bg-amber-500 text-white",
+    description: "Customer asked to call back at a scheduled time",
+  },
   in_discussion: {
     label: "In Discussion",
     value: "in_discussion",
@@ -266,6 +275,7 @@ export const QUICK_STATUS_TABS: { label: string; value: LeadStatus | "all" }[] =
   { label: "All Leads", value: "all" },
   { label: "New", value: "new" },
   { label: "Not Connected", value: "not_connected" },
+  { label: "Call Again", value: "call_again" },
   { label: "In Discussion", value: "in_discussion" },
   { label: "Converted", value: "converted" },
   { label: "Not Interested", value: "not_interested" },

@@ -210,6 +210,7 @@ export async function GET(request: NextRequest) {
       const counts = {
         new: 0,
         not_connected: 0,
+        call_again: 0,
         in_discussion: 0,
         converted: 0,
         not_interested: 0,
