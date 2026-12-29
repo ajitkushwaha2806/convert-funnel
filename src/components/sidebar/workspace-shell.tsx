@@ -7,6 +7,7 @@ import { useOrganisation } from "@/contexts/organisation-context";
 import { AddLeadModal } from "@/components/lead-table/components/add-lead-modal";
 import { OrgSwitcher } from "@/components/organisation/org-switcher";
 import { ThemeToggle } from "@/components/theme/theme-provider";
+import { FlagIssueButton } from "@/components/feedback/flag-issue-button";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { MobileNav } from "@/components/sidebar/mobile-nav";
 import { RemoteDialListener } from "@/components/dialer/remote-dial-listener";
@@ -114,6 +115,7 @@ export function WorkspaceShell({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <FlagIssueButton />
               <ThemeToggle />
               {isLeads && (
                 <button
@@ -160,6 +162,7 @@ export function WorkspaceShell({
                   <span>Add Lead</span>
                 </Button>
               )}
+              <FlagIssueButton />
               <ThemeToggle />
               <OrgSwitcher />
             </div>
