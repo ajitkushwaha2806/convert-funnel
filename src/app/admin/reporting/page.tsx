@@ -116,12 +116,8 @@ export default function AdminReportingPage() {
   const { activeOrgId, activeOrg } = useOrganisation();
   const isAdmin = activeOrg?.role !== "Member";
 
-  const [preset, setPreset] = useState<"today" | "yesterday" | "7d" | "30d" | "custom">("7d");
-  const [fromDate, setFromDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 6);
-    return toDateInputValue(d);
-  });
+  const [preset, setPreset] = useState<"today" | "yesterday" | "7d" | "30d" | "custom">("today");
+  const [fromDate, setFromDate] = useState(() => toDateInputValue(new Date()));
   const [toDate, setToDate] = useState(() => toDateInputValue(new Date()));
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
