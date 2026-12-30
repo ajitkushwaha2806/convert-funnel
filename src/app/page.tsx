@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
 import { ConvertedModal } from "@/components/lead-table/components/converted-modal";
 import { NotInterestedModal } from "@/components/lead-table/components/not-interested-modal";
+import { StatusSolidIcon } from "@/components/lead-table/components/lead-table-cell-renderers";
 import type { Lead, LeadStatus } from "@/types/lead";
 import { STATUS_CONFIG } from "@/constants/lead.constants";
 import {
@@ -651,47 +652,52 @@ export default function MyLeadsDeskPage() {
           </div>
         </div>
 
-        {/* Today's Disposition-wise Call Breakdown */}
+        {/* Today's Disposition-wise Call Breakdown (Leads & Pipeline badge style) */}
         {statusData?.todayDispositions && (
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-            {[
-              {
-                label: "Not Connected",
-                val: statusData.todayDispositions.notConnected,
-                cls: "bg-purple-50/60 border-purple-200/70 text-purple-800",
-              },
-              {
-                label: "Call Again",
-                val: statusData.todayDispositions.callAgain,
-                cls: "bg-amber-50/60 border-amber-200/70 text-amber-800",
-              },
-              {
-                label: "In Discussion",
-                val: statusData.todayDispositions.inDiscussion,
-                cls: "bg-indigo-50/60 border-indigo-200/70 text-indigo-800",
-              },
-              {
-                label: "Not Interested",
-                val: statusData.todayDispositions.notInterested,
-                cls: "bg-rose-50/60 border-rose-200/70 text-rose-800",
-              },
-              {
-                label: "Converted",
-                val: statusData.todayDispositions.converted,
-                cls: "bg-emerald-50/60 border-emerald-200/70 text-emerald-800",
-              },
-              {
-                label: "Invalid",
-                val: statusData.todayDispositions.invalidNumber,
-                cls: "bg-slate-100/80 border-slate-200 text-slate-700",
-              },
-            ].map((d) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                {
+                  status: "not_connected",
+                  label: "Not Connected",
+                  val: statusData.todayDispositions.notConnected,
+                },
+                {
+                  status: "call_again",
+                  label: "Call Again",
+                  val: statusData.todayDispositions.callAgain,
+                },
+                {
+                  status: "in_discussion",
+                  label: "In Discussion",
+                  val: statusData.todayDispositions.inDiscussion,
+                },
+                {
+                  status: "not_interested",
+                  label: "Not Interested",
+                  val: statusData.todayDispositions.notInterested,
+                },
+                {
+                  status: "converted",
+                  label: "Converted",
+                  val: statusData.todayDispositions.converted,
+                },
+                {
+                  status: "invalid_number",
+                  label: "Invalid Number",
+                  val: statusData.todayDispositions.invalidNumber,
+                },
+              ] as { status: LeadStatus; label: string; val: number }[]
+            ).map((d) => (
               <div
-                key={d.label}
-                className={`rounded-sm border px-2.5 py-1.5 flex items-center justify-between gap-1.5 ${d.cls}`}
+                key={d.status}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 shadow-2xs"
               >
-                <span className="text-[10px] font-semibold truncate">{d.label}</span>
-                <span className="text-xs font-extrabold tabular-nums">{d.val}</span>
+                <StatusSolidIcon status={d.status} />
+                <span>{d.label}</span>
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[10px] font-bold tabular-nums leading-none">
+                  {d.val}
+                </span>
               </div>
             ))}
           </div>
