@@ -185,3 +185,12 @@ export function base64ToBlob(base64: string, mimeType = "audio/mp4"): Blob {
   }
   return new Blob([bytes], { type: mimeType });
 }
+
+export async function base64ToBlobAsync(
+  base64: string,
+  mimeType = "audio/mp4"
+): Promise<Blob> {
+  const clean = base64.includes(",") ? base64.split(",")[1] : base64;
+  const res = await fetch(`data:${mimeType};base64,${clean}`);
+  return res.blob();
+}

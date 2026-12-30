@@ -78,6 +78,55 @@ interface DailyPoint {
   conversions: number;
 }
 
+interface AttemptBuckets {
+  a1: number;
+  a2: number;
+  a3: number;
+  a4Plus: number;
+}
+
+interface StatusBuckets {
+  new: number;
+  not_connected: number;
+  call_again: number;
+  in_discussion: number;
+  converted: number;
+  not_interested: number;
+  invalid_number: number;
+}
+
+interface GodownReportRow {
+  id: string;
+  name: string;
+  priority: number;
+  isActive: boolean;
+  totalInGodown: number;
+  newlyAdded: number;
+  previouslyAdded: number;
+  todayStatusCounts?: StatusBuckets;
+  waitingCount: number;
+  cooldownHoldCount: number;
+  notConnectedTotal: number;
+  notConnectedByAttempt: AttemptBuckets;
+  dispositionChangesTotal: number;
+  dispositionByAttempt: ({
+    disposition: string;
+    label: string;
+    total: number;
+  } & AttemptBuckets)[];
+}
+
+interface AgentAllocationRow {
+  memberId: string;
+  name: string;
+  email: string;
+  avatar?: string;
+  initials: string;
+  gotTodayLeads: number;
+  gotPreviousLeads: number;
+  statusCounts: StatusBuckets;
+}
+
 interface ReportingResponse {
   summary: {
     totalCalls: number;
@@ -103,6 +152,9 @@ interface ReportingResponse {
   dailySeries: DailyPoint[];
   members: MemberReportRow[];
   sources: SourceReportRow[];
+  godowns?: GodownReportRow[];
+  agentLeadAllocation?: AgentAllocationRow[];
+  allGodowns?: { id: string; name: string; priority: number }[];
   allMembers?: { memberId: string; name: string; email: string; avatar?: string; initials: string }[];
   allSources?: string[];
 }
@@ -132,6 +184,7 @@ export default function AdminReportingPage() {
   const [toDate, setToDate] = useState(() => toDateInputValue(new Date()));
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  const [selectedGodownIds, setSelectedGodownIds] = useState<string[]>([]);
   const [memberSearch, setMemberSearch] = useState("");
   const [sortField, setSortField] = useState<"calls" | "conversions" | "revenue">("calls");
 
@@ -177,6 +230,7 @@ export default function AdminReportingPage() {
         to: toDate,
         memberIds: selectedMemberIds.length > 0 ? selectedMemberIds.join(",") : "all",
         sources: selectedSources.length > 0 ? selectedSources.join(",") : "all",
+        godownIds: selectedGodownIds.length > 0 ? selectedGodownIds.join(",") : "all",
       });
       const res = await fetch(`/api/analytics/reporting?${params.toString()}`, {
         cache: "no-store",
@@ -188,7 +242,7 @@ export default function AdminReportingPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [activeOrgId, isAdmin, fromDate, toDate, selectedMemberIds, selectedSources]);
+  }, [activeOrgId, isAdmin, fromDate, toDate, selectedMemberIds, selectedSources, selectedGodownIds]);
 
   useEffect(() => {
     loadReport();
@@ -381,6 +435,83 @@ export default function AdminReportingPage() {
                 )}
               </PopoverContent>
             </Popover>
+
+            {/* Multi-select Godowns Filter */}
+            {(report?.allGodowns?.length || 0) > 0 && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={`h-8 px-2.5 gap-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                      selectedGodownIds.length > 0
+                        ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                        : "bg-white dark:bg-zinc-900 border-slate-200/80 text-slate-700"
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                    <span className="max-w-[140px] truncate">
+                      {selectedGodownIds.length === 0
+                        ? "All Godowns"
+                        : selectedGodownIds.length === 1
+                        ? report?.allGodowns?.find((g) => g.id === selectedGodownIds[0])?.name ||
+                          "1 godown"
+                        : `${selectedGodownIds.length} godowns`}
+                    </span>
+                    <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="w-[240px] p-2 shadow-xl rounded-md border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+                >
+                  <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800">
+                    {(report?.allGodowns || []).map((g) => {
+                      const checked = selectedGodownIds.includes(g.id);
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() =>
+                            setSelectedGodownIds((prev) =>
+                              prev.includes(g.id)
+                                ? prev.filter((x) => x !== g.id)
+                                : [...prev, g.id]
+                            )
+                          }
+                          className={`w-full flex items-center justify-between gap-2 px-2 py-2 text-left text-xs rounded-sm cursor-pointer ${
+                            checked ? "bg-indigo-50/70 font-semibold" : "hover:bg-slate-50"
+                          }`}
+                        >
+                          <span className="truncate">
+                            P{g.priority} · {g.name}
+                          </span>
+                          <span
+                            className={`h-4 w-4 rounded-sm border flex items-center justify-center shrink-0 ${
+                              checked
+                                ? "bg-indigo-600 border-indigo-600 text-white"
+                                : "border-slate-300"
+                            }`}
+                          >
+                            {checked && <Check className="h-3 w-3" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedGodownIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedGodownIds([])}
+                      className="mt-1.5 w-full py-1 text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer border-t border-slate-100"
+                    >
+                      Clear selection ({selectedGodownIds.length})
+                    </button>
+                  )}
+                </PopoverContent>
+              </Popover>
+            )}
 
             {/* Multi-select Sources Filter */}
             <Popover>
@@ -906,75 +1037,202 @@ export default function AdminReportingPage() {
               </div>
             </div>
 
-            {/* Source-wise Analytics Table */}
-            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
-              <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-purple-50/40 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
-                  Source-by-Source Analytics
-                </span>
-                <span className="text-[11px] font-semibold text-purple-700">
-                  {report?.sources.length ?? 0} sources
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead>Source</TableHead>
-                      <TableHead>Leads</TableHead>
-                      <TableHead>Calls Made</TableHead>
-                      <TableHead>Connected</TableHead>
-                      <TableHead>Conversions</TableHead>
-                      <TableHead>Conv %</TableHead>
-                      <TableHead>Deal Value</TableHead>
-                      <TableHead>Collected</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(report?.sources || []).length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={8} className="text-center py-6 text-xs text-slate-400">
-                          No source activity in this date range
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      (report?.sources || []).map((s) => (
-                        <TableRow key={s.source}>
-                          <TableCell className="py-2 align-middle">
-                            <span className="px-2 py-0.5 rounded-sm bg-purple-50 text-purple-700 border border-purple-200 text-xs font-semibold uppercase">
-                              {s.source.replace("_", " ")}
-                            </span>
-                          </TableCell>
-                          <TableCell className="py-2 align-middle text-xs font-bold tabular-nums">
-                            {s.totalLeads}
-                          </TableCell>
-                          <TableCell className="py-2 align-middle text-xs font-semibold text-sky-700 tabular-nums">
-                            {s.callsMade}
-                          </TableCell>
-                          <TableCell className="py-2 align-middle text-xs font-semibold text-purple-700 tabular-nums">
-                            {s.connectedCount}
-                          </TableCell>
-                          <TableCell className="py-2 align-middle">
-                            <span className="px-2 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold tabular-nums">
-                              {s.conversionsCount}
-                            </span>
-                          </TableCell>
-                          <TableCell className="py-2 align-middle text-xs font-semibold tabular-nums">
-                            {s.conversionRatePct}%
-                          </TableCell>
-                          <TableCell className="py-2 align-middle text-xs font-bold tabular-nums">
-                            {formatINR(s.totalDealAmount)}
-                          </TableCell>
-                          <TableCell className="py-2 align-middle text-xs font-semibold text-emerald-600 tabular-nums">
-                            {formatINR(s.totalCollectedAmount)}
-                          </TableCell>
+            {/* Godown-wise Today Leads & Status Breakdown + Agent Allocation */}
+            {(report?.godowns?.length || 0) > 0 && (
+              <div className="space-y-3">
+                <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
+                  <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-amber-50/50 dark:bg-zinc-900 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-amber-100 text-amber-700">
+                        <Layers className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                        Godown-wise Leads Added Today &amp; Current Status
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-amber-700">
+                      {report?.godowns?.length} godowns
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead>Godown</TableHead>
+                          <TableHead className="text-right">Total</TableHead>
+                          <TableHead className="text-right">Added Today</TableHead>
+                          <TableHead className="text-right">Previous</TableHead>
+                          <TableHead className="text-right">Waiting</TableHead>
+                          <TableHead className="text-right">Hold</TableHead>
+                          <TableHead className="text-right text-sky-700">Today: New</TableHead>
+                          <TableHead className="text-right text-purple-700">Today: Not Conn</TableHead>
+                          <TableHead className="text-right text-amber-700">Today: Call Again</TableHead>
+                          <TableHead className="text-right text-indigo-700">Today: In Disc</TableHead>
+                          <TableHead className="text-right text-emerald-700">Today: Conv</TableHead>
+                          <TableHead className="text-right text-rose-600">Today: Not Int</TableHead>
+                          <TableHead className="text-right text-slate-500">Today: Invalid</TableHead>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {(report?.godowns || []).map((g) => {
+                          const ts = g.todayStatusCounts;
+                          return (
+                            <TableRow key={g.id}>
+                              <TableCell className="py-2 align-middle">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold tabular-nums">
+                                    P{g.priority}
+                                  </span>
+                                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-100">
+                                    {g.name}
+                                  </span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-bold tabular-nums">
+                                {g.totalInGodown}
+                              </TableCell>
+                              <TableCell className="py-2 text-right">
+                                <span className="px-2 py-0.5 rounded-sm bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold tabular-nums">
+                                  +{g.newlyAdded}
+                                </span>
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-medium text-slate-500 tabular-nums">
+                                {g.previouslyAdded}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-bold text-emerald-700 tabular-nums">
+                                {g.waitingCount}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-amber-700 tabular-nums">
+                                {g.cooldownHoldCount}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-sky-700 tabular-nums">
+                                {ts?.new ?? 0}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-purple-700 tabular-nums">
+                                {ts?.not_connected ?? 0}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-amber-700 tabular-nums">
+                                {ts?.call_again ?? 0}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-indigo-700 tabular-nums">
+                                {ts?.in_discussion ?? 0}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-bold text-emerald-700 tabular-nums">
+                                {ts?.converted ?? 0}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-rose-600 tabular-nums">
+                                {ts?.not_interested ?? 0}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-slate-400 tabular-nums">
+                                {ts?.invalid_number ?? 0}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+
+                {/* Agent-wise Lead Allocation: Today vs Previous Leads */}
+                <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
+                  <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-indigo-50/50 dark:bg-zinc-900 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-indigo-100 text-indigo-700">
+                        <Users className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                        Agent-wise Lead Allocation (Today Added vs Previous Leads)
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-indigo-700">
+                      {report?.agentLeadAllocation?.length ?? 0} agents
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead>Agent</TableHead>
+                          <TableHead className="text-right">Got Today Leads</TableHead>
+                          <TableHead className="text-right">Got Previous Leads</TableHead>
+                          <TableHead className="text-right">Total Received</TableHead>
+                          <TableHead className="text-right">New</TableHead>
+                          <TableHead className="text-right">Not Conn</TableHead>
+                          <TableHead className="text-right">Call Again</TableHead>
+                          <TableHead className="text-right">In Disc</TableHead>
+                          <TableHead className="text-right">Converted</TableHead>
+                          <TableHead className="text-right">Not Int</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {(report?.agentLeadAllocation?.length || 0) === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={10} className="text-center py-6 text-xs text-slate-400">
+                              No agent lead allocations in this date range
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          (report?.agentLeadAllocation || []).map((a) => (
+                            <TableRow key={a.memberId}>
+                              <TableCell className="py-2 align-middle">
+                                <div className="flex items-center gap-2">
+                                  <MemberAvatar
+                                    name={a.name}
+                                    initials={a.initials}
+                                    avatar={a.avatar}
+                                    size="sm"
+                                  />
+                                  <div className="min-w-0 leading-tight">
+                                    <div className="text-xs font-bold text-slate-800 dark:text-zinc-100 truncate">
+                                      {a.name}
+                                    </div>
+                                    <div className="text-[10px] text-slate-400 truncate">
+                                      {a.email}
+                                    </div>
+                                  </div>
+                                </div>
+                              </TableCell>
+                              <TableCell className="py-2 text-right">
+                                <span className="px-2 py-0.5 rounded-sm bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold tabular-nums">
+                                  {a.gotTodayLeads}
+                                </span>
+                              </TableCell>
+                              <TableCell className="py-2 text-right">
+                                <span className="px-2 py-0.5 rounded-sm bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold tabular-nums">
+                                  {a.gotPreviousLeads}
+                                </span>
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-extrabold text-slate-900 dark:text-zinc-100 tabular-nums">
+                                {a.gotTodayLeads + a.gotPreviousLeads}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-sky-700 tabular-nums">
+                                {a.statusCounts.new}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-purple-700 tabular-nums">
+                                {a.statusCounts.not_connected}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-amber-700 tabular-nums">
+                                {a.statusCounts.call_again}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-indigo-700 tabular-nums">
+                                {a.statusCounts.in_discussion}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-bold text-emerald-700 tabular-nums">
+                                {a.statusCounts.converted}
+                              </TableCell>
+                              <TableCell className="py-2 text-right text-xs font-semibold text-rose-600 tabular-nums">
+                                {a.statusCounts.not_interested}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
           </>
         )}
       </div>

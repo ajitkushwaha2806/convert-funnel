@@ -45,6 +45,7 @@ import { NotInterestedModal } from "./components/not-interested-modal";
 import { NotConnectedModal } from "./components/not-connected-modal";
 import { InDiscussionModal } from "./components/in-discussion-modal";
 import { CallAgainModal } from "./components/call-again-modal";
+import { triggerLeadCall } from "@/lib/dial-lead";
 import { convertLeadsToCSV, downloadFile } from "@/helpers/export.helper";
 import { LeadHistoryModal } from "./components/lead-history-modal";
 import { EditLeadModal } from "./components/edit-lead-modal";
@@ -128,10 +129,12 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
   const [isImportSheetOpen, setIsImportSheetOpen] = useState(false);
 
   const handleDialLead = (lead: Lead) => {
-    const cleanPhone = (lead.phone || "").replace(/[^0-9+]/g, "");
-    if (cleanPhone && typeof window !== "undefined") {
-      window.location.href = `tel:${cleanPhone}`;
-    }
+    void triggerLeadCall({
+      leadId: lead.id,
+      phone: lead.phone,
+      restaurantName: lead.restaurantName || lead.name,
+      organisationId: activeOrgId || lead.organisationId,
+    });
   };
 
   useEffect(() => {

@@ -3,6 +3,8 @@ import { connectDB } from "@/lib/db";
 import { requireDistributionAdmin } from "@/lib/lead-distribution-auth";
 import { LeadModel } from "@/models/Lead.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
+import { LeadGodownModel } from "@/models/LeadGodown.model";
+import { LeadSourceModel } from "@/models/LeadSource.model";
 
 function toISTDateKey(d: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -87,7 +89,21 @@ export async function GET(request: NextRequest) {
         )
         : new Set<string>();
 
-    const [members, leads] = await Promise.all([
+    const filterGodownParam =
+      searchParams.get("godownIds")?.trim() ||
+      searchParams.get("godownId")?.trim() ||
+      "all";
+    const filterGodownIds =
+      filterGodownParam && filterGodownParam !== "all"
+        ? new Set(
+          filterGodownParam
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
+        : new Set<string>();
+
+    const [members, leads, orgGodowns, orgSources, allOrgLeads] = await Promise.all([
       OrganizationMemberModel.find({ organisationId, status: "Active" })
         .sort({ name: 1 })
         .lean(),
@@ -112,7 +128,19 @@ export async function GET(request: NextRequest) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any)
         .select(
-          "source sourceCode status dealAmount receivedAmount assignedTo assignedAt history createdAt"
+          "source sourceCode sourceId status dealAmount receivedAmount assignedTo assignedAt history createdAt"
+        )
+        .lean(),
+      LeadGodownModel.find({ organisationId })
+        .sort({ priority: 1, createdAt: 1 })
+        .select("_id name priority isActive")
+        .lean(),
+      LeadSourceModel.find({ organisationId })
+        .select("_id code godownId")
+        .lean(),
+      LeadModel.find({ organisationId })
+        .select(
+          "source sourceCode sourceId status distributionState assignedTo assignedAt cooldownUntil returnedCount createdAt history.action history.toStatus history.timestamp history.changedBy history.changedById history.changedByEmail history.callOutcome history.callDurationSec history.ringingDurationSec"
         )
         .lean(),
     ]);
@@ -241,10 +269,25 @@ export async function GET(request: NextRequest) {
 
     const allSourceCodes = new Set<string>();
 
+    const leadGodownIdBySrcId = new Map<string, string>();
+    const leadGodownIdBySrcCode = new Map<string, string>();
+    for (const s of orgSources) {
+      if (!s.godownId) continue;
+      const gId = String(s.godownId);
+      leadGodownIdBySrcId.set(s._id.toString(), gId);
+      if (s.code) leadGodownIdBySrcCode.set(s.code.toLowerCase(), gId);
+    }
+
     for (const lead of leads) {
       const srcCode = (lead.sourceCode || lead.source || "other").toLowerCase();
       allSourceCodes.add(srcCode);
       if (filterSourceCodes.size > 0 && !filterSourceCodes.has(srcCode)) continue;
+      if (filterGodownIds.size > 0) {
+        const lGdId =
+          (lead.sourceId ? leadGodownIdBySrcId.get(String(lead.sourceId)) : undefined) ??
+          leadGodownIdBySrcCode.get(srcCode);
+        if (!lGdId || !filterGodownIds.has(lGdId)) continue;
+      }
 
       const sAcc = getSourceAcc(srcCode);
       const createdAt = lead.createdAt ? new Date(lead.createdAt) : null;
@@ -451,6 +494,324 @@ export async function GET(request: NextRequest) {
           b.totalDealAmount - a.totalDealAmount
       )[0] || null;
 
+    // Godown-wise reporting (stock, newly added vs previous, not-connected attempts, disposition changes by attempt)
+    const godownIdBySrcId = new Map<string, string>();
+    const godownIdBySrcCode = new Map<string, string>();
+    for (const s of orgSources) {
+      if (!s.godownId) continue;
+      const gId = String(s.godownId);
+      godownIdBySrcId.set(s._id.toString(), gId);
+      if (s.code) godownIdBySrcCode.set(s.code.toLowerCase(), gId);
+    }
+
+    type AttemptBuckets = { a1: number; a2: number; a3: number; a4Plus: number };
+    const makeAttemptBuckets = (): AttemptBuckets => ({
+      a1: 0,
+      a2: 0,
+      a3: 0,
+      a4Plus: 0,
+    });
+    const bumpAttempt = (b: AttemptBuckets, attemptNo: number) => {
+      if (attemptNo <= 1) b.a1 += 1;
+      else if (attemptNo === 2) b.a2 += 1;
+      else if (attemptNo === 3) b.a3 += 1;
+      else b.a4Plus += 1;
+    };
+
+    const DISP_LABELS: Record<string, string> = {
+      in_discussion: "In Discussion",
+      call_again: "Call Again",
+      not_interested: "Not Interested",
+      converted: "Converted",
+      invalid_number: "Invalid Number",
+      not_connected: "Not Connected",
+    };
+
+    interface StatusBuckets {
+      new: number;
+      not_connected: number;
+      call_again: number;
+      in_discussion: number;
+      converted: number;
+      not_interested: number;
+      invalid_number: number;
+    }
+    const makeStatusBuckets = (): StatusBuckets => ({
+      new: 0,
+      not_connected: 0,
+      call_again: 0,
+      in_discussion: 0,
+      converted: 0,
+      not_interested: 0,
+      invalid_number: 0,
+    });
+
+    interface GodownReportAcc {
+      id: string;
+      name: string;
+      priority: number;
+      isActive: boolean;
+      totalInGodown: number;
+      newlyAdded: number;
+      previouslyAdded: number;
+      todayStatusCounts: StatusBuckets;
+      waitingCount: number;
+      cooldownHoldCount: number;
+      notConnectedTotal: number;
+      notConnectedByAttempt: AttemptBuckets;
+      dispositionChangesTotal: number;
+      dispositionByAttempt: Record<string, { total: number } & AttemptBuckets>;
+    }
+
+    const godownReportMap = new Map<string, GodownReportAcc>();
+    for (const g of orgGodowns) {
+      const gId = g._id.toString();
+      const dispByAtt: Record<string, { total: number } & AttemptBuckets> = {};
+      for (const k of Object.keys(DISP_LABELS)) {
+        dispByAtt[k] = { total: 0, ...makeAttemptBuckets() };
+      }
+      godownReportMap.set(gId, {
+        id: gId,
+        name: g.name,
+        priority: g.priority || 1,
+        isActive: Boolean(g.isActive),
+        totalInGodown: 0,
+        newlyAdded: 0,
+        previouslyAdded: 0,
+        todayStatusCounts: makeStatusBuckets(),
+        waitingCount: 0,
+        cooldownHoldCount: 0,
+        notConnectedTotal: 0,
+        notConnectedByAttempt: makeAttemptBuckets(),
+        dispositionChangesTotal: 0,
+        dispositionByAttempt: dispByAtt,
+      });
+    }
+
+    interface AgentAllocAcc {
+      memberId: string;
+      name: string;
+      email: string;
+      avatar: string;
+      initials: string;
+      gotTodayLeads: number;
+      gotPreviousLeads: number;
+      statusCounts: StatusBuckets;
+    }
+    const agentAllocMap = new Map<string, AgentAllocAcc>();
+    for (const m of members) {
+      const mId = m._id.toString();
+      agentAllocMap.set(mId, {
+        memberId: mId,
+        name: m.name,
+        email: m.email,
+        avatar: m.avatar || "",
+        initials: getInitials(m.name),
+        gotTodayLeads: 0,
+        gotPreviousLeads: 0,
+        statusCounts: makeStatusBuckets(),
+      });
+    }
+    const seenAgentLeadPairs = new Set<string>();
+
+    const nowDate = new Date();
+    for (const l of allOrgLeads) {
+      const srcCode = String(l.sourceCode || l.source || "other").toLowerCase();
+      if (filterSourceCodes.size > 0 && !filterSourceCodes.has(srcCode)) continue;
+
+      const gId =
+        (l.sourceId ? godownIdBySrcId.get(String(l.sourceId)) : undefined) ??
+        godownIdBySrcCode.get(srcCode);
+      if (!gId) continue;
+      const gAcc = godownReportMap.get(gId);
+      if (!gAcc) continue;
+
+      gAcc.totalInGodown += 1;
+      const created = l.createdAt ? new Date(l.createdAt) : null;
+      const isAddedToday = Boolean(created && created >= start && created <= end);
+      if (isAddedToday) {
+        gAcc.newlyAdded += 1;
+        const stKey = String(l.status || "new") as keyof StatusBuckets;
+        if (stKey in gAcc.todayStatusCounts) {
+          gAcc.todayStatusCounts[stKey] += 1;
+        }
+      } else {
+        gAcc.previouslyAdded += 1;
+      }
+
+      // Agent-wise lead allocation (Today-added leads vs Previous leads received in [start, end])
+      const matchesGodownFilter =
+        filterGodownIds.size === 0 || filterGodownIds.has(gId);
+      if (matchesGodownFilter) {
+        const recordAgentLead = (agentId: string) => {
+          if (!agentId || !agentAllocMap.has(agentId)) return;
+          if (filterMemberIds.size > 0 && !filterMemberIds.has(agentId)) return;
+          const pairKey = `${agentId}:${l._id.toString()}`;
+          if (seenAgentLeadPairs.has(pairKey)) return;
+          seenAgentLeadPairs.add(pairKey);
+          const aAcc = agentAllocMap.get(agentId)!;
+          if (isAddedToday) aAcc.gotTodayLeads += 1;
+          else aAcc.gotPreviousLeads += 1;
+          const stKey = String(l.status || "new") as keyof StatusBuckets;
+          if (stKey in aAcc.statusCounts) {
+            aAcc.statusCounts[stKey] += 1;
+          }
+        };
+
+        const assignedAtDate = l.assignedAt ? new Date(l.assignedAt) : null;
+        if (assignedAtDate && assignedAtDate >= start && assignedAtDate <= end) {
+          let ownerId = l.assignedTo?.id ? String(l.assignedTo.id) : "";
+          if (!agentAllocMap.has(ownerId) && l.assignedTo?.email) {
+            ownerId =
+              memberByEmail.get(String(l.assignedTo.email).toLowerCase()) || "";
+          }
+          if (ownerId) recordAgentLead(ownerId);
+        }
+
+        for (const h of Array.isArray(l.history) ? l.history : []) {
+          if (h.action !== "assigned") continue;
+          const ts = h.timestamp ? new Date(h.timestamp) : null;
+          if (!ts || ts < start || ts > end) continue;
+          let aId = h.changedById ? String(h.changedById) : "";
+          if (!agentAllocMap.has(aId) && h.changedByEmail) {
+            aId = memberByEmail.get(String(h.changedByEmail).toLowerCase()) || "";
+          }
+          if (aId) recordAgentLead(aId);
+        }
+      }
+
+      const isUnassigned = !l.assignedTo?.id && !l.assignedTo?.email;
+      if (
+        isUnassigned &&
+        (l.status === "new" || l.status === "not_connected") &&
+        l.distributionState !== "held" &&
+        l.distributionState !== "closed"
+      ) {
+        if (l.cooldownUntil && new Date(l.cooldownUntil) > nowDate) {
+          gAcc.cooldownHoldCount += 1;
+        } else {
+          gAcc.waitingCount += 1;
+        }
+      }
+
+      const hList = Array.isArray(l.history) ? [...l.history] : [];
+      hList.sort(
+        (a, b) =>
+          new Date(a.timestamp || 0).getTime() -
+          new Date(b.timestamp || 0).getTime()
+      );
+
+      let ncHistoryCount = 0;
+      let priorCallAttempts = 0;
+      for (const h of hList) {
+        const actionStr = String(h.action || "");
+        const toStatusStr = String(h.toStatus || "");
+        const changedByStr = String(h.changedBy || "").trim();
+
+        const isEngineOrAssign =
+          changedByStr === "Distribution Engine" ||
+          changedByStr === "System" ||
+          actionStr === "assigned" ||
+          actionStr === "created";
+
+        const isNc =
+          actionStr === "not_connected" ||
+          (actionStr === "status_change" && toStatusStr === "not_connected");
+        if (isNc && !isEngineOrAssign) ncHistoryCount += 1;
+
+        if (isEngineOrAssign) continue;
+
+        let dispKey = "";
+        if (
+          actionStr === "converted" ||
+          actionStr === "re_converted" ||
+          (actionStr === "status_change" && toStatusStr === "converted")
+        ) {
+          dispKey = "converted";
+        } else if (
+          actionStr === "not_interested" ||
+          (actionStr === "status_change" && toStatusStr === "not_interested")
+        ) {
+          dispKey = "not_interested";
+        } else if (actionStr === "status_change" && toStatusStr === "in_discussion") {
+          dispKey = "in_discussion";
+        } else if (actionStr === "status_change" && toStatusStr === "call_again") {
+          dispKey = "call_again";
+        } else if (actionStr === "status_change" && toStatusStr === "invalid_number") {
+          dispKey = "invalid_number";
+        } else if (isNc) {
+          dispKey = "not_connected";
+        } else if (
+          Boolean(h.callOutcome) ||
+          h.callDurationSec !== undefined ||
+          h.ringingDurationSec !== undefined
+        ) {
+          dispKey = h.callOutcome === "picked_up" ? "in_discussion" : "not_connected";
+        }
+
+        if (!dispKey) continue;
+
+        const attemptNo = priorCallAttempts + 1;
+        priorCallAttempts += 1;
+
+        const ts = h.timestamp ? new Date(h.timestamp) : null;
+        if (ts && ts >= start && ts <= end) {
+          gAcc.dispositionChangesTotal += 1;
+          const bucket = gAcc.dispositionByAttempt[dispKey];
+          if (bucket) {
+            bucket.total += 1;
+            bumpAttempt(bucket, attemptNo);
+          }
+        }
+      }
+
+      if (l.status === "not_connected") {
+        gAcc.notConnectedTotal += 1;
+        const attempts = Math.max(
+          Number(l.returnedCount || 0),
+          ncHistoryCount,
+          1
+        );
+        bumpAttempt(gAcc.notConnectedByAttempt, attempts);
+      }
+    }
+
+    const godownReports = Array.from(godownReportMap.values())
+      .filter((g) => filterGodownIds.size === 0 || filterGodownIds.has(g.id))
+      .map((g) => ({
+      id: g.id,
+      name: g.name,
+      priority: g.priority,
+      isActive: g.isActive,
+      totalInGodown: g.totalInGodown,
+      newlyAdded: g.newlyAdded,
+      previouslyAdded: g.previouslyAdded,
+      todayStatusCounts: g.todayStatusCounts,
+      waitingCount: g.waitingCount,
+      cooldownHoldCount: g.cooldownHoldCount,
+      notConnectedTotal: g.notConnectedTotal,
+      notConnectedByAttempt: g.notConnectedByAttempt,
+      dispositionChangesTotal: g.dispositionChangesTotal,
+      dispositionByAttempt: Object.entries(DISP_LABELS).map(([key, label]) => ({
+        disposition: key,
+        label,
+        ...g.dispositionByAttempt[key],
+      })),
+    }));
+
+    const agentLeadAllocation = Array.from(agentAllocMap.values())
+      .filter(
+        (a) =>
+          (filterMemberIds.size === 0 || filterMemberIds.has(a.memberId)) &&
+          (a.gotTodayLeads > 0 || a.gotPreviousLeads > 0)
+      )
+      .sort(
+        (a, b) =>
+          b.gotTodayLeads +
+          b.gotPreviousLeads -
+          (a.gotTodayLeads + a.gotPreviousLeads)
+      );
+
     return NextResponse.json({
       range: {
         from: fromKey,
@@ -486,6 +847,13 @@ export async function GET(request: NextRequest) {
       dailySeries: Array.from(dailyMap.values()),
       members: memberRows,
       sources: sourceRows,
+      godowns: godownReports,
+      agentLeadAllocation,
+      allGodowns: orgGodowns.map((g) => ({
+        id: g._id.toString(),
+        name: g.name,
+        priority: g.priority || 1,
+      })),
       allMembers: members.map((m) => ({
         memberId: m._id.toString(),
         name: m.name,

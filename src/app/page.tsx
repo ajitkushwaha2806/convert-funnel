@@ -9,6 +9,7 @@ import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
 import { ConvertedModal } from "@/components/lead-table/components/converted-modal";
 import { NotInterestedModal } from "@/components/lead-table/components/not-interested-modal";
 import { StatusSolidIcon } from "@/components/lead-table/components/lead-table-cell-renderers";
+import { triggerLeadCall } from "@/lib/dial-lead";
 import type { Lead, LeadStatus } from "@/types/lead";
 import { STATUS_CONFIG } from "@/constants/lead.constants";
 import {
@@ -129,6 +130,8 @@ export default function MyLeadsDeskPage() {
   const [isClaiming, setIsClaiming] = useState(false);
   const [selectedLeadIndex, setSelectedLeadIndex] = useState(0);
   const [copiedPhone, setCopiedPhone] = useState(false);
+  const [callFeedback, setCallFeedback] = useState("");
+  const [isCallingMobile, setIsCallingMobile] = useState(false);
   const [isNewLeadFlash, setIsNewLeadFlash] = useState(false);
   const prevLeadIdRef = useRef<string | null>(null);
 
@@ -1008,13 +1011,39 @@ export default function MyLeadsDeskPage() {
               })()}
 
               {/* Full-width Call Now Button */}
-              <a
-                href={`tel:${currentLead.phone}`}
-                className="w-full inline-flex items-center justify-center h-11 gap-2 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
+              <button
+                type="button"
+                disabled={isCallingMobile}
+                onClick={async () => {
+                  if (!currentLead) return;
+                  setIsCallingMobile(true);
+                  setCallFeedback("");
+                  const res = await triggerLeadCall({
+                    leadId: currentLead.id,
+                    phone: currentLead.phone,
+                    restaurantName: currentLead.restaurantName || currentLead.name,
+                    organisationId: activeOrgId || currentLead.organisationId,
+                  });
+                  setIsCallingMobile(false);
+                  setCallFeedback(
+                    res.ok
+                      ? res.mode === "remote"
+                        ? "Sent call to your Leadio mobile app"
+                        : "Dialing..."
+                      : res.error || "Failed to dial"
+                  );
+                  setTimeout(() => setCallFeedback(""), 3500);
+                }}
+                className="w-full inline-flex items-center justify-center h-11 gap-2 rounded-sm bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
               >
                 <PhoneCall className="h-4 w-4" />
-                <span>Call Now</span>
-              </a>
+                <span>{isCallingMobile ? "Sending to Mobile..." : "Call Now"}</span>
+              </button>
+              {callFeedback && (
+                <p className="text-[11px] font-semibold text-emerald-700 text-center">
+                  {callFeedback}
+                </p>
+              )}
 
               {/* Disposition Actions (2x2 Grid) */}
               <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 grid grid-cols-2 gap-2">

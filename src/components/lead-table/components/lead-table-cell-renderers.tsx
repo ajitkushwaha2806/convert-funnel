@@ -764,6 +764,49 @@ export function LeadStatusCell({
   );
 }
 
+function formatCallDurationShort(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return m > 0 ? `${m}m ${rem}s` : `${rem}s`;
+}
+
+function getLatestCallMeta(lead: Lead): {
+  notConnectedReason?: string;
+  callDurationSec?: number;
+  ringingDurationSec?: number;
+} {
+  if (!Array.isArray(lead.history) || lead.history.length === 0) return {};
+  let notConnectedReason: string | undefined;
+  let callDurationSec: number | undefined;
+  let ringingDurationSec: number | undefined;
+
+  for (let i = lead.history.length - 1; i >= 0; i--) {
+    const h = lead.history[i];
+    if (!h) continue;
+    if (callDurationSec === undefined && typeof h.callDurationSec === "number" && h.callDurationSec > 0) {
+      callDurationSec = h.callDurationSec;
+    }
+    if (ringingDurationSec === undefined && typeof h.ringingDurationSec === "number" && h.ringingDurationSec > 0) {
+      ringingDurationSec = h.ringingDurationSec;
+    }
+    if (
+      !notConnectedReason &&
+      lead.status === "not_connected" &&
+      (h.action === "not_connected" || h.toStatus === "not_connected" || (h.callOutcome && h.callOutcome !== "picked_up" && h.callOutcome !== "answered"))
+    ) {
+      const candidate = (h.reason || h.notes || h.callOutcome || "").trim();
+      if (candidate && !isNonRemarkSystemText(candidate)) {
+        notConnectedReason = candidate.replace(/_/g, " ");
+      }
+    }
+    if (callDurationSec !== undefined && (lead.status !== "not_connected" || notConnectedReason)) {
+      break;
+    }
+  }
+  return { notConnectedReason, callDurationSec, ringingDurationSec };
+}
+
 export function LeadRemarkCell({
   lead,
   onLogTalk,
@@ -775,6 +818,13 @@ export function LeadRemarkCell({
   const reason = lead.notInterestedReason?.trim();
   const showReason = Boolean(
     reason && lead.status === "not_interested" && reason !== remark
+  );
+  const callMeta = getLatestCallMeta(lead);
+  const showNotConnectedReason = Boolean(
+    lead.status === "not_connected" && callMeta.notConnectedReason
+  );
+  const showConnectedDuration = Boolean(
+    callMeta.callDurationSec && callMeta.callDurationSec > 0
   );
 
   const [draft, setDraft] = useState(remark);
@@ -807,10 +857,31 @@ export function LeadRemarkCell({
       className="flex flex-col gap-1 min-w-[215px] max-w-[285px]"
       onClick={(e) => e.stopPropagation()}
     >
-      {showReason && (
-        <span className="inline-block w-fit text-[10px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-800/60 px-1.5 py-0.5 rounded truncate max-w-full">
-          {reason}
-        </span>
+      {(showReason || showNotConnectedReason || showConnectedDuration) && (
+        <div className="flex flex-wrap items-center gap-1">
+          {showReason && (
+            <span className="inline-block w-fit text-[10px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-800/60 px-1.5 py-0.5 rounded truncate max-w-full">
+              {reason}
+            </span>
+          )}
+          {showNotConnectedReason && (
+            <span className="inline-flex items-center gap-1 w-fit text-[10px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border border-purple-200/80 dark:border-purple-800/60 px-1.5 py-0.5 rounded truncate max-w-full">
+              <PhoneOff className="h-2.5 w-2.5 shrink-0" />
+              <span className="truncate">{callMeta.notConnectedReason}</span>
+              {callMeta.ringingDurationSec ? (
+                <span className="opacity-75 shrink-0">
+                  · Rang {formatCallDurationShort(callMeta.ringingDurationSec)}
+                </span>
+              ) : null}
+            </span>
+          )}
+          {showConnectedDuration && (
+            <span className="inline-flex items-center gap-1 w-fit text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 px-1.5 py-0.5 rounded shrink-0">
+              <PhoneCall className="h-2.5 w-2.5 shrink-0" />
+              <span>Connected · {formatCallDurationShort(callMeta.callDurationSec!)}</span>
+            </span>
+          )}
+        </div>
       )}
       <div className="relative rounded-md border border-slate-200/90 dark:border-zinc-700/80 bg-slate-50/70 dark:bg-zinc-900/70 hover:border-slate-300 dark:hover:border-zinc-600 focus-within:bg-white dark:focus-within:bg-zinc-900 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all shadow-2xs p-2 pr-8">
         <textarea

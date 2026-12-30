@@ -22,6 +22,7 @@ import { Lead, LeadHistoryItem, LeadStatus, ServiceType } from "@/types/lead";
 import { formatINR } from "@/helpers/currency.helper";
 import { formatDateTime, getDueDateStatus } from "@/helpers/date.helper";
 import { getWhatsAppUrl } from "@/helpers/lead.helper";
+import { triggerLeadCall } from "@/lib/dial-lead";
 import {
   SERVICES_CONFIG,
   SOURCE_LABELS,
@@ -885,13 +886,21 @@ export function LeadDetailSheet({
 
         {/* Sticky Bottom Action Bar */}
         <div className="sticky bottom-0 z-10 border-t border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3 flex items-center gap-2.5 shrink-0">
-          <a
-            href={`tel:${lead.phone.replace(/\s+/g, "")}`}
-            aria-label="Call"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-primary hover:bg-slate-50 transition-colors"
+          <button
+            type="button"
+            onClick={() => {
+              void triggerLeadCall({
+                leadId: lead.id,
+                phone: lead.phone,
+                restaurantName: lead.restaurantName || lead.name,
+                organisationId: lead.organisationId,
+              });
+            }}
+            aria-label="Call on mobile app"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-primary hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <Phone className="h-4 w-4" />
-          </a>
+          </button>
           <a
             href={getWhatsAppUrl(lead.phone)}
             target="_blank"

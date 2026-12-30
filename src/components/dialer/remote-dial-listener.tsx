@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  base64ToBlob,
+  base64ToBlobAsync,
   isNativeCapacitorDialer,
   placeNativeCall,
   requestNativeDialerPermissions,
@@ -25,6 +25,9 @@ export function RemoteDialListener() {
   const [pendingPrompt, setPendingPrompt] = useState<ActiveRemoteCmd | null>(null);
   const activeCmdRef = useRef<ActiveRemoteCmd | null>(null);
   const autoAcceptRef = useRef<boolean>(false);
+  const pendingPromptRef = useRef<ActiveRemoteCmd | null>(null);
+  const isPollingRef = useRef<boolean>(false);
+  pendingPromptRef.current = pendingPrompt;
 
   useEffect(() => {
     if (!isNativeCapacitorDialer()) return;
@@ -61,11 +64,25 @@ export function RemoteDialListener() {
       const cmd = activeCmdRef.current;
       if (!cmd || ev.leadId !== cmd.leadId) return;
       activeCmdRef.current = null;
+      setBanner("");
 
       try {
-        let recordingUrl: string | undefined;
+        // Report call outcome immediately so UI/lead state updates without waiting for audio upload
+        await fetch("/api/calls/commands", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: cmd.id,
+            status: "completed",
+            outcome: ev.outcome,
+            durationSec: ev.durationSec,
+            ringingDurationSec: ev.ringingDurationSec || 0,
+          }),
+        });
+
+        // Upload recording asynchronously off the JS base64 loop
         if (ev.recordingBase64) {
-          const blob = base64ToBlob(
+          const blob = await base64ToBlobAsync(
             ev.recordingBase64,
             ev.recordingMimeType || "audio/mp4"
           );
@@ -81,26 +98,21 @@ export function RemoteDialListener() {
           });
           if (upRes.ok) {
             const upData = await upRes.json();
-            recordingUrl = upData?.url;
+            if (upData?.url) {
+              await fetch("/api/calls/commands", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  id: cmd.id,
+                  status: "completed",
+                  recordingUrl: upData.url,
+                }),
+              });
+            }
           }
         }
-
-        await fetch("/api/calls/commands", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: cmd.id,
-            status: "completed",
-            outcome: ev.outcome,
-            durationSec: ev.durationSec,
-            ringingDurationSec: ev.ringingDurationSec || 0,
-            ...(recordingUrl ? { recordingUrl } : {}),
-          }),
-        });
       } catch (err) {
         console.error("Failed to report remote call result:", err);
-      } finally {
-        setBanner("");
       }
     }).then((fn) => {
       if (cancelled) fn();
@@ -108,7 +120,8 @@ export function RemoteDialListener() {
     });
 
     const interval = setInterval(async () => {
-      if (activeCmdRef.current || pendingPrompt) return;
+      if (activeCmdRef.current || pendingPromptRef.current || isPollingRef.current) return;
+      isPollingRef.current = true;
       try {
         const res = await fetch("/api/calls/commands?mode=listen", {
           cache: "no-store",
@@ -134,15 +147,17 @@ export function RemoteDialListener() {
         await placeNativeCall(cmd.phone, cmd.leadId);
       } catch {
         // Ignore transient network errors during background polling
+      } finally {
+        isPollingRef.current = false;
       }
-    }, 2500);
+    }, 3500);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
       unsub?.();
     };
-  }, [pendingPrompt]);
+  }, []);
 
   const handleAcceptCall = async () => {
     const cmd = pendingPrompt;
