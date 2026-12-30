@@ -30,6 +30,8 @@ export function useLeadTable(organisationId?: string) {
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>("all");
   const [assignedUserFilters, setAssignedUserFilters] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>("all");
+  const [duplicatesOnly, setDuplicatesOnly] = useState<boolean>(false);
+  const [godownFilter, setGodownFilter] = useState<string>("all");
   const [fetchTrigger, setFetchTrigger] = useState<number>(0);
 
   const [data, setData] = useState<Lead[]>([]);
@@ -94,6 +96,8 @@ export function useLeadTable(organisationId?: string) {
       queryParams.assignedUser = assignedUserFilters.join(",");
     }
     if (selectedDate) queryParams.selectedDate = selectedDate;
+    if (duplicatesOnly) queryParams.duplicates = "true";
+    if (godownFilter && godownFilter !== "all") queryParams.godownId = godownFilter;
 
     const queryString = new URLSearchParams(queryParams).toString();
 
@@ -141,6 +145,8 @@ export function useLeadTable(organisationId?: string) {
     assignmentFilter,
     assignedUserFilters,
     selectedDate,
+    duplicatesOnly,
+    godownFilter,
     fetchTrigger,
     organisationId,
   ]);
@@ -214,6 +220,8 @@ export function useLeadTable(organisationId?: string) {
     setAssignmentFilter("all");
     setAssignedUserFilters([]);
     setSelectedDate("all");
+    setDuplicatesOnly(false);
+    setGodownFilter("all");
     setSortBy(DEFAULT_SORT.sortBy);
     setSortOrder(DEFAULT_SORT.sortOrder);
     setPage(1);
@@ -227,9 +235,11 @@ export function useLeadTable(organisationId?: string) {
       sourceFilter !== "all" ||
       assignmentFilter !== "all" ||
       assignedUserFilters.length > 0 ||
-      selectedDate !== "all"
+      selectedDate !== "all" ||
+      duplicatesOnly ||
+      godownFilter !== "all"
     );
-  }, [searchInput, statusFilter, serviceFilters, sourceFilter, assignmentFilter, assignedUserFilters, selectedDate]);
+  }, [searchInput, statusFilter, serviceFilters, sourceFilter, assignmentFilter, assignedUserFilters, selectedDate, duplicatesOnly, godownFilter]);
 
   const allCurrentPageSelected = useMemo(() => {
     return (
@@ -384,6 +394,18 @@ export function useLeadTable(organisationId?: string) {
     setSelectedDate: (d: string) => {
       setIsLoading(true);
       setSelectedDate(d);
+      setPage(1);
+    },
+    duplicatesOnly,
+    setDuplicatesOnly: (v: boolean) => {
+      setIsLoading(true);
+      setDuplicatesOnly(v);
+      setPage(1);
+    },
+    godownFilter,
+    setGodownFilter: (g: string) => {
+      setIsLoading(true);
+      setGodownFilter(g);
       setPage(1);
     },
     hasActiveFilters,

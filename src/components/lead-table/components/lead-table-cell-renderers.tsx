@@ -153,6 +153,15 @@ export function LeadContactCell({
             </button>
           </HoverTooltip>
         )}
+        {(lead.duplicateCount || 0) > 1 && (
+          <HoverTooltip
+            label={`Duplicate phone number — ${lead.duplicateCount} leads in CRM`}
+          >
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-rose-50 text-rose-700 border border-rose-200/90 text-[10px] font-bold leading-none shrink-0">
+              Duplicate · {lead.duplicateCount}×
+            </span>
+          </HoverTooltip>
+        )}
       </div>
 
       {(showOwner || validCity) && (
@@ -1253,10 +1262,12 @@ export function LeadSourceCell({
   source,
   adSource,
   sourceAccount,
+  godownName,
 }: {
   source: LeadSource;
   adSource?: string;
   sourceAccount?: string;
+  godownName?: string;
 }) {
   const normalized = String(source || "whatsapp").toLowerCase();
   const label =
@@ -1280,6 +1291,15 @@ export function LeadSourceCell({
       >
         {label}
       </span>
+      {godownName && (
+        <span
+          title={`Godown: ${godownName}`}
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 text-[10px] font-semibold max-w-full truncate"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0" />
+          <span className="truncate">{godownName}</span>
+        </span>
+      )}
       {adSource && (
         <span
           title={adSource}

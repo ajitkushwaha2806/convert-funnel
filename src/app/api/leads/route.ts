@@ -71,6 +71,8 @@ export async function GET(request: NextRequest) {
     const assignment = (searchParams.get("assignment") || "all") as AssignmentFilter;
     const assignedUser = searchParams.get("assignedUser") || "all";
     const selectedDate = searchParams.get("selectedDate") || "today";
+    const onlyDuplicates = searchParams.get("duplicates") === "true";
+    const godownId = searchParams.get("godownId") || "all";
     const organisationId = searchParams.get("organisationId") || undefined;
 
     let assignedToFilter: { id?: string; email?: string } | undefined;
@@ -116,11 +118,23 @@ export async function GET(request: NextRequest) {
       assignment,
       assignedUser,
       selectedDate,
+      onlyDuplicates,
+      godownId: isMember ? "all" : godownId,
       assignedTo: assignedToFilter,
     });
 
-    if (isMember && Array.isArray(result.leads)) {
-      result.leads = result.leads.map((l) => ({ ...l, history: [] }));
+    if (isMember) {
+      if (Array.isArray(result.leads)) {
+        result.leads = result.leads.map((l) => ({
+          ...l,
+          history: [],
+          godownId: undefined,
+          godownName: undefined,
+        }));
+      }
+      if (result.summary) {
+        result.summary.godowns = undefined;
+      }
     }
 
     return NextResponse.json(result, { headers: corsHeaders });

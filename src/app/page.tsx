@@ -90,6 +90,16 @@ interface DeskStatusResponse {
   activeFreshCount: number;
   heldDiscussionCount: number;
   processedTodayCount: number;
+  todayDispositions?: {
+    totalCalls: number;
+    connected: number;
+    notConnected: number;
+    callAgain: number;
+    inDiscussion: number;
+    notInterested: number;
+    converted: number;
+    invalidNumber: number;
+  };
   nextFollowUpAt?: string | null;
   activeLeads: ActiveDeskLead[];
 }
@@ -624,10 +634,15 @@ export default function MyLeadsDeskPage() {
           <div className="rounded-sm border border-emerald-200/80 bg-emerald-50/50 dark:bg-zinc-900 dark:border-zinc-800 p-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[10.5px] sm:text-[11px] font-semibold text-slate-500 truncate">
-                Processed
+                Calls Done Today
               </div>
               <div className="text-lg sm:text-xl font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums leading-tight mt-0.5">
                 {statusData?.processedTodayCount ?? 0}
+                {statusData?.todayDispositions && (
+                  <span className="ml-1.5 text-[10.5px] font-semibold text-emerald-600/80">
+                    ({statusData.todayDispositions.connected} conn)
+                  </span>
+                )}
               </div>
             </div>
             <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-sm bg-emerald-100 text-emerald-600 shrink-0">
@@ -635,6 +650,52 @@ export default function MyLeadsDeskPage() {
             </span>
           </div>
         </div>
+
+        {/* Today's Disposition-wise Call Breakdown */}
+        {statusData?.todayDispositions && (
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            {[
+              {
+                label: "Not Connected",
+                val: statusData.todayDispositions.notConnected,
+                cls: "bg-purple-50/60 border-purple-200/70 text-purple-800",
+              },
+              {
+                label: "Call Again",
+                val: statusData.todayDispositions.callAgain,
+                cls: "bg-amber-50/60 border-amber-200/70 text-amber-800",
+              },
+              {
+                label: "In Discussion",
+                val: statusData.todayDispositions.inDiscussion,
+                cls: "bg-indigo-50/60 border-indigo-200/70 text-indigo-800",
+              },
+              {
+                label: "Not Interested",
+                val: statusData.todayDispositions.notInterested,
+                cls: "bg-rose-50/60 border-rose-200/70 text-rose-800",
+              },
+              {
+                label: "Converted",
+                val: statusData.todayDispositions.converted,
+                cls: "bg-emerald-50/60 border-emerald-200/70 text-emerald-800",
+              },
+              {
+                label: "Invalid",
+                val: statusData.todayDispositions.invalidNumber,
+                cls: "bg-slate-100/80 border-slate-200 text-slate-700",
+              },
+            ].map((d) => (
+              <div
+                key={d.label}
+                className={`rounded-sm border px-2.5 py-1.5 flex items-center justify-between gap-1.5 ${d.cls}`}
+              >
+                <span className="text-[10px] font-semibold truncate">{d.label}</span>
+                <span className="text-xs font-extrabold tabular-nums">{d.val}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Active Lead Workspace */}
         {isLoading ? (

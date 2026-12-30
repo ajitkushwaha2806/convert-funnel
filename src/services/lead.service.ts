@@ -143,17 +143,33 @@ export class LeadService {
       assignment = "all",
       assignedUser = "all",
       selectedDate = "today",
+      onlyDuplicates = false,
+      godownId = "all",
       assignedTo,
     } = params;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const baseConditions: any[] = [];
 
+    let orgSources: { _id: { toString(): string }; code?: string; godownId?: string }[] = [];
+    let orgGodowns: {
+      _id: { toString(): string };
+      name: string;
+      followUpRetentionMinutes?: number;
+    }[] = [];
+
     if (organisationId) {
-      await Promise.all([
+      const [, , fetchedSources, fetchedGodowns] = await Promise.all([
         LeadDistributionEngine.releaseExpiredCooldownLeads(organisationId),
         LeadDistributionEngine.releaseMissedFollowUps(organisationId),
+        LeadSourceModel.find({ organisationId }).select("_id code godownId").lean(),
+        LeadGodownModel.find({ organisationId })
+          .sort({ priority: 1, createdAt: 1 })
+          .select("_id name followUpRetentionMinutes")
+          .lean(),
       ]);
+      orgSources = fetchedSources;
+      orgGodowns = fetchedGodowns;
       baseConditions.push({ organisationId });
     }
 
@@ -310,6 +326,55 @@ export class LeadService {
     }
     if (dateCondition) baseConditions.push(dateCondition);
 
+    // 5b. Filter by duplicate phone numbers (last 10 digits)
+    if (onlyDuplicates && organisationId) {
+      const normalize10 = (p?: string) => {
+        const digits = String(p || "").replace(/\D/g, "");
+        return digits.length >= 7 ? digits.slice(-10) : "";
+      };
+      const allOrgPhones = await LeadModel.find({ organisationId })
+        .select("phone")
+        .lean();
+      const phonesByKey = new Map<string, string[]>();
+      for (const d of allOrgPhones) {
+        const key = normalize10(d.phone);
+        if (!key || !d.phone) continue;
+        const arr = phonesByKey.get(key);
+        if (arr) arr.push(d.phone);
+        else phonesByKey.set(key, [d.phone]);
+      }
+      const dupPhones: string[] = [];
+      for (const arr of phonesByKey.values()) {
+        if (arr.length > 1) dupPhones.push(...arr);
+      }
+      if (dupPhones.length > 0) {
+        baseConditions.push({ phone: { $in: dupPhones } });
+      } else {
+        baseConditions.push({ _id: { $in: [] } });
+      }
+    }
+
+    // 5c. Filter by Godown (matches leads whose source belongs to the selected Godown)
+    if (godownId && godownId !== "all" && organisationId) {
+      const gdSources = orgSources.filter((s) => s.godownId === godownId);
+      const gdSourceIds = gdSources.map((s) => s._id.toString());
+      const gdSourceCodes = gdSources
+        .map((s) => String(s.code || "").trim())
+        .filter(Boolean);
+      if (gdSourceIds.length > 0 || gdSourceCodes.length > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const gdOr: any[] = [];
+        if (gdSourceIds.length > 0) gdOr.push({ sourceId: { $in: gdSourceIds } });
+        if (gdSourceCodes.length > 0) {
+          gdOr.push({ sourceCode: { $in: gdSourceCodes } });
+          gdOr.push({ source: { $in: gdSourceCodes } });
+        }
+        baseConditions.push({ $or: gdOr });
+      } else {
+        baseConditions.push({ _id: { $in: [] } });
+      }
+    }
+
     // 2. Filter by status (applied to table rows, excluded from summary status breakdown)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const conditions: any[] =
@@ -347,42 +412,73 @@ export class LeadService {
 
     const leads = docs.map((d) => this.mapDocument(d));
 
-    // Attach followUpReassignAt for in_discussion leads whose Godown has due follow-up expiry
-    if (
-      organisationId &&
-      leads.some((l) => l.status === "in_discussion" && l.paymentDueDate)
-    ) {
-      const [orgSources, orgGodowns] = await Promise.all([
-        LeadSourceModel.find({ organisationId }).select("_id code godownId").lean(),
-        LeadGodownModel.find({ organisationId })
-          .select("_id followUpRetentionMinutes")
-          .lean(),
-      ]);
-      const retByGd = new Map(
-        orgGodowns.map((g) => [
-          g._id.toString(),
-          typeof g.followUpRetentionMinutes === "number"
-            ? Math.max(0, g.followUpRetentionMinutes)
-            : 0,
-        ])
+    // Flag duplicate phone numbers (last 10 digits) across current & future leads in the org
+    if (organisationId && leads.length > 0) {
+      const normalizePhone10 = (p?: string) => {
+        const digits = String(p || "").replace(/\D/g, "");
+        return digits.length >= 7 ? digits.slice(-10) : "";
+      };
+      const uniqueKeys = Array.from(
+        new Set(leads.map((l) => normalizePhone10(l.phone)).filter(Boolean))
       );
-      const retBySrcId = new Map<string, number>();
-      const retBySrcCode = new Map<string, number>();
+      if (uniqueKeys.length > 0) {
+        const suffixRegexes = uniqueKeys.map((k) => ({
+          phone: { $regex: `${k.split("").join("\\D*")}\\D*$` },
+        }));
+        const matchingPhones = await LeadModel.find({
+          organisationId,
+          $or: suffixRegexes,
+        })
+          .select("phone")
+          .lean();
+        const phoneCounts = new Map<string, number>();
+        for (const doc of matchingPhones) {
+          const key = normalizePhone10(doc.phone);
+          if (key) phoneCounts.set(key, (phoneCounts.get(key) || 0) + 1);
+        }
+        for (const l of leads) {
+          const key = normalizePhone10(l.phone);
+          const cnt = key ? phoneCounts.get(key) || 0 : 0;
+          if (cnt > 1) {
+            l.duplicateCount = cnt;
+          }
+        }
+      }
+    }
+
+    // Attach Godown info & followUpReassignAt using orgSources / orgGodowns
+    if (organisationId && orgGodowns.length > 0) {
+      const godownById = new Map(
+        orgGodowns.map((g) => [g._id.toString(), g])
+      );
+      const gdBySrcId = new Map<string, { id: string; name: string; retMin: number }>();
+      const gdBySrcCode = new Map<string, { id: string; name: string; retMin: number }>();
       for (const s of orgSources) {
-        const rMin = s.godownId ? retByGd.get(s.godownId) || 0 : 0;
-        retBySrcId.set(s._id.toString(), rMin);
-        if (s.code) retBySrcCode.set(s.code.toLowerCase(), rMin);
+        const gd = s.godownId ? godownById.get(s.godownId) : undefined;
+        if (!gd) continue;
+        const info = {
+          id: gd._id.toString(),
+          name: gd.name,
+          retMin:
+            typeof gd.followUpRetentionMinutes === "number"
+              ? Math.max(0, gd.followUpRetentionMinutes)
+              : 0,
+        };
+        gdBySrcId.set(s._id.toString(), info);
+        if (s.code) gdBySrcCode.set(s.code.toLowerCase(), info);
       }
       for (const l of leads) {
-        if (l.status !== "in_discussion" || !l.paymentDueDate) continue;
-        const rMin =
-          (l.sourceId ? retBySrcId.get(l.sourceId) : undefined) ??
-          retBySrcCode.get(String(l.sourceCode || l.source || "").toLowerCase()) ??
-          0;
-        if (rMin > 0) {
-          l.followUpReassignAt = new Date(
-            new Date(l.paymentDueDate).getTime() + rMin * 60 * 1000
-          ).toISOString();
+        const info =
+          (l.sourceId ? gdBySrcId.get(l.sourceId) : undefined) ??
+          gdBySrcCode.get(String(l.sourceCode || l.source || "").toLowerCase());
+        if (info) {
+          l.godownId = info.id;
+          l.godownName = info.name;
+          if (l.status === "in_discussion" && l.paymentDueDate && info.retMin > 0) {
+            l.followUpReassignAt = new Date(
+              new Date(l.paymentDueDate).getTime() + info.retMin * 60 * 1000
+            ).toISOString();
+          }
         }
       }
     }
@@ -444,6 +540,10 @@ export class LeadService {
         totalPending,
         statusCounts,
         availableDates,
+        godowns: orgGodowns.map((g) => ({
+          id: g._id.toString(),
+          name: g.name,
+        })),
         challenge: calculateChallengeProgress(allDocs),
       },
     };

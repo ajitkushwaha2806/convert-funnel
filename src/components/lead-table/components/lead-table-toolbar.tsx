@@ -34,6 +34,8 @@ import { AssignmentFilter, LeadSource, ServiceType } from "@/types/lead";
 import {
   Check,
   ChevronDown,
+  Copy,
+  Database,
   Download,
   FileCode,
   FileSpreadsheet,
@@ -281,6 +283,11 @@ export function LeadTableSearchAndService({
   assignableMembers = [],
   assignedUserFilters = [],
   onAssignedUsersChange,
+  duplicatesOnly = false,
+  onDuplicatesChange,
+  godowns = [],
+  godownFilter = "all",
+  onGodownChange,
   hasActiveFilters,
   onResetFilters,
 }: {
@@ -295,6 +302,11 @@ export function LeadTableSearchAndService({
   assignableMembers?: AssignableMember[];
   assignedUserFilters?: string[];
   onAssignedUsersChange?: (emails: string[]) => void;
+  duplicatesOnly?: boolean;
+  onDuplicatesChange?: (val: boolean) => void;
+  godowns?: { id: string; name: string }[];
+  godownFilter?: string;
+  onGodownChange?: (val: string) => void;
   hasActiveFilters: boolean;
   onResetFilters: () => void;
 }) {
@@ -794,6 +806,94 @@ export function LeadTableSearchAndService({
             </div>
           </PopoverContent>
         </Popover>
+      )}
+
+      {/* Godown Filter (Admin only, icon button matching toolbar filters) */}
+      {onGodownChange && godowns.length > 0 && (
+        <DropdownMenu>
+          <HoverTooltip
+            label={
+              godownFilter === "all"
+                ? "Filter by Godown"
+                : `Godown: ${godowns.find((g) => g.id === godownFilter)?.name || "Selected"}`
+            }
+          >
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Filter by Godown"
+                className={`relative h-8 w-8 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 ${
+                  godownFilter === "all"
+                    ? "border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
+                    : "bg-indigo-50 text-indigo-700 border-indigo-300 border"
+                }`}
+              >
+                <Database className="h-3.5 w-3.5" />
+                {godownFilter !== "all" && (
+                  <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-indigo-600 ring-2 ring-white dark:ring-zinc-900" />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+          </HoverTooltip>
+          <DropdownMenuContent align="start" className="w-60 p-1">
+            <DropdownMenuLabel className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-2 py-1">
+              Filter by Godown
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => onGodownChange("all")}
+              className={`flex items-center justify-between text-xs rounded-sm cursor-pointer ${
+                godownFilter === "all" ? "bg-primary/10 text-primary font-semibold" : ""
+              }`}
+            >
+              <span>All Godowns</span>
+              {godownFilter === "all" && <Check className="h-3.5 w-3.5 text-primary stroke-[2.5]" />}
+            </DropdownMenuItem>
+            {godowns.map((g) => (
+              <DropdownMenuItem
+                key={g.id}
+                onClick={() => onGodownChange(g.id)}
+                className={`flex items-center justify-between text-xs rounded-sm cursor-pointer ${
+                  godownFilter === g.id ? "bg-indigo-50 text-indigo-700 font-semibold" : ""
+                }`}
+              >
+                <span className="truncate pr-2">{g.name}</span>
+                {godownFilter === g.id && <Check className="h-3.5 w-3.5 text-indigo-600 stroke-[2.5] shrink-0" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+
+      {/* Duplicate Leads Filter */}
+      {onDuplicatesChange && (
+        <HoverTooltip
+          label={
+            duplicatesOnly
+              ? "Showing duplicate phone leads only (click to show all)"
+              : "Filter duplicate phone leads"
+          }
+        >
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Filter duplicate phone leads"
+            onClick={() => onDuplicatesChange(!duplicatesOnly)}
+            className={`relative h-8 w-8 rounded-md transition-all cursor-pointer shadow-2xs shrink-0 ${
+              duplicatesOnly
+                ? "bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100/70"
+                : "border-slate-200/90 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
+            }`}
+          >
+            <Copy className="h-3.5 w-3.5" />
+            {duplicatesOnly && (
+              <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white dark:ring-zinc-900" />
+            )}
+          </Button>
+        </HoverTooltip>
       )}
 
       {/* Reset Filters button */}

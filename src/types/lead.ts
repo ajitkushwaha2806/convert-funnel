@@ -102,6 +102,9 @@ export interface Lead {
   pendingAmount: number;
   paymentDueDate?: string; // Date on which we need to message for payment
   followUpReassignAt?: string;
+  duplicateCount?: number;
+  godownId?: string;
+  godownName?: string;
   paymentStatus: PaymentStatus;
   workDone?: boolean;
   workDoneAt?: string;
@@ -215,6 +218,8 @@ export interface LeadQueryParams {
   assignedUser?: string;
   selectedDate?: string; // "all", "today", or "YYYY-MM-DD"
   assignedTo?: { id?: string; email?: string };
+  onlyDuplicates?: boolean;
+  godownId?: string;
 }
 
 export interface PaginationMeta {
@@ -259,6 +264,7 @@ export interface LeadSummaryMeta {
   totalPending: number;
   statusCounts: Record<LeadStatus, number>;
   availableDates?: string[];
+  godowns?: { id: string; name: string }[];
   challenge?: SalesChallengeData;
 }
 

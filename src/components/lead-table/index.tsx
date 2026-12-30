@@ -86,6 +86,10 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
     setAssignedUserFilters,
     selectedDate,
     setSelectedDate,
+    duplicatesOnly,
+    setDuplicatesOnly,
+    godownFilter,
+    setGodownFilter,
     hasActiveFilters,
     resetFilters,
     setPage,
@@ -833,6 +837,11 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
           onAssignmentChange={isAdmin ? setAssignmentFilter : undefined}
           assignableMembers={assignableMembers}
           assignedUserFilters={assignedUserFilters}
+          duplicatesOnly={duplicatesOnly}
+          onDuplicatesChange={setDuplicatesOnly}
+          godowns={isAdmin ? summary?.godowns || [] : []}
+          godownFilter={godownFilter}
+          onGodownChange={isAdmin ? setGodownFilter : undefined}
           onAssignedUsersChange={isAdmin ? setAssignedUserFilters : undefined}
           hasActiveFilters={hasActiveFilters}
           onResetFilters={resetFilters}
@@ -1251,6 +1260,7 @@ export function LeadTable({ onLeadAction, refreshTrigger, onSummaryChange, onAdd
                                   source={lead.source}
                                   adSource={lead.adSource}
                                   sourceAccount={lead.sourceAccount}
+                                  godownName={isAdmin ? lead.godownName : undefined}
                                 />
                               </TableCell>
                             );
