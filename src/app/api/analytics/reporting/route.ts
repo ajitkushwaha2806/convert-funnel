@@ -4,20 +4,29 @@ import { requireDistributionAdmin } from "@/lib/lead-distribution-auth";
 import { LeadModel } from "@/models/Lead.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 
+function toISTDateKey(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
 function parseDateBounds(fromParam: string | null, toParam: string | null) {
-  const now = new Date();
-  const end = toParam ? new Date(toParam) : new Date(now);
-  if (Number.isNaN(end.getTime())) end.setTime(now.getTime());
-  end.setHours(23, 59, 59, 999);
-
-  const start = fromParam ? new Date(fromParam) : new Date(end);
-  if (!fromParam || Number.isNaN(start.getTime())) {
-    start.setTime(end.getTime());
-    start.setDate(start.getDate() - 6);
+  const nowKey = toISTDateKey(new Date());
+  const toKey =
+    toParam && /^\d{4}-\d{2}-\d{2}$/.test(toParam) ? toParam : nowKey;
+  let fromKey =
+    fromParam && /^\d{4}-\d{2}-\d{2}$/.test(fromParam) ? fromParam : "";
+  if (!fromKey) {
+    const d = new Date(`${toKey}T00:00:00.000+05:30`);
+    d.setDate(d.getDate() - 6);
+    fromKey = toISTDateKey(d);
   }
-  start.setHours(0, 0, 0, 0);
-
-  return { start, end };
+  const start = new Date(`${fromKey}T00:00:00.000+05:30`);
+  const end = new Date(`${toKey}T23:59:59.999+05:30`);
+  return { start, end, fromKey, toKey };
 }
 
 function getInitials(name: string): string {
@@ -46,7 +55,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
-    const { start, end } = parseDateBounds(
+    const { start, end, fromKey, toKey } = parseDateBounds(
       searchParams.get("from"),
       searchParams.get("to")
     );
@@ -87,6 +96,12 @@ export async function GET(request: NextRequest) {
         $or: [
           {
             "history.timestamp": {
+              $gte: start,
+              $lte: end,
+            },
+          },
+          {
+            "history.timestamp": {
               $gte: start.toISOString(),
               $lte: end.toISOString(),
             },
@@ -94,7 +109,8 @@ export async function GET(request: NextRequest) {
           { assignedAt: { $gte: start, $lte: end } },
           { createdAt: { $gte: start, $lte: end } },
         ],
-      })
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any)
         .select(
           "source sourceCode status dealAmount receivedAmount assignedTo assignedAt history createdAt"
         )
@@ -103,11 +119,13 @@ export async function GET(request: NextRequest) {
 
     const memberById = new Map<string, { id: string; name: string; email: string }>();
     const memberByEmail = new Map<string, string>();
+    const memberByName = new Map<string, string>();
 
     for (const m of members) {
       const mId = m._id.toString();
       memberById.set(mId, { id: mId, name: m.name, email: m.email });
       if (m.email) memberByEmail.set(m.email.toLowerCase(), mId);
+      if (m.name) memberByName.set(m.name.trim().toLowerCase(), mId);
     }
 
     interface MemberAcc {
@@ -120,7 +138,10 @@ export async function GET(request: NextRequest) {
       totalCalls: number;
       pickedUpCalls: number;
       notConnectedCalls: number;
+      callAgainCount: number;
       inDiscussionCount: number;
+      notInterestedCount: number;
+      invalidNumberCount: number;
       conversionsCount: number;
       totalDealAmount: number;
       totalCollectedAmount: number;
@@ -141,7 +162,10 @@ export async function GET(request: NextRequest) {
         totalCalls: 0,
         pickedUpCalls: 0,
         notConnectedCalls: 0,
+        callAgainCount: 0,
         inDiscussionCount: 0,
+        notInterestedCount: 0,
+        invalidNumberCount: 0,
         conversionsCount: 0,
         totalDealAmount: 0,
         totalCollectedAmount: 0,
@@ -179,19 +203,21 @@ export async function GET(request: NextRequest) {
       return acc;
     };
 
-    // Build daily buckets
+    // Build daily buckets in IST
     const dailyMap = new Map<
       string,
       { date: string; label: string; calls: number; connected: number; conversions: number }
     >();
-    const cursorDate = new Date(start);
-    while (cursorDate <= end) {
-      const iso = cursorDate.toISOString().slice(0, 10);
+    const cursorDate = new Date(`${fromKey}T12:00:00.000+05:30`);
+    const endCursor = new Date(`${toKey}T12:00:00.000+05:30`);
+    while (cursorDate <= endCursor) {
+      const iso = toISTDateKey(cursorDate);
       dailyMap.set(iso, {
         date: iso,
         label: cursorDate.toLocaleDateString("en-IN", {
           day: "2-digit",
           month: "short",
+          timeZone: "Asia/Kolkata",
         }),
         calls: 0,
         connected: 0,
@@ -203,6 +229,10 @@ export async function GET(request: NextRequest) {
     let totalCalls = 0;
     let pickedUpCalls = 0;
     let notConnectedCalls = 0;
+    let totalCallAgain = 0;
+    let totalInDiscussion = 0;
+    let totalNotInterested = 0;
+    let totalInvalidNumber = 0;
     let totalConversions = 0;
     let totalDealValue = 0;
     let totalCollected = 0;
@@ -246,41 +276,79 @@ export async function GET(request: NextRequest) {
         const ts = h.timestamp ? new Date(h.timestamp) : null;
         if (!ts || ts < start || ts > end) continue;
 
+        const changedByStr = String(h.changedBy || "").trim();
+        if (
+          changedByStr === "Distribution Engine" ||
+          changedByStr === "System" ||
+          h.action === "assigned" ||
+          h.action === "created"
+        ) {
+          continue;
+        }
+
         // Resolve actor memberId
         let actorId = h.changedById ? String(h.changedById) : "";
         if (!memberStats.has(actorId) && h.changedByEmail) {
           actorId = memberByEmail.get(String(h.changedByEmail).toLowerCase()) || "";
         }
-        if (!memberStats.has(actorId) && lead.assignedTo?.id) {
+        if (!memberStats.has(actorId) && changedByStr) {
+          actorId = memberByName.get(changedByStr.toLowerCase()) || "";
+        }
+        if (
+          !memberStats.has(actorId) &&
+          !h.changedById &&
+          !h.changedByEmail &&
+          !changedByStr &&
+          lead.assignedTo?.id
+        ) {
           actorId = String(lead.assignedTo.id);
         }
 
         if (filterMemberIds.size > 0 && !filterMemberIds.has(actorId)) continue;
 
         const mAcc = actorId ? memberStats.get(actorId) : undefined;
-        const dayKey = ts.toISOString().slice(0, 10);
+        const dayKey = toISTDateKey(ts);
         const dayBucket = dailyMap.get(dayKey);
 
+        const actionStr = String(h.action || "");
+        const toStatusStr = String(h.toStatus || "");
+
+        const isConvertedEvent =
+          actionStr === "converted" ||
+          actionStr === "re_converted" ||
+          (actionStr === "status_change" && toStatusStr === "converted");
+        const isNotInterestedEvent =
+          actionStr === "not_interested" ||
+          (actionStr === "status_change" && toStatusStr === "not_interested");
+        const isInDiscussionEvent =
+          actionStr === "status_change" && toStatusStr === "in_discussion";
+        const isCallAgainEvent =
+          actionStr === "status_change" && toStatusStr === "call_again";
+        const isInvalidNumberEvent =
+          actionStr === "status_change" && toStatusStr === "invalid_number";
+        const isNotConnectedEvent =
+          actionStr === "not_connected" ||
+          (actionStr === "status_change" && toStatusStr === "not_connected");
+
         const isCallEvent =
+          isConvertedEvent ||
+          isNotInterestedEvent ||
+          isInDiscussionEvent ||
+          isCallAgainEvent ||
+          isInvalidNumberEvent ||
+          isNotConnectedEvent ||
           Boolean(h.callOutcome) ||
           h.callDurationSec !== undefined ||
-          h.ringingDurationSec !== undefined ||
-          (h.action === "status_change" &&
-            ["not_connected", "in_discussion", "not_interested"].includes(
-              String(h.toStatus || "")
-            ));
+          h.ringingDurationSec !== undefined;
 
         const isConnected =
-          h.callOutcome === "picked_up" ||
-          h.toStatus === "in_discussion" ||
-          h.action === "converted" ||
-          h.action === "re_converted";
+          isConvertedEvent ||
+          isNotInterestedEvent ||
+          isInDiscussionEvent ||
+          isCallAgainEvent ||
+          h.callOutcome === "picked_up";
 
-        const isNotConnected =
-          h.toStatus === "not_connected" ||
-          (h.callOutcome && h.callOutcome !== "picked_up");
-
-        if (isCallEvent || h.action === "converted" || h.action === "re_converted") {
+        if (isCallEvent) {
           totalCalls += 1;
           sAcc.callsMade += 1;
           if (dayBucket) dayBucket.calls += 1;
@@ -291,9 +359,23 @@ export async function GET(request: NextRequest) {
             sAcc.connectedCount += 1;
             if (dayBucket) dayBucket.connected += 1;
             if (mAcc) mAcc.pickedUpCalls += 1;
+          } else if (isInvalidNumberEvent) {
+            totalInvalidNumber += 1;
+            if (mAcc) mAcc.invalidNumberCount += 1;
           } else {
             notConnectedCalls += 1;
             if (mAcc) mAcc.notConnectedCalls += 1;
+          }
+
+          if (isInDiscussionEvent) {
+            totalInDiscussion += 1;
+            if (mAcc) mAcc.inDiscussionCount += 1;
+          } else if (isCallAgainEvent) {
+            totalCallAgain += 1;
+            if (mAcc) mAcc.callAgainCount += 1;
+          } else if (isNotInterestedEvent) {
+            totalNotInterested += 1;
+            if (mAcc) mAcc.notInterestedCount += 1;
           }
 
           if (h.callDurationSec && Number(h.callDurationSec) > 0) {
@@ -307,11 +389,7 @@ export async function GET(request: NextRequest) {
           }
         }
 
-        if (h.toStatus === "in_discussion" && mAcc) {
-          mAcc.inDiscussionCount += 1;
-        }
-
-        if (h.action === "converted" || h.action === "re_converted") {
+        if (isConvertedEvent) {
           const dealAmt = Number(h.dealAmount || lead.dealAmount || 0);
           const recAmt = Number(h.receivedAmount || lead.receivedAmount || 0);
           totalConversions += 1;
@@ -375,8 +453,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       range: {
-        from: start.toISOString().slice(0, 10),
-        to: end.toISOString().slice(0, 10),
+        from: fromKey,
+        to: toKey,
       },
       summary: {
         totalCalls,
@@ -393,6 +471,14 @@ export async function GET(request: NextRequest) {
           globalTalkSamples > 0
             ? Math.round(globalTalkSec / globalTalkSamples)
             : 0,
+        dispositionCounts: {
+          notConnected: notConnectedCalls,
+          callAgain: totalCallAgain,
+          inDiscussion: totalInDiscussion,
+          notInterested: totalNotInterested,
+          converted: totalConversions,
+          invalidNumber: totalInvalidNumber,
+        },
       },
       topCaller: topCaller && topCaller.totalCalls > 0 ? topCaller : null,
       topConverter:

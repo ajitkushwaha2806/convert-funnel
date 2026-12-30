@@ -47,7 +47,10 @@ interface MemberReportRow {
   totalCalls: number;
   pickedUpCalls: number;
   notConnectedCalls: number;
+  callAgainCount?: number;
   inDiscussionCount: number;
+  notInterestedCount?: number;
+  invalidNumberCount?: number;
   conversionsCount: number;
   totalDealAmount: number;
   totalCollectedAmount: number;
@@ -86,6 +89,14 @@ interface ReportingResponse {
     totalDealValue: number;
     totalCollected: number;
     avgCallDurationSec: number;
+    dispositionCounts?: {
+      notConnected: number;
+      callAgain: number;
+      inDiscussion: number;
+      notInterested: number;
+      converted: number;
+      invalidNumber: number;
+    };
   };
   topCaller: MemberReportRow | null;
   topConverter: MemberReportRow | null;
@@ -731,6 +742,71 @@ export default function AdminReportingPage() {
               </div>
             </div>
 
+            {/* Disposition-wise Call Distribution */}
+            {report?.summary?.dispositionCounts && (
+              <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 space-y-2.5 shadow-2xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                    Disposition-wise Call Distribution
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                    Total Calls Done: <strong className="text-slate-900 dark:text-zinc-100">{report.summary.totalCalls}</strong>
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  {[
+                    {
+                      label: "Not Connected",
+                      val: report.summary.dispositionCounts.notConnected,
+                      cls: "bg-purple-50/70 border-purple-200/80 text-purple-800",
+                    },
+                    {
+                      label: "Call Again",
+                      val: report.summary.dispositionCounts.callAgain,
+                      cls: "bg-amber-50/70 border-amber-200/80 text-amber-800",
+                    },
+                    {
+                      label: "In Discussion",
+                      val: report.summary.dispositionCounts.inDiscussion,
+                      cls: "bg-indigo-50/70 border-indigo-200/80 text-indigo-800",
+                    },
+                    {
+                      label: "Not Interested",
+                      val: report.summary.dispositionCounts.notInterested,
+                      cls: "bg-rose-50/70 border-rose-200/80 text-rose-800",
+                    },
+                    {
+                      label: "Converted",
+                      val: report.summary.dispositionCounts.converted,
+                      cls: "bg-emerald-50/70 border-emerald-200/80 text-emerald-800",
+                    },
+                    {
+                      label: "Invalid",
+                      val: report.summary.dispositionCounts.invalidNumber,
+                      cls: "bg-slate-100/80 border-slate-200 text-slate-700",
+                    },
+                  ].map((d) => {
+                    const pct =
+                      report.summary.totalCalls > 0
+                        ? Math.round((d.val / report.summary.totalCalls) * 100)
+                        : 0;
+                    return (
+                      <div
+                        key={d.label}
+                        className={`rounded-sm border px-2.5 py-2 flex items-center justify-between gap-2 ${d.cls}`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[10.5px] font-semibold truncate">{d.label}</div>
+                          <div className="text-[10px] opacity-75 tabular-nums">{pct}%</div>
+                        </div>
+                        <span className="text-sm font-extrabold tabular-nums">{d.val}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Member-wise Report Table */}
             <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
               <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-primary/[0.04] flex items-center justify-between">
@@ -750,9 +826,12 @@ export default function AdminReportingPage() {
                       <TableHead>Calls Done</TableHead>
                       <TableHead>Connected</TableHead>
                       <TableHead>Not Connected</TableHead>
+                      <TableHead>Call Again</TableHead>
+                      <TableHead>In Discussion</TableHead>
+                      <TableHead>Not Interested</TableHead>
+                      <TableHead>Converted</TableHead>
+                      <TableHead>Invalid</TableHead>
                       <TableHead>Connect %</TableHead>
-                      <TableHead>Conversions</TableHead>
-                      <TableHead>Conv %</TableHead>
                       <TableHead>Deal Value</TableHead>
                       <TableHead>Avg Talk</TableHead>
                     </TableRow>
@@ -794,16 +873,25 @@ export default function AdminReportingPage() {
                         <TableCell className="py-2 align-middle text-xs font-semibold text-slate-500 tabular-nums">
                           {m.notConnectedCalls}
                         </TableCell>
-                        <TableCell className="py-2 align-middle text-xs font-semibold tabular-nums">
-                          {m.connectRatePct}%
+                        <TableCell className="py-2 align-middle text-xs font-semibold text-amber-700 tabular-nums">
+                          {m.callAgainCount ?? 0}
+                        </TableCell>
+                        <TableCell className="py-2 align-middle text-xs font-semibold text-indigo-700 tabular-nums">
+                          {m.inDiscussionCount}
+                        </TableCell>
+                        <TableCell className="py-2 align-middle text-xs font-semibold text-rose-600 tabular-nums">
+                          {m.notInterestedCount ?? 0}
                         </TableCell>
                         <TableCell className="py-2 align-middle">
                           <span className="px-2 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold tabular-nums">
                             {m.conversionsCount}
                           </span>
                         </TableCell>
+                        <TableCell className="py-2 align-middle text-xs font-semibold text-slate-400 tabular-nums">
+                          {m.invalidNumberCount ?? 0}
+                        </TableCell>
                         <TableCell className="py-2 align-middle text-xs font-semibold tabular-nums">
-                          {m.conversionRatePct}%
+                          {m.connectRatePct}%
                         </TableCell>
                         <TableCell className="py-2 align-middle text-xs font-bold text-slate-900 dark:text-zinc-100 tabular-nums">
                           {formatINR(m.totalDealAmount)}

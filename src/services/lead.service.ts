@@ -279,30 +279,33 @@ export class LeadService {
       };
     };
 
+    const toISTKey = (d: Date) =>
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(d);
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let dateCondition: any = null;
     if (selectedDate && selectedDate !== "all" && !(isSearching && selectedDate === "today")) {
       if (selectedDate === "today") {
-        const now = new Date();
-        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-        const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+        const todayKey = toISTKey(new Date());
+        const startOfToday = new Date(`${todayKey}T00:00:00.000+05:30`);
+        const endOfToday = new Date(`${todayKey}T23:59:59.999+05:30`);
         dateCondition = buildDateCondition(startOfToday, endOfToday);
       } else if (selectedDate.includes("..")) {
         const [startStr, endStr] = selectedDate.split("..");
-        const [sy, sm, sd] = (startStr || "").split("-").map(Number);
-        const [ey, em, ed] = (endStr || "").split("-").map(Number);
-        if (!isNaN(sy) && !isNaN(sm) && !isNaN(sd) && !isNaN(ey) && !isNaN(em) && !isNaN(ed)) {
-          const start = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
-          const end = new Date(ey, em - 1, ed, 23, 59, 59, 999);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(startStr || "") && /^\d{4}-\d{2}-\d{2}$/.test(endStr || "")) {
+          const start = new Date(`${startStr}T00:00:00.000+05:30`);
+          const end = new Date(`${endStr}T23:59:59.999+05:30`);
           dateCondition = buildDateCondition(start, end);
         }
-      } else {
-        const [year, month, day] = selectedDate.split("-").map(Number);
-        if (!isNaN(year) && !isNaN(month) && !isNaN(day)) {
-          const start = new Date(year, month - 1, day, 0, 0, 0, 0);
-          const end = new Date(year, month - 1, day, 23, 59, 59, 999);
-          dateCondition = buildDateCondition(start, end);
-        }
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
+        const start = new Date(`${selectedDate}T00:00:00.000+05:30`);
+        const end = new Date(`${selectedDate}T23:59:59.999+05:30`);
+        dateCondition = buildDateCondition(start, end);
       }
     }
     if (dateCondition) baseConditions.push(dateCondition);
@@ -405,13 +408,7 @@ export class LeadService {
     };
     const dateSet = new Set<string>();
 
-    const toDateStr = (date: Date): string => {
-      const d = new Date(date);
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
-    };
+    const toDateStr = (date: Date): string => toISTKey(new Date(date));
 
     for (const doc of allDocs) {
       totalPipelineValue += doc.dealAmount || 0;

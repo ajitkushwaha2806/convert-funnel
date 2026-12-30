@@ -20,9 +20,14 @@ export async function GET(request: NextRequest) {
     }
 
     const memberId = ctx.member._id.toString();
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
     const now = new Date();
+    const istTodayKey = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+    const startOfDay = new Date(`${istTodayKey}T00:00:00.000+05:30`);
 
     const config = await EmployeeDistributionConfigModel.findOne({
       organisationId,
@@ -47,8 +52,9 @@ export async function GET(request: NextRequest) {
         LeadModel.countDocuments({
           organisationId,
           "history.changedById": memberId,
-          "history.timestamp": { $gte: startOfDay.toISOString() },
-        }),
+          "history.timestamp": { $gte: startOfDay },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } as any),
         LeadTeamModel.find({
           organisationId,
           isActive: true,
