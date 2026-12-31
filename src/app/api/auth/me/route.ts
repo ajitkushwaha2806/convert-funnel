@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getSessionFromCookies } from "@/lib/auth-session";
+import { isSessionFamilyActive } from "@/lib/auth-refresh";
+import { clearSessionCookie, getSessionFromCookies } from "@/lib/auth-session";
 import { connectDB } from "@/lib/db";
 import { UserModel } from "@/models/User.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
@@ -8,6 +9,12 @@ export async function GET() {
   const session = await getSessionFromCookies();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const isActive = await isSessionFamilyActive(session.userId, session.sid);
+  if (!isActive) {
+    await clearSessionCookie();
+    return NextResponse.json({ error: "Session revoked" }, { status: 401 });
   }
 
   let avatar = "";

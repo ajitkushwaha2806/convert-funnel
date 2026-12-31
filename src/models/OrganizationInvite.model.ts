@@ -3,7 +3,7 @@ import mongoose, { Schema, Document, Model } from "mongoose";
 export interface IOrganizationInviteDocument extends Document {
   organisationId: string;
   email: string;
-  role: "Admin" | "Member";
+  role: string;
   token: string;
   status: "Pending" | "Accepted" | "Revoked";
   invitedByName: string;
@@ -16,7 +16,7 @@ const OrganizationInviteSchema = new Schema<IOrganizationInviteDocument>(
   {
     organisationId: { type: String, required: true, index: true },
     email: { type: String, required: true, lowercase: true, trim: true, index: true },
-    role: { type: String, enum: ["Admin", "Member"], default: "Member" },
+    role: { type: String, default: "SALES_EXECUTIVE", trim: true },
     token: { type: String, required: true, unique: true },
     status: { type: String, enum: ["Pending", "Accepted", "Revoked"], default: "Pending" },
     invitedByName: { type: String, default: "Admin" },

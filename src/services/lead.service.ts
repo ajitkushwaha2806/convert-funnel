@@ -21,7 +21,7 @@ import {
   SalesAnalyticsData,
   ServiceType,
   UpdateLeadInput,
-} from "@/types/lead";
+} from "@/components/pages/leads/leads.types";
 import { calculatePaymentStatus, calculatePendingAmount } from "@/helpers/lead.helper";
 import { SERVICES_CONFIG, SOURCE_LABELS } from "@/constants/lead.constants";
 import { calculateChallengeProgress, CHALLENGE_CONFIG } from "@/helpers/challenge.helper";

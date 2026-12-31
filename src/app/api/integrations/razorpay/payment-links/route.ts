@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { getSessionFromCookies } from "@/lib/auth-session";
 import { OrganisationService } from "@/services/organisation.service";
+import { PERMISSIONS } from "@/constants/rbac.constants";
 import { LeadModel } from "@/models/Lead.model";
+import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 
 /**
  * GET /api/integrations/razorpay/payment-links?organisationId=...&status=all&search=
@@ -20,6 +22,19 @@ export async function GET(request: NextRequest) {
     const organisationId = searchParams.get("organisationId")?.trim() || "";
     const statusFilter = searchParams.get("status")?.trim() || "all";
     const search = searchParams.get("search")?.trim().toLowerCase() || "";
+    const dateParam = searchParams.get("date")?.trim() || "all";
+    const employeesParam = searchParams.get("employees")?.trim() || "";
+    const selectedEmails = new Set(
+      employeesParam
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const page = Math.max(1, Number(searchParams.get("page") || 1) || 1);
+    const pageSize = Math.min(
+      100,
+      Math.max(1, Number(searchParams.get("pageSize") || 10) || 10)
+    );
 
     if (!organisationId) {
       return NextResponse.json(
@@ -28,19 +43,19 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const role = await OrganisationService.getUserRoleInOrganisation(
+    const { permissions } = await OrganisationService.getUserPermissions(
       organisationId,
       session.userId,
       session.email
     );
-    if (role === "Member") {
+    if (!permissions.includes(PERMISSIONS.PAYMENTS_VIEW)) {
       return NextResponse.json(
-        { error: "Forbidden: Admin access required" },
+        { error: "Forbidden: Payments view permission required" },
         { status: 403 }
       );
     }
 
-    const docs = await LeadModel.find({
+    const rawDocs = await LeadModel.find({
       organisationId,
       paymentLinkUrl: { $exists: true, $ne: "" },
     })
@@ -49,6 +64,50 @@ export async function GET(request: NextRequest) {
       )
       .sort({ paymentLinkSentAt: -1, updatedAt: -1 })
       .lean();
+
+    const toISTDateKey = (dt: Date) =>
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(dt);
+
+    const docs = rawDocs.filter((d) => {
+      if (selectedEmails.size > 0) {
+        const linkHistory = Array.isArray(d.history)
+          ? [...d.history]
+              .reverse()
+              .find(
+                (h) =>
+                  typeof h.notes === "string" &&
+                  h.notes.includes("Payment link sent")
+              )
+          : undefined;
+        const sentByEmail = (
+          d.paymentLinkSentBy?.email ||
+          linkHistory?.changedByEmail ||
+          d.assignedTo?.email ||
+          ""
+        )
+          .trim()
+          .toLowerCase();
+        if (!sentByEmail || !selectedEmails.has(sentByEmail)) return false;
+      }
+
+      if (!dateParam || dateParam === "all") return true;
+      const refDate = d.paymentLinkSentAt || d.updatedAt;
+      if (!refDate) return false;
+      const key = toISTDateKey(new Date(refDate));
+      if (dateParam === "today") {
+        return key === toISTDateKey(new Date());
+      }
+      if (dateParam.includes("..")) {
+        const [startKey, endKey] = dateParam.split("..");
+        return Boolean(startKey && endKey && key >= startKey && key <= endKey);
+      }
+      return key === dateParam;
+    });
 
     let totalLinkAmount = 0;
     let totalDealAmount = 0;
@@ -103,7 +162,25 @@ export async function GET(request: NextRequest) {
       return true;
     });
 
-    const items = filtered.map((d) => {
+    const orgMembers = await OrganizationMemberModel.find({ organisationId })
+      .select("name email avatar")
+      .lean();
+    const avatarByEmail = new Map<string, string>();
+    const avatarByName = new Map<string, string>();
+    for (const m of orgMembers) {
+      if (m.avatar) {
+        if (m.email) avatarByEmail.set(m.email.toLowerCase(), m.avatar);
+        if (m.name) avatarByName.set(m.name.toLowerCase(), m.avatar);
+      }
+    }
+
+    const totalFiltered = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+    const safePage = Math.min(page, totalPages);
+    const startIdx = (safePage - 1) * pageSize;
+    const pagedFiltered = filtered.slice(startIdx, startIdx + pageSize);
+
+    const items = pagedFiltered.map((d) => {
       const linkHistory = Array.isArray(d.history)
         ? [...d.history]
             .reverse()
@@ -156,6 +233,12 @@ export async function GET(request: NextRequest) {
           name: sentByName,
           email: sentByEmail,
           initials,
+          avatar:
+            (sentByEmail
+              ? avatarByEmail.get(sentByEmail.toLowerCase())
+              : undefined) ||
+            avatarByName.get(sentByName.toLowerCase()) ||
+            "",
         },
         accountLabel: d.paymentLinkAccountLabel || "",
         assignedTo: d.assignedTo || { name: "Unassigned", initials: "--" },
@@ -173,6 +256,14 @@ export async function GET(request: NextRequest) {
         pendingAmount,
       },
       items,
+      pagination: {
+        page: safePage,
+        pageSize,
+        totalCount: totalFiltered,
+        totalPages,
+        hasNextPage: safePage < totalPages,
+        hasPreviousPage: safePage > 1,
+      },
     });
   } catch (err: unknown) {
     console.error("GET /api/integrations/razorpay/payment-links error:", err);

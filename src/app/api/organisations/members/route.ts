@@ -4,6 +4,8 @@ import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { OrganizationInviteModel } from "@/models/OrganizationInvite.model";
 import { getSessionFromCookies } from "@/lib/auth-session";
 import { OrganisationService } from "@/services/organisation.service";
+import { RbacService } from "@/services/rbac.service";
+import { PERMISSIONS, SYSTEM_ROLE_KEYS, normalizeRoleKey } from "@/constants/rbac.constants";
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,13 +19,19 @@ export async function GET(request: NextRequest) {
 
     const session = await getSessionFromCookies();
     if (session) {
-      const callerRole = await OrganisationService.getUserRoleInOrganisation(
+      const caller = await OrganisationService.getUserPermissions(
         organisationId,
         session.userId,
         session.email
       );
-      if (!callerRole || (!assignableOnly && callerRole === "Member")) {
-        return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
+      if (
+        !caller.roleKey ||
+        (!assignableOnly && !caller.permissions.includes(PERMISSIONS.MEMBERS_VIEW))
+      ) {
+        return NextResponse.json(
+          { error: "Forbidden: Members view permission required" },
+          { status: 403 }
+        );
       }
     }
 
@@ -127,23 +135,56 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
+    const isChangingRole = typeof role === "string" && Boolean(role.trim());
+    const isChangingStatus = status === "Active" || status === "Inactive";
+
     const session = await getSessionFromCookies();
     if (session) {
-      const callerRole = await OrganisationService.getUserRoleInOrganisation(
+      const caller = await OrganisationService.getUserPermissions(
         member.organisationId,
         session.userId,
         session.email
       );
-      if (callerRole !== "Admin") {
-        return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
+      const hasRolePerm =
+        !isChangingRole ||
+        caller.permissions.includes(PERMISSIONS.MEMBERS_ASSIGN_ROLE);
+      const hasStatusPerm =
+        !isChangingStatus ||
+        caller.permissions.includes(PERMISSIONS.MEMBERS_TOGGLE_STATUS);
+      const hasGeneralPerm =
+        isChangingRole ||
+        isChangingStatus ||
+        caller.permissions.includes(PERMISSIONS.MEMBERS_MANAGE);
+
+      if (!hasRolePerm || !hasStatusPerm || !hasGeneralPerm) {
+        return NextResponse.json(
+          { error: "Forbidden: Insufficient permissions" },
+          { status: 403 }
+        );
       }
     }
 
-    if (role === "Admin" || role === "Member") {
-      if (member.role === "Admin" && role === "Member") {
+    if (typeof role === "string" && role.trim()) {
+      const nextRoleKey = normalizeRoleKey(role);
+      const valid = await RbacService.isValidRoleKey(
+        member.organisationId,
+        nextRoleKey
+      );
+      if (!valid) {
+        return NextResponse.json(
+          { error: `Invalid role: ${role}` },
+          { status: 400 }
+        );
+      }
+
+      const currentRoleKey = normalizeRoleKey(member.role);
+      if (
+        currentRoleKey === SYSTEM_ROLE_KEYS.ADMIN &&
+        nextRoleKey !== SYSTEM_ROLE_KEYS.ADMIN
+      ) {
         const adminCount = await OrganizationMemberModel.countDocuments({
           organisationId: member.organisationId,
-          role: "Admin",
+          role: { $in: ["Admin", "ADMIN"] },
         });
         if (adminCount <= 1) {
           return NextResponse.json(
@@ -152,7 +193,7 @@ export async function PATCH(request: NextRequest) {
           );
         }
       }
-      member.role = role;
+      member.role = nextRoleKey;
     }
 
     if (status === "Active" || status === "Inactive") {
@@ -191,20 +232,23 @@ export async function DELETE(request: NextRequest) {
 
     const session = await getSessionFromCookies();
     if (session) {
-      const callerRole = await OrganisationService.getUserRoleInOrganisation(
+      const caller = await OrganisationService.getUserPermissions(
         member.organisationId,
         session.userId,
         session.email
       );
-      if (callerRole !== "Admin") {
-        return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
+      if (!caller.permissions.includes(PERMISSIONS.MEMBERS_MANAGE)) {
+        return NextResponse.json(
+          { error: "Forbidden: Members management permission required" },
+          { status: 403 }
+        );
       }
     }
 
-    if (member.role === "Admin") {
+    if (normalizeRoleKey(member.role) === SYSTEM_ROLE_KEYS.ADMIN) {
       const adminCount = await OrganizationMemberModel.countDocuments({
         organisationId: member.organisationId,
-        role: "Admin",
+        role: { $in: ["Admin", "ADMIN"] },
       });
       if (adminCount <= 1) {
         return NextResponse.json(

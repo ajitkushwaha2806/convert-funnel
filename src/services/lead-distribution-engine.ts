@@ -795,16 +795,25 @@ export class LeadDistributionEngine {
       maxAttempts > 0 &&
       nextReturnedCount >= maxAttempts;
 
+    const holdWithExecutive =
+      nextStatus === "not_connected" &&
+      !reachedMaxAttempts &&
+      cooldownMinutes > 0;
+
     lead.status = nextStatus;
-    lead.distributionState = reachedMaxAttempts ? "closed" : "waiting";
-    lead.assignedTo = {
-      id: "",
-      name: "Unassigned",
-      email: "",
-      initials: "",
-    };
-    lead.assignedAt = undefined;
-    lead.assignedTeamId = "";
+    if (holdWithExecutive) {
+      lead.distributionState = "held";
+    } else {
+      lead.distributionState = reachedMaxAttempts ? "closed" : "waiting";
+      lead.assignedTo = {
+        id: "",
+        name: "Unassigned",
+        email: "",
+        initials: "",
+      };
+      lead.assignedAt = undefined;
+      lead.assignedTeamId = "";
+    }
     lead.returnedCount = nextReturnedCount;
     lead.lastReturnedAt = new Date();
     lead.lastReturnedById = memberId;
@@ -819,7 +828,10 @@ export class LeadDistributionEngine {
       toStatus: nextStatus,
       notes: reachedMaxAttempts
         ? `${reason || "Not Connected"} — max attempts (${maxAttempts}) reached, closed from distribution`
-        : reason || "Returned to Lead Godown (Not Connected)",
+        : reason ||
+          (holdWithExecutive
+            ? "Not Connected — held with executive during cooldown"
+            : "Returned to Lead Godown (Not Connected)"),
       changedBy: actorName,
       changedById: memberId,
       changedByEmail: actorEmail,
@@ -835,8 +847,8 @@ export class LeadDistributionEngine {
   }
 
   /**
-   * Transitions any `not_connected` leads in the Godown whose cooldown has expired
-   * back to `new` and logs the transition in `history`.
+   * Transitions any `not_connected` leads (waiting in Godown or held with an executive)
+   * whose cooldown has expired back to `new` in the Lead Godown and logs the transition.
    */
   static async releaseExpiredCooldownLeads(
     organisationId: string
@@ -847,7 +859,7 @@ export class LeadDistributionEngine {
     const expiredLeads = await LeadModel.find({
       organisationId,
       status: "not_connected",
-      distributionState: "waiting",
+      distributionState: { $in: ["waiting", "held"] },
       cooldownUntil: { $ne: null, $lte: now },
     })
       .select("_id")
@@ -859,14 +871,25 @@ export class LeadDistributionEngine {
     await LeadModel.updateMany(
       { _id: { $in: ids } },
       {
-        $set: { status: "new" },
-        $unset: { cooldownUntil: 1 },
+        $set: {
+          status: "new",
+          distributionState: "waiting",
+          assignedTo: {
+            id: "",
+            name: "Unassigned",
+            email: "",
+            initials: "",
+          },
+          assignedTeamId: "",
+        },
+        $unset: { cooldownUntil: 1, assignedAt: 1 },
         $push: {
           history: {
             action: "status_change",
             fromStatus: "not_connected",
             toStatus: "new",
-            notes: "Cooldown completed — moved back to New in Lead Godown",
+            notes:
+              "Cooldown completed without connected status — moved back to New in Lead Godown",
             changedBy: "Distribution Engine",
             changedById: "",
             changedByEmail: "",

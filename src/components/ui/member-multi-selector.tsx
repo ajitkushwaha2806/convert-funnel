@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Check, Search, Users, X } from "lucide-react";
-import { MemberAvatar } from "@/components/lead-table/components/lead-table-cell-renderers";
+import { MemberAvatar } from "@/components/pages/leads/components/lead-table-cell-renderers";
 
 export interface SelectableMember {
   id: string;

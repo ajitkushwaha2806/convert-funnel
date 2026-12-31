@@ -129,7 +129,10 @@ export async function POST(request: NextRequest) {
       memberId,
       actorName: ctx.member.name,
       actorEmail: ctx.member.email,
-      reason: `Not Connected (${reason}) — returned to Lead Godown (${cooldownLabel})`,
+      reason:
+        cooldownMinutes > 0
+          ? `Not Connected (${reason}) — held with executive (${cooldownLabel})`
+          : `Not Connected (${reason}) — returned to Lead Godown (${cooldownLabel})`,
       nextStatus: "not_connected",
       cooldownMinutes,
     });

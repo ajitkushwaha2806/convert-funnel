@@ -3,7 +3,6 @@ import nodemailer from "nodemailer";
 interface SendOtpResult {
   sent: boolean;
   provider: "smtp" | "resend" | "console";
-  devOtp?: string;
 }
 
 function createTransporter() {
@@ -106,9 +105,11 @@ export async function sendOtpEmail(
     }
   }
 
-  // 3. Dev fallback when SMTP credentials are not configured yet
-  console.log(`[AUTH OTP] (${purpose}) ${email} -> ${code}`);
-  return { sent: true, provider: "console", devOtp: code };
+  // 3. Dev fallback when SMTP credentials are not configured yet (server logs only)
+  if (process.env.NODE_ENV !== "production") {
+    console.log(`[AUTH OTP] (${purpose}) ${email} -> ${code}`);
+  }
+  return { sent: true, provider: "console" };
 }
 
 export async function sendOrganizationInviteEmail(params: {

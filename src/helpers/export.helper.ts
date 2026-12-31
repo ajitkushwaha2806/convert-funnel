@@ -1,4 +1,4 @@
-import { Lead } from "@/types/lead";
+import { Lead } from "@/components/pages/leads/leads.types";
 import { STATUS_CONFIG, SERVICES_CONFIG } from "@/constants/lead.constants";
 
 /**

@@ -7,6 +7,7 @@ export type RealtimeEventType =
   | "LEAD_UPDATED"
   | "LEAD_RETURNED"
   | "LEAD_CONNECTED"
+  | "LEAD_CALL_UPDATED"
   | "PAYMENT_RECEIVED"
   | "QUEUE_UPDATED";
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { OrganisationService } from "@/services/organisation.service";
+import { PERMISSIONS } from "@/constants/rbac.constants";
 import { getSessionFromCookies } from "@/lib/auth-session";
 
 /**
@@ -41,14 +42,14 @@ export async function PATCH(
       if (!session) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
-      const role = await OrganisationService.getUserRoleInOrganisation(
+      const caller = await OrganisationService.getUserPermissions(
         id,
         session.userId,
         session.email
       );
-      if (role === "Member") {
+      if (!caller.permissions.includes(PERMISSIONS.ORG_SETTINGS)) {
         return NextResponse.json(
-          { error: "Forbidden: Admin access required" },
+          { error: "Forbidden: Organisation settings permission required" },
           { status: 403 }
         );
       }

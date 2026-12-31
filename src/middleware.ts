@@ -1,35 +1,92 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth-session";
+import { REFRESH_COOKIE_NAME, SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth-session";
 
-const PUBLIC_PATHS = ["/sign-in", "/sign-up", "/api/auth", "/api/leads"];
+const AUTH_PAGES = ["/sign-in", "/sign-up"] as const;
+const PUBLIC_API_PREFIXES = ["/api/auth", "/api/leads"] as const;
 
-function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+
+function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {
+  return prefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+function applySecurityHeaders(response: NextResponse): NextResponse {
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    response.headers.set(key, value);
+  }
+  return response;
+}
+
+function clearStaleSessionCookie(response: NextResponse): NextResponse {
+  response.cookies.set(SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+  return response;
 }
 
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const session = await verifySessionToken(token);
+  const { pathname, search } = request.nextUrl;
 
-  // Redirect logged-in users away from auth pages
-  if (session && (pathname.startsWith("/sign-in") || pathname.startsWith("/sign-up"))) {
-    return NextResponse.redirect(new URL("/", request.url));
+  if (pathname.startsWith("/api/") && matchesPrefix(pathname, PUBLIC_API_PREFIXES)) {
+    return applySecurityHeaders(NextResponse.next());
   }
 
-  if (isPublicPath(pathname)) {
-    return NextResponse.next();
+  const isAuthPage = matchesPrefix(pathname, AUTH_PAGES);
+  const accessToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const refreshToken = request.cookies.get(REFRESH_COOKIE_NAME)?.value;
+  const session = accessToken ? await verifySessionToken(accessToken) : null;
+
+  if (isAuthPage) {
+    if (session) {
+      return applySecurityHeaders(
+        NextResponse.redirect(new URL("/", request.url))
+      );
+    }
+    const response = NextResponse.next();
+    if (accessToken) clearStaleSessionCookie(response);
+    return applySecurityHeaders(response);
   }
 
   if (!session) {
     if (pathname.startsWith("/api/")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      const response = NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+      if (accessToken) clearStaleSessionCookie(response);
+      return applySecurityHeaders(response);
     }
+
+    const returnTo = `${pathname}${search}`;
+
+    // If a refresh token cookie exists, silently rotate cookies on the server
+    if (refreshToken && request.method === "GET") {
+      const refreshUrl = new URL("/api/auth/refresh", request.url);
+      if (returnTo.startsWith("/") && !returnTo.startsWith("//")) {
+        refreshUrl.searchParams.set("redirect", returnTo);
+      }
+      return applySecurityHeaders(NextResponse.redirect(refreshUrl));
+    }
+
     const signInUrl = new URL("/sign-in", request.url);
-    return NextResponse.redirect(signInUrl);
+    if (returnTo !== "/" && returnTo.startsWith("/") && !returnTo.startsWith("//")) {
+      signInUrl.searchParams.set("redirect", returnTo);
+    }
+    const response = NextResponse.redirect(signInUrl);
+    if (accessToken) clearStaleSessionCookie(response);
+    return applySecurityHeaders(response);
   }
 
-  return NextResponse.next();
+  return applySecurityHeaders(NextResponse.next());
 }
 
 export const config = {

@@ -1,4 +1,4 @@
-import { SalesChallengeData } from "@/types/lead";
+import { SalesChallengeData } from "@/components/pages/leads/leads.types";
 
 export const CHALLENGE_CONFIG = {
   title: "7-Day Dec Sprint",

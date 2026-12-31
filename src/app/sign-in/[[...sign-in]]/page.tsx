@@ -1,4 +1,4 @@
-import AuthCard from "@/components/auth/auth-card";
+import AuthCard from "@/components/generic/auth/auth-card";
 
 export default function SignInPage() {
   return (

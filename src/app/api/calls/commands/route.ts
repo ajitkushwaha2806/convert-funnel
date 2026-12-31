@@ -5,6 +5,7 @@ import { CallCommandModel } from "@/models/CallCommand.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { LeadService } from "@/services/lead.service";
 import { getSessionFromRequest } from "@/lib/auth-session";
+import { emitOrgRealtimeEvent } from "@/lib/realtime-bus";
 
 export async function POST(request: NextRequest) {
   try {
@@ -225,6 +226,13 @@ export async function PATCH(request: NextRequest) {
             },
             actor
           );
+        }
+
+        if (updated.organisationId) {
+          emitOrgRealtimeEvent(updated.organisationId, "LEAD_CALL_UPDATED", {
+            leadId: updated.leadId,
+            outcome: updated.outcome,
+          });
         }
       } catch (leadErr) {
         console.error("Failed to log call into lead history:", leadErr);

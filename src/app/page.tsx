@@ -1,16 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { WorkspaceShell } from "@/components/sidebar/workspace-shell";
+import { WorkspaceShell } from "@/components/generic/sidebar/workspace-shell";
 import { useOrganisation } from "@/contexts/organisation-context";
+import { GlobalBadge, GlobalButton, GlobalLoader } from "@/components/global";
 import { useRealtime } from "@/contexts/realtime-context";
 import { Button } from "@/components/ui/button";
 import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
-import { ConvertedModal } from "@/components/lead-table/components/converted-modal";
-import { NotInterestedModal } from "@/components/lead-table/components/not-interested-modal";
-import { StatusSolidIcon } from "@/components/lead-table/components/lead-table-cell-renderers";
+import { ConvertedModal } from "@/components/pages/leads/components/converted-modal";
+import { NotInterestedModal } from "@/components/pages/leads/components/not-interested-modal";
+import { StatusSolidIcon } from "@/components/pages/leads/components/lead-table-cell-renderers";
 import { triggerLeadCall } from "@/lib/dial-lead";
-import type { Lead, LeadStatus } from "@/types/lead";
+import type { Lead, LeadStatus } from "@/components/pages/leads/leads.types";
 import { STATUS_CONFIG } from "@/constants/lead.constants";
 import {
   Sheet,
@@ -225,12 +226,16 @@ export default function MyLeadsDeskPage() {
       subscribe("LEAD_RETURNED", () => loadStatus()),
       subscribe("LEAD_CONNECTED", () => loadStatus()),
       subscribe("LEAD_CREATED", () => loadStatus()),
+      subscribe("LEAD_CALL_UPDATED", () => loadStatus()),
       subscribe("EMPLOYEE_ONLINE", onAvailabilityChange),
       subscribe("EMPLOYEE_BUSY", onAvailabilityChange),
       subscribe("EMPLOYEE_OFFLINE", onAvailabilityChange),
     ];
+    const onCallCompleted = () => loadStatus();
+    window.addEventListener("leadio:call-completed", onCallCompleted);
     return () => {
       for (const u of unsubs) u();
+      window.removeEventListener("leadio:call-completed", onCallCompleted);
     };
   }, [subscribe, loadStatus, statusData?.memberId]);
 
@@ -495,169 +500,123 @@ export default function MyLeadsDeskPage() {
 
   return (
     <WorkspaceShell>
-      <div className="w-full space-y-3">
+      <div className="w-full max-w-full min-w-0 bg-white dark:bg-zinc-950 overflow-hidden">
         {/* Availability & Status Bar */}
-        <div className="rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-          <div className="flex items-center justify-between sm:justify-start gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border ${
-                  avail === "ONLINE"
-                    ? "bg-emerald-50 text-emerald-600 border-emerald-200/80"
-                    : avail === "BUSY"
-                    ? "bg-amber-50 text-amber-600 border-amber-200/80"
-                    : "bg-slate-100 text-slate-500 border-slate-200/80"
-                }`}
-              >
-                <Headphones className="h-5 w-5" />
+        <div className="px-3.5 py-3 border-b border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`flex size-9 shrink-0 items-center justify-center rounded-sm border ${
+                avail === "ONLINE"
+                  ? "bg-emerald-50 text-emerald-600 border-emerald-200/80 dark:bg-emerald-950/30 dark:border-emerald-800/60"
+                  : "bg-slate-100 text-slate-500 border-slate-200/80 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700"
+              }`}
+            >
+              <Headphones className="size-4.5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                  My Lead Desk
+                </span>
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-                    My Lead Desk
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[10px] font-bold border ${
-                      avail === "ONLINE"
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : avail === "BUSY"
-                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                        : "bg-slate-100 text-slate-600 border-slate-200"
-                    }`}
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        avail === "ONLINE"
-                          ? "bg-emerald-500 animate-pulse"
-                          : avail === "BUSY"
-                          ? "bg-amber-500"
-                          : "bg-slate-400"
-                      }`}
-                    />
-                    {avail}
-                  </span>
-                  {isConnected && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10px] font-semibold">
-                      Live
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                  {avail === "ONLINE"
-                    ? "Auto-receiving leads from Lead Godown"
-                    : avail === "BUSY"
-                    ? "New lead assignments paused"
-                    : "Offline — fresh leads return to Godown"}
-                </p>
-              </div>
+              <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5 truncate">
+                {avail === "ONLINE"
+                  ? "Auto-receiving leads from Lead Godown"
+                  : "Offline — fresh leads return to Godown"}
+              </p>
             </div>
           </div>
 
-          {/* Segmented Availability Switcher (full-width on mobile, compact on desktop) */}
-          <div className="grid grid-cols-3 sm:inline-flex items-center p-1 rounded-sm bg-slate-100/90 dark:bg-zinc-800 border border-slate-200/70 dark:border-zinc-700 w-full sm:w-auto gap-1">
-            {(["ONLINE", "BUSY", "OFFLINE"] as Availability[]).map((state) => (
-              <button
-                key={state}
-                type="button"
-                disabled={isUpdatingAvail}
-                onClick={() => handleSetAvailability(state)}
-                className={`h-9 sm:h-8 px-3 sm:px-3.5 rounded-sm text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  avail === state
-                    ? state === "ONLINE"
-                      ? "bg-emerald-600 text-white shadow-xs"
-                      : state === "BUSY"
-                      ? "bg-amber-500 text-white shadow-xs"
-                      : "bg-slate-800 text-white shadow-xs"
-                    : "text-slate-600 dark:text-zinc-300 hover:text-slate-900"
-                }`}
-              >
-                {state === "ONLINE" ? (
-                  <Radio
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      avail === state ? "text-white" : "text-emerald-600"
-                    }`}
-                  />
-                ) : state === "BUSY" ? (
-                  <PauseCircle
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      avail === state ? "text-white" : "text-amber-500"
-                    }`}
-                  />
-                ) : (
-                  <Power
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      avail === state ? "text-white" : "text-slate-500"
-                    }`}
-                  />
-                )}
-                <span>
-                  {state === "ONLINE"
-                    ? "Online"
-                    : state === "BUSY"
-                    ? "Busy"
-                    : "Offline"}
-                </span>
-              </button>
-            ))}
+          {/* Compact Icon-Only Online / Offline Switcher */}
+          <div className="inline-flex items-center p-0.5 rounded-sm bg-slate-100/90 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 gap-0.5 shrink-0">
+            <button
+              type="button"
+              disabled={isUpdatingAvail}
+              onClick={() => handleSetAvailability("ONLINE")}
+              title="Go Online"
+              aria-label="Go Online"
+              className={`size-8 rounded-sm transition-all cursor-pointer flex items-center justify-center disabled:opacity-60 ${
+                avail === "ONLINE"
+                  ? "bg-emerald-600 text-white"
+                  : "text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+              }`}
+            >
+              <Radio className="size-4 shrink-0" />
+            </button>
+            <button
+              type="button"
+              disabled={isUpdatingAvail}
+              onClick={() => handleSetAvailability("OFFLINE")}
+              title="Go Offline"
+              aria-label="Go Offline"
+              className={`size-8 rounded-sm transition-all cursor-pointer flex items-center justify-center disabled:opacity-60 ${
+                avail !== "ONLINE"
+                  ? "bg-slate-800 dark:bg-zinc-700 text-white"
+                  : "text-slate-500 hover:bg-slate-200/70 dark:hover:bg-zinc-800"
+              }`}
+            >
+              <Power className="size-4 shrink-0" />
+            </button>
           </div>
         </div>
 
-        {/* 3 Colorful KPI Cards */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-3">
-          <div className="rounded-sm border border-primary/20 bg-primary/[0.04] dark:bg-zinc-900 p-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2">
+        {/* 3 Clean Hairline-Divided KPI Stats */}
+        <div className="grid grid-cols-3 divide-x divide-slate-100 dark:divide-zinc-800 border-b border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+          <div className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2 bg-primary/[0.03] dark:bg-primary/5">
             <div className="min-w-0">
-              <div className="text-[10.5px] sm:text-[11px] font-semibold text-slate-500 truncate">
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 truncate">
                 Active
               </div>
-              <div className="text-lg sm:text-xl font-extrabold text-primary tabular-nums leading-tight mt-0.5">
+              <div className="text-lg sm:text-2xl font-extrabold text-primary tabular-nums leading-none mt-1">
                 {statusData?.activeFreshCount ?? 0}
                 <span className="text-xs font-semibold text-slate-400">
                   /{statusData?.maxActiveLeads ?? 1}
                 </span>
               </div>
             </div>
-            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-sm bg-primary/15 text-primary shrink-0">
-              <Zap className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <span className="hidden xs:flex sm:flex size-7 sm:size-8 items-center justify-center rounded-sm bg-primary/10 text-primary shrink-0">
+              <Zap className="size-3.5 sm:size-4" />
             </span>
           </div>
 
-          <div className="rounded-sm border border-purple-200/80 bg-purple-50/50 dark:bg-zinc-900 dark:border-zinc-800 p-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2">
+          <div className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2 bg-purple-50/40 dark:bg-purple-950/15">
             <div className="min-w-0">
-              <div className="text-[10.5px] sm:text-[11px] font-semibold text-slate-500 truncate">
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 truncate">
                 Held
               </div>
-              <div className="text-lg sm:text-xl font-extrabold text-purple-700 dark:text-purple-400 tabular-nums leading-tight mt-0.5">
+              <div className="text-lg sm:text-2xl font-extrabold text-purple-700 dark:text-purple-300 tabular-nums leading-none mt-1">
                 {statusData?.heldDiscussionCount ?? 0}
               </div>
             </div>
-            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-sm bg-purple-100 text-purple-600 shrink-0">
-              <MessageSquare className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <span className="hidden xs:flex sm:flex size-7 sm:size-8 items-center justify-center rounded-sm bg-purple-100/80 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 shrink-0">
+              <MessageSquare className="size-3.5 sm:size-4" />
             </span>
           </div>
 
-          <div className="rounded-sm border border-emerald-200/80 bg-emerald-50/50 dark:bg-zinc-900 dark:border-zinc-800 p-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2">
+          <div className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2 bg-emerald-50/40 dark:bg-emerald-950/15">
             <div className="min-w-0">
-              <div className="text-[10.5px] sm:text-[11px] font-semibold text-slate-500 truncate">
-                Calls Done Today
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 truncate">
+                <span className="sm:hidden">Done</span>
+                <span className="hidden sm:inline">Calls Done Today</span>
               </div>
-              <div className="text-lg sm:text-xl font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums leading-tight mt-0.5">
+              <div className="text-lg sm:text-2xl font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums leading-none mt-1">
                 {statusData?.processedTodayCount ?? 0}
                 {statusData?.todayDispositions && (
-                  <span className="ml-1.5 text-[10.5px] font-semibold text-emerald-600/80">
+                  <span className="hidden sm:inline ml-1.5 text-[11px] font-semibold text-emerald-600/80 dark:text-emerald-400/80">
                     ({statusData.todayDispositions.connected} conn)
                   </span>
                 )}
               </div>
             </div>
-            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-sm bg-emerald-100 text-emerald-600 shrink-0">
-              <CheckCircle2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <span className="hidden xs:flex sm:flex size-7 sm:size-8 items-center justify-center rounded-sm bg-emerald-100/80 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 shrink-0">
+              <CheckCircle2 className="size-3.5 sm:size-4" />
             </span>
           </div>
         </div>
 
-        {/* Today's Disposition-wise Call Breakdown (Leads & Pipeline badge style) */}
+        {/* Today's Disposition-wise Call Breakdown */}
         {statusData?.todayDispositions && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/40 flex items-center gap-2 overflow-x-auto">
             {(
               [
                 {
@@ -692,88 +651,81 @@ export default function MyLeadsDeskPage() {
                 },
               ] as { status: LeadStatus; label: string; val: number }[]
             ).map((d) => (
-              <div
+              <GlobalBadge
                 key={d.status}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 shadow-2xs"
-              >
-                <StatusSolidIcon status={d.status} />
-                <span>{d.label}</span>
-                <span className="ml-0.5 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[10px] font-bold tabular-nums leading-none">
-                  {d.val}
-                </span>
-              </div>
+                size="sm"
+                variant="default"
+                className="border-0 bg-white dark:bg-zinc-900 px-3 py-1.5"
+                icon={<StatusSolidIcon status={d.status} />}
+                text={d.label}
+                count={d.val}
+              />
             ))}
           </div>
         )}
 
         {/* Active Lead Workspace */}
         {isLoading ? (
-          <div className="rounded-md border border-slate-200/80 bg-white dark:bg-zinc-900 p-10 flex items-center justify-center gap-2 text-xs text-slate-400">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Loading desk...</span>
-          </div>
+          <GlobalLoader variant="section" label="Loading desk..." />
         ) : !currentLead ? (
-          <div className="rounded-md border border-dashed border-slate-200 dark:border-zinc-800 bg-slate-50/40 dark:bg-zinc-900/50 p-8 sm:p-10 text-center space-y-3">
+          <div className="px-4 py-12 flex flex-col items-center justify-center text-center bg-white dark:bg-zinc-950">
             <div
-              className={`mx-auto flex h-12 w-12 items-center justify-center rounded-md border ${
+              className={`flex size-11 items-center justify-center rounded-sm mb-3 ${
                 avail === "ONLINE"
-                  ? "bg-primary/10 text-primary border-primary/20"
+                  ? "bg-primary/10 text-primary"
                   : avail === "BUSY"
-                  ? "bg-amber-50 text-amber-600 border-amber-200"
-                  : "bg-slate-100 text-slate-500 border-slate-200"
+                  ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400"
+                  : "bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400"
               }`}
             >
-              <Sparkles className="h-5 w-5" />
+              <Sparkles className="size-5" />
             </div>
-            <div className="space-y-1">
-              <p className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-                {avail === "OFFLINE"
-                  ? "You are currently Offline"
-                  : avail === "BUSY"
-                  ? "You are marked Busy"
-                  : "No waiting leads right now"}
-              </p>
-              <p className="text-xs text-slate-500 max-w-xs mx-auto">
-                {avail === "ONLINE"
-                  ? "New incoming leads matching your sources will appear here automatically."
-                  : "Switch to Online to automatically receive your next lead from the Godown."}
-              </p>
+            <p className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+              {avail === "OFFLINE"
+                ? "You are currently Offline"
+                : avail === "BUSY"
+                ? "You are marked Busy"
+                : "No waiting leads right now"}
+            </p>
+            <p className="mt-1 text-xs text-slate-400 dark:text-zinc-500 max-w-xs">
+              {avail === "ONLINE"
+                ? "New incoming leads matching your sources will appear here automatically."
+                : "Switch to Online to automatically receive your next lead from the Godown."}
+            </p>
+            <div className="mt-4">
+              {avail === "ONLINE" ? (
+                <GlobalButton
+                  variant="default"
+                  size="sm"
+                  className="rounded-sm h-9 px-4"
+                  loading={isClaiming}
+                  disabled={isClaiming}
+                  leftIcon={<RefreshCw className="size-3.5" />}
+                  text="Check Godown"
+                  action={handleClaimNext}
+                />
+              ) : (
+                <GlobalButton
+                  variant="default"
+                  size="sm"
+                  className="rounded-sm h-9 px-5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                  loading={isUpdatingAvail}
+                  loadingText="Switching..."
+                  disabled={isUpdatingAvail}
+                  leftIcon={<Radio className="size-3.5" />}
+                  text="Go Online & Get Lead"
+                  action={() => handleSetAvailability("ONLINE")}
+                />
+              )}
             </div>
-            {avail === "ONLINE" ? (
-              <Button
-                type="button"
-                size="sm"
-                disabled={isClaiming}
-                onClick={handleClaimNext}
-                className="h-9 px-4 gap-1.5 rounded-sm bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${isClaiming ? "animate-spin" : ""}`} />
-                <span>Check Godown</span>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                disabled={isUpdatingAvail}
-                onClick={() => handleSetAvailability("ONLINE")}
-                className="h-9 px-5 gap-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-2xs"
-              >
-                {isUpdatingAvail ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Radio className="h-3.5 w-3.5" />
-                )}
-                <span>Go Online &amp; Get Lead</span>
-              </Button>
-            )}
           </div>
         ) : (
           <div
             key={currentLead.id}
-            className={`rounded-sm border bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs animate-in fade-in slide-in-from-right-6 duration-300 transition-all ${
+            className={`bg-white dark:bg-zinc-950 overflow-hidden animate-in fade-in slide-in-from-right-6 duration-300 transition-colors ${
               isNewLeadFlash
-                ? "border-emerald-400 ring-2 ring-emerald-400/40"
-                : "border-slate-200/80 dark:border-zinc-800"
+                ? "ring-inset ring-2 ring-emerald-400/50"
+                : ""
             }`}
           >
             {/* Lead Card Top Strip */}

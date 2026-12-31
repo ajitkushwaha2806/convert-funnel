@@ -5,7 +5,7 @@ export interface IOrganizationMemberDocument extends Document {
   userId?: string;
   name: string;
   email: string;
-  role: "Admin" | "Member";
+  role: string;
   status: "Active" | "Inactive";
   avatar?: string;
   joinedAt: Date;
@@ -19,7 +19,7 @@ const OrganizationMemberSchema = new Schema<IOrganizationMemberDocument>(
     userId: { type: String },
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, lowercase: true, trim: true, index: true },
-    role: { type: String, enum: ["Admin", "Member"], default: "Member" },
+    role: { type: String, default: "SALES_EXECUTIVE", trim: true },
     status: { type: String, enum: ["Active", "Inactive"], default: "Active" },
     avatar: { type: String, trim: true, default: "" },
     joinedAt: { type: Date, default: Date.now },

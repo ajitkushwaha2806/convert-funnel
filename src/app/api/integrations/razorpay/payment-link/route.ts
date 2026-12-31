@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { getSessionFromCookies } from "@/lib/auth-session";
 import { OrganisationService } from "@/services/organisation.service";
+import { PERMISSIONS } from "@/constants/rbac.constants";
 import { RazorpayIntegrationModel } from "@/models/RazorpayIntegration.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { LeadModel } from "@/models/Lead.model";
@@ -77,11 +78,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const role = await OrganisationService.getUserRoleInOrganisation(
+    const { permissions } = await OrganisationService.getUserPermissions(
       organisationId,
       session.userId,
       session.email
     );
+    const canManagePayments = permissions.includes(PERMISSIONS.PAYMENTS_MANAGE);
 
     const member = await OrganizationMemberModel.findOne({
       organisationId,
@@ -102,7 +104,7 @@ export async function POST(request: NextRequest) {
         }).lean()
       : null;
 
-    if (!integration && role !== "Member") {
+    if (!integration && canManagePayments) {
       integration = await RazorpayIntegrationModel.findOne({
         organisationId,
         isActive: true,
@@ -114,10 +116,9 @@ export async function POST(request: NextRequest) {
     if (!integration) {
       return NextResponse.json(
         {
-          error:
-            role === "Member"
-              ? "No Razorpay account assigned to you. Ask your Admin to assign one in Integrations."
-              : "No active Razorpay account connected. Connect one in Integrations first.",
+          error: !canManagePayments
+            ? "No Razorpay account assigned to you. Ask your Admin to assign one in Integrations."
+            : "No active Razorpay account connected. Connect one in Integrations first.",
         },
         { status: 400 }
       );

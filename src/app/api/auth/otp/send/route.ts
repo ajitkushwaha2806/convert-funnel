@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
       expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
 
-    const mailRes = await sendOtpEmail(
+    await sendOtpEmail(
       email,
       code,
       purpose === "REGISTER" ? "signup" : "login"
@@ -95,7 +95,6 @@ export async function POST(request: NextRequest) {
       data: {
         email,
         purpose,
-        ...(mailRes.devOtp ? { devOtp: mailRes.devOtp } : {}),
       },
     });
   } catch (error) {

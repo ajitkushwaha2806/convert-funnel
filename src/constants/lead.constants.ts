@@ -5,7 +5,7 @@ import {
   PaymentStatus,
   ServiceType,
   TableColumnConfig,
-} from "@/types/lead";
+} from "@/components/pages/leads/leads.types";
 import { BadgeProps } from "@/components/ui/badge";
 
 export const SERVICES_CONFIG: Record<

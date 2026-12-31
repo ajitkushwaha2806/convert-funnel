@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import { requireDistributionAdmin } from "@/lib/lead-distribution-auth";
+import { PERMISSIONS } from "@/constants/rbac.constants";
+import { requireOrgPermission } from "@/lib/lead-distribution-auth";
 import { LeadModel } from "@/models/Lead.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { LeadGodownModel } from "@/models/LeadGodown.model";
@@ -52,7 +53,10 @@ export async function GET(request: NextRequest) {
     await connectDB();
     const { searchParams } = new URL(request.url);
     const organisationId = searchParams.get("organisationId")?.trim() || "";
-    const auth = await requireDistributionAdmin(organisationId);
+    const auth = await requireOrgPermission(
+      organisationId,
+      PERMISSIONS.REPORTING_VIEW
+    );
     if (auth.error) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
@@ -102,6 +106,14 @@ export async function GET(request: NextRequest) {
             .filter(Boolean)
         )
         : new Set<string>();
+
+    const leadCohort = (searchParams.get("leadCohort") || "all").trim();
+    const matchesCohort = (createdAt?: Date | string | null) => {
+      if (leadCohort === "all") return true;
+      const dt = createdAt ? new Date(createdAt) : null;
+      const inRange = Boolean(dt && dt >= start && dt <= end);
+      return leadCohort === "today_new" ? inRange : !inRange;
+    };
 
     const [members, leads, orgGodowns, orgSources, allOrgLeads] = await Promise.all([
       OrganizationMemberModel.find({ organisationId, status: "Active" })
@@ -282,6 +294,7 @@ export async function GET(request: NextRequest) {
       const srcCode = (lead.sourceCode || lead.source || "other").toLowerCase();
       allSourceCodes.add(srcCode);
       if (filterSourceCodes.size > 0 && !filterSourceCodes.has(srcCode)) continue;
+      if (!matchesCohort(lead.createdAt)) continue;
       if (filterGodownIds.size > 0) {
         const lGdId =
           (lead.sourceId ? leadGodownIdBySrcId.get(String(lead.sourceId)) : undefined) ??
@@ -618,6 +631,7 @@ export async function GET(request: NextRequest) {
     for (const l of allOrgLeads) {
       const srcCode = String(l.sourceCode || l.source || "other").toLowerCase();
       if (filterSourceCodes.size > 0 && !filterSourceCodes.has(srcCode)) continue;
+      if (!matchesCohort(l.createdAt)) continue;
 
       const gId =
         (l.sourceId ? godownIdBySrcId.get(String(l.sourceId)) : undefined) ??

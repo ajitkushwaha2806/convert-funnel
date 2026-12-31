@@ -6,6 +6,8 @@ import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { OrganizationInviteModel } from "@/models/OrganizationInvite.model";
 import { getSessionFromCookies } from "@/lib/auth-session";
 import { OrganisationService } from "@/services/organisation.service";
+import { RbacService } from "@/services/rbac.service";
+import { PERMISSIONS, normalizeRoleKey } from "@/constants/rbac.constants";
 import { sendOrganizationInviteEmail } from "@/lib/mailer";
 
 export async function GET(request: NextRequest) {
@@ -78,7 +80,11 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const organisationId = String(body.organisationId || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
-    const role = body.role === "Admin" ? "Admin" : "Member";
+    const requestedRole = normalizeRoleKey(body.role);
+    const isValidRole = organisationId
+      ? await RbacService.isValidRoleKey(organisationId, requestedRole)
+      : false;
+    const role = isValidRole ? requestedRole : normalizeRoleKey("SALES_EXECUTIVE");
 
     if (!organisationId || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
@@ -89,14 +95,14 @@ export async function POST(request: NextRequest) {
 
     const callerSession = await getSessionFromCookies();
     if (callerSession) {
-      const callerRole = await OrganisationService.getUserRoleInOrganisation(
+      const caller = await OrganisationService.getUserPermissions(
         organisationId,
         callerSession.userId,
         callerSession.email
       );
-      if (callerRole !== "Admin") {
+      if (!caller.permissions.includes(PERMISSIONS.MEMBERS_MANAGE)) {
         return NextResponse.json(
-          { error: "Forbidden: Admin access required" },
+          { error: "Forbidden: Members management permission required" },
           { status: 403 }
         );
       }

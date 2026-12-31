@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { PanelLeftIcon } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -342,11 +343,37 @@ export function SidebarMenuButton({
   isActive = false,
   className,
   tooltip,
+  href,
+  onClick,
+  children,
   ...props
 }: React.ComponentProps<"button"> & {
   isActive?: boolean;
   tooltip?: string;
+  href?: string;
 }) {
+  const mergedClassName = cn(
+    "flex flex-row w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-none transition-all cursor-pointer",
+    className
+  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        prefetch
+        data-slot="sidebar-menu-button"
+        data-sidebar="menu-button"
+        data-active={isActive}
+        title={tooltip}
+        onClick={onClick as unknown as React.MouseEventHandler<HTMLAnchorElement>}
+        className={mergedClassName}
+      >
+        {children}
+      </Link>
+    );
+  }
+
   return (
     <button
       type="button"
@@ -354,11 +381,11 @@ export function SidebarMenuButton({
       data-sidebar="menu-button"
       data-active={isActive}
       title={tooltip}
-      className={cn(
-        "flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-none transition-all cursor-pointer",
-        className
-      )}
+      onClick={onClick}
+      className={mergedClassName}
       {...props}
-    />
+    >
+      {children}
+    </button>
   );
 }

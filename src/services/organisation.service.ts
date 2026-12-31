@@ -5,11 +5,13 @@ import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { OrganizationInviteModel } from "@/models/OrganizationInvite.model";
 import { LeadModel } from "@/models/Lead.model";
 import { ChallengeModel } from "@/models/Challenge.model";
+import { RbacService } from "@/services/rbac.service";
+import { ALL_PERMISSIONS, SYSTEM_ROLE_KEYS, normalizeRoleKey, toLegacyBaseAccess } from "@/constants/rbac.constants";
 import {
   CreateOrganisationInput,
   Organisation,
   UpdateOrganisationInput,
-} from "@/types/organisation";
+} from "@/components/generic/organisation/organisation.types";
 
 function slugify(name: string): string {
   return (
@@ -23,7 +25,10 @@ function slugify(name: string): string {
 export class OrganisationService {
   private static mapDoc(
     doc: IOrganisationDocument | Record<string, unknown>,
-    role?: "Admin" | "Member"
+    role?: "Admin" | "Member",
+    roleKey?: string,
+    roleName?: string,
+    permissions?: string[]
   ): Organisation {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = doc as any;
@@ -46,6 +51,9 @@ export class OrganisationService {
       followUpGraceMinutes:
         typeof d.followUpGraceMinutes === "number" ? d.followUpGraceMinutes : 120,
       role,
+      roleKey,
+      roleName,
+      permissions,
       createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : new Date().toISOString(),
       updatedAt: d.updatedAt ? new Date(d.updatedAt).toISOString() : new Date().toISOString(),
     };
@@ -115,13 +123,10 @@ export class OrganisationService {
         .select("organisationId role")
         .lean();
 
-      const roleByOrgId = new Map<string, "Admin" | "Member">();
+      const roleKeyByOrgId = new Map<string, string>();
       for (const m of memberships) {
         if (m.organisationId) {
-          roleByOrgId.set(
-            m.organisationId,
-            m.role === "Admin" ? "Admin" : "Member"
-          );
+          roleKeyByOrgId.set(m.organisationId, normalizeRoleKey(m.role));
         }
       }
 
@@ -139,19 +144,37 @@ export class OrganisationService {
       const docs = await OrganisationModel.find({ $or: orgOr })
         .sort({ isDefault: -1, createdAt: 1 })
         .lean();
-      return docs.map((d) => {
-        const orgId = d._id.toString();
-        const role: "Admin" | "Member" =
-          userId && d.ownerId === userId
-            ? "Admin"
-            : roleByOrgId.get(orgId) || "Member";
-        return this.mapDoc(d, role);
-      });
+      return Promise.all(
+        docs.map(async (d) => {
+          const orgId = d._id.toString();
+          const roleKey =
+            userId && d.ownerId === userId
+              ? SYSTEM_ROLE_KEYS.ADMIN
+              : roleKeyByOrgId.get(orgId) || SYSTEM_ROLE_KEYS.SALES_EXECUTIVE;
+          const role = toLegacyBaseAccess(roleKey);
+          const roleInfo = await RbacService.getRoleInfo(orgId, roleKey);
+          return this.mapDoc(
+            d,
+            role,
+            roleKey,
+            roleInfo.name,
+            roleInfo.permissions
+          );
+        })
+      );
     }
 
     await this.ensureDefaultOrganisation();
     const docs = await OrganisationModel.find().sort({ isDefault: -1, createdAt: 1 }).lean();
-    return docs.map((d) => this.mapDoc(d, "Admin"));
+    return docs.map((d) =>
+      this.mapDoc(
+        d,
+        "Admin",
+        SYSTEM_ROLE_KEYS.ADMIN,
+        "Admin",
+        [...ALL_PERMISSIONS]
+      )
+    );
   }
 
   static async getUserRoleInOrganisation(
@@ -183,7 +206,52 @@ export class OrganisationService {
       .lean();
 
     if (!member) return null;
-    return member.role === "Admin" ? "Admin" : "Member";
+    return toLegacyBaseAccess(member.role);
+  }
+
+  static async getUserPermissions(
+    organisationId: string,
+    userId?: string,
+    email?: string
+  ): Promise<{ roleKey: string | null; permissions: string[] }> {
+    await connectDB();
+    if (!mongoose.Types.ObjectId.isValid(organisationId)) {
+      return { roleKey: null, permissions: [] };
+    }
+
+    const org = await OrganisationModel.findById(organisationId)
+      .select("ownerId")
+      .lean();
+    if (!org) return { roleKey: null, permissions: [] };
+    if (userId && org.ownerId === userId) {
+      const permissions = await RbacService.getPermissionsForRole(
+        organisationId,
+        SYSTEM_ROLE_KEYS.ADMIN
+      );
+      return { roleKey: SYSTEM_ROLE_KEYS.ADMIN, permissions };
+    }
+
+    const cleanEmail = email?.trim().toLowerCase();
+    const memberFilter: Record<string, unknown>[] = [];
+    if (userId) memberFilter.push({ userId });
+    if (cleanEmail) memberFilter.push({ email: cleanEmail });
+    if (memberFilter.length === 0) return { roleKey: null, permissions: [] };
+
+    const member = await OrganizationMemberModel.findOne({
+      organisationId,
+      status: "Active",
+      $or: memberFilter,
+    })
+      .select("role")
+      .lean();
+
+    if (!member) return { roleKey: null, permissions: [] };
+    const roleKey = normalizeRoleKey(member.role);
+    const permissions = await RbacService.getPermissionsForRole(
+      organisationId,
+      roleKey
+    );
+    return { roleKey, permissions };
   }
 
   /**

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { CreateOrganisationInput, Organisation, UpdateOrganisationInput } from "@/types/organisation";
+import { CreateOrganisationInput, Organisation, UpdateOrganisationInput } from "@/components/generic/organisation/organisation.types";
 
 interface OrganisationContextValue {
   organisations: Organisation[];

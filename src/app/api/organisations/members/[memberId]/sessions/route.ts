@@ -1,0 +1,153 @@
+import { connectDB } from "@/lib/db";
+import { NextRequest, NextResponse } from "next/server";
+import { PERMISSIONS } from "@/constants/rbac.constants";
+import { getSessionFromCookies } from "@/lib/auth-session";
+import { OrganisationService } from "@/services/organisation.service";
+import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
+import { listActiveSessions, revokeAllSessions, revokeSessionByFamily } from "@/lib/auth-refresh";
+
+/**
+ * GET /api/organisations/members/:memberId/sessions?organisationId=...
+ * Returns all active devices & rich session metadata for a specific organisation member.
+ */
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ memberId: string }> }
+) {
+  try {
+    await connectDB();
+    const session = await getSessionFromCookies();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { memberId } = await context.params;
+    const organisationId =
+      request.nextUrl.searchParams.get("organisationId")?.trim() || "";
+
+    if (!memberId || !organisationId) {
+      return NextResponse.json(
+        { error: "memberId and organisationId are required" },
+        { status: 400 }
+      );
+    }
+
+    const { permissions } = await OrganisationService.getUserPermissions(
+      organisationId,
+      session.userId,
+      session.email
+    );
+    if (!permissions.includes(PERMISSIONS.MEMBERS_SESSIONS_VIEW)) {
+      return NextResponse.json(
+        { error: "Forbidden: View member active devices permission required" },
+        { status: 403 }
+      );
+    }
+
+    const member = await OrganizationMemberModel.findOne({
+      _id: memberId,
+      organisationId,
+    })
+      .select("userId name email")
+      .lean();
+
+    if (!member) {
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
+    }
+
+    if (!member.userId) {
+      return NextResponse.json({
+        success: true,
+        sessions: [],
+        count: 0,
+      });
+    }
+
+    const sessions = await listActiveSessions(
+      String(member.userId),
+      session.userId === String(member.userId) ? session.sid : undefined
+    );
+
+    return NextResponse.json({
+      success: true,
+      sessions,
+      count: sessions.length,
+    });
+  } catch (error) {
+    console.error("GET /api/organisations/members/[memberId]/sessions error:", error);
+    return NextResponse.json(
+      { error: "Failed to load member sessions" },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * DELETE /api/organisations/members/:memberId/sessions?organisationId=...&sessionId=...&all=true
+ * Force-logs out a member from one specific device or all active devices.
+ */
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ memberId: string }> }
+) {
+  try {
+    await connectDB();
+    const session = await getSessionFromCookies();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { memberId } = await context.params;
+    const organisationId =
+      request.nextUrl.searchParams.get("organisationId")?.trim() || "";
+    const sessionId =
+      request.nextUrl.searchParams.get("sessionId")?.trim() || "";
+    const revokeAll = request.nextUrl.searchParams.get("all") === "true";
+
+    if (!memberId || !organisationId || (!revokeAll && !sessionId)) {
+      return NextResponse.json(
+        { error: "memberId, organisationId, and sessionId (or all=true) are required" },
+        { status: 400 }
+      );
+    }
+
+    const { permissions } = await OrganisationService.getUserPermissions(
+      organisationId,
+      session.userId,
+      session.email
+    );
+    if (!permissions.includes(PERMISSIONS.MEMBERS_SESSIONS_REVOKE)) {
+      return NextResponse.json(
+        { error: "Forbidden: Force logout member devices permission required" },
+        { status: 403 }
+      );
+    }
+
+    const member = await OrganizationMemberModel.findOne({
+      _id: memberId,
+      organisationId,
+    })
+      .select("userId")
+      .lean();
+
+    if (!member || !member.userId) {
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
+    }
+
+    const targetUserId = String(member.userId);
+    const revokedCount = revokeAll
+      ? await revokeAllSessions(targetUserId)
+      : await revokeSessionByFamily(targetUserId, sessionId);
+
+    return NextResponse.json({
+      success: true,
+      revokedCount,
+    });
+  } catch (error) {
+    console.error("DELETE /api/organisations/members/[memberId]/sessions error:", error);
+    return NextResponse.json(
+      { error: "Failed to revoke member session" },
+      { status: 500 }
+    );
+  }
+}

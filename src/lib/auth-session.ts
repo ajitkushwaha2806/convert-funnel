@@ -1,21 +1,26 @@
 import { cookies, headers } from "next/headers";
 
 export const SESSION_COOKIE_NAME = "leadio_session";
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
+export const REFRESH_COOKIE_NAME = "leadio_refresh";
+
+// Short-lived access token (15 minutes) + long-lived rotating refresh token (30 days)
+export const ACCESS_TOKEN_MAX_AGE_SECONDS = 60 * 15;
+export const REFRESH_TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 export interface SessionPayload {
   userId: string;
   email: string;
   name: string;
+  sid?: string;
   exp: number;
 }
 
 function getSecret(): string {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.CLERK_SECRET_KEY ||
-    "leadio-dev-auth-secret-change-in-prod"
-  );
+  const secret = process.env.AUTH_SECRET || process.env.CLERK_SECRET_KEY;
+  if (!secret && process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET is required in production");
+  }
+  return secret || "leadio-dev-auth-secret-change-in-prod";
 }
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -27,7 +32,9 @@ function toBase64Url(bytes: Uint8Array): string {
 }
 
 function fromBase64Url(str: string): Uint8Array {
-  const padded = str.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (str.length % 4)) % 4);
+  const padded =
+    str.replace(/-/g, "+").replace(/_/g, "/") +
+    "=".repeat((4 - (str.length % 4)) % 4);
   const binary = atob(padded);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
@@ -48,14 +55,35 @@ async function getHmacKey() {
 }
 
 /**
- * Edge & Node compatible HMAC-SHA256 session token signer
+ * Edge & Node compatible SHA-256 hash (hex) for opaque refresh tokens.
+ */
+export async function hashOpaqueToken(rawToken: string): Promise<string> {
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest("SHA-256", enc.encode(rawToken));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Edge & Node compatible cryptographically secure opaque token generator.
+ */
+export function generateOpaqueToken(byteLength = 32): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return toBase64Url(bytes);
+}
+
+/**
+ * Edge & Node compatible HMAC-SHA256 access token signer (15m lifetime).
  */
 export async function signSessionToken(
-  user: Omit<SessionPayload, "exp">
+  user: Omit<SessionPayload, "exp">,
+  ttlSeconds: number = ACCESS_TOKEN_MAX_AGE_SECONDS
 ): Promise<string> {
   const payload: SessionPayload = {
     ...user,
-    exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SECONDS,
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
   };
   const enc = new TextEncoder();
   const payloadB64 = toBase64Url(enc.encode(JSON.stringify(payload)));
@@ -66,7 +94,7 @@ export async function signSessionToken(
 }
 
 /**
- * Edge & Node compatible HMAC-SHA256 session token verifier
+ * Edge & Node compatible HMAC-SHA256 access token verifier.
  */
 export async function verifySessionToken(
   token: string | undefined | null
@@ -98,32 +126,56 @@ export async function verifySessionToken(
   }
 }
 
-export async function setSessionCookie(token: string) {
-  const cookieStore = await cookies();
+async function isHttpsRequest(): Promise<boolean> {
   const headerStore = await headers();
   const proto = headerStore.get("x-forwarded-proto") || "";
-  const isHttps =
+  return (
     proto.split(",")[0].trim() === "https" ||
-    process.env.COOKIE_SECURE === "true";
+    process.env.COOKIE_SECURE === "true"
+  );
+}
+
+export async function setSessionCookie(token: string) {
+  const cookieStore = await cookies();
+  const isHttps = await isHttpsRequest();
 
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: isHttps,
     path: "/",
-    maxAge: SESSION_MAX_AGE_SECONDS,
+    maxAge: ACCESS_TOKEN_MAX_AGE_SECONDS,
+  });
+}
+
+export async function setRefreshCookie(rawRefreshToken: string) {
+  const cookieStore = await cookies();
+  const isHttps = await isHttpsRequest();
+
+  cookieStore.set(REFRESH_COOKIE_NAME, rawRefreshToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttps,
+    path: "/",
+    maxAge: REFRESH_TOKEN_MAX_AGE_SECONDS,
   });
 }
 
 export async function clearSessionCookie() {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
+  cookieStore.delete(REFRESH_COOKIE_NAME);
 }
 
 export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   return verifySessionToken(token);
+}
+
+export async function getRefreshTokenFromCookies(): Promise<string | undefined> {
+  const cookieStore = await cookies();
+  return cookieStore.get(REFRESH_COOKIE_NAME)?.value;
 }
 
 export async function getSessionTokenFromCookies(): Promise<string | undefined> {

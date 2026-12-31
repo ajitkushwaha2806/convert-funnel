@@ -6,7 +6,7 @@ import {
   LeadStatus,
   PaymentStatus,
   ServiceType,
-} from "@/types/lead";
+} from "@/components/pages/leads/leads.types";
 
 export interface ILeadDocument extends Document {
   organisationId?: string;

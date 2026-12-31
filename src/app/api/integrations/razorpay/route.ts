@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { getSessionFromCookies } from "@/lib/auth-session";
 import { OrganisationService } from "@/services/organisation.service";
+import { PERMISSIONS } from "@/constants/rbac.constants";
 import { RazorpayIntegrationModel } from "@/models/RazorpayIntegration.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import {
@@ -46,14 +47,14 @@ async function requireAdmin(organisationId: string) {
   if (!session) {
     return { error: "Unauthorized", status: 401 as const, session: null };
   }
-  const role = await OrganisationService.getUserRoleInOrganisation(
+  const { permissions } = await OrganisationService.getUserPermissions(
     organisationId,
     session.userId,
     session.email
   );
-  if (role === "Member") {
+  if (!permissions.includes(PERMISSIONS.INTEGRATIONS_MANAGE)) {
     return {
-      error: "Forbidden: Admin access required",
+      error: "Forbidden: Integrations permission required",
       status: 403 as const,
       session: null,
     };

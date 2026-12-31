@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/db";
 import { UserModel } from "@/models/User.model";
 import { OtpModel } from "@/models/Otp.model";
 import { hashOtpCode, hashPassword } from "@/lib/auth-password";
-import { setSessionCookie, signSessionToken } from "@/lib/auth-session";
+import { extractAuthRequestMeta, issueAuthSession } from "@/lib/auth-refresh";
 import { OrganisationService } from "@/services/organisation.service";
 
 export async function POST(request: NextRequest) {
@@ -159,12 +159,14 @@ export async function POST(request: NextRequest) {
       inviteToken: body?.inviteToken ? String(body.inviteToken) : undefined,
     });
 
-    const token = await signSessionToken({
-      userId: user._id.toString(),
-      email: user.email,
-      name: user.name,
-    });
-    await setSessionCookie(token);
+    await issueAuthSession(
+      {
+        userId: user._id.toString(),
+        email: user.email,
+        name: user.name,
+      },
+      extractAuthRequestMeta(request)
+    );
 
     return NextResponse.json({
       success: true,

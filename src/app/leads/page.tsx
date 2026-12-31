@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { LeadTable } from "@/components/lead-table";
-import { AddLeadModal } from "@/components/lead-table/components/add-lead-modal";
-import { WorkspaceShell } from "@/components/sidebar/workspace-shell";
-import { Lead } from "@/types/lead";
-import { formatINR } from "@/components/lead-table/constants/lead-table.constants";
+import { LeadTable } from "@/components/pages/leads";
+import { AddLeadModal } from "@/components/pages/leads/components/add-lead-modal";
+import { WorkspaceShell } from "@/components/generic/sidebar/workspace-shell";
+import { Lead } from "@/components/pages/leads/leads.types";
+import { formatINR } from "@/components/pages/leads/constants/lead-table.constants";
 
 export default function Home() {
   const [notification, setNotification] = useState<{

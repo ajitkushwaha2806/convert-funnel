@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LeadService } from "@/services/lead.service";
 import { OrganisationService } from "@/services/organisation.service";
+import { PERMISSIONS } from "@/constants/rbac.constants";
 import { LeadModel } from "@/models/Lead.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { getSessionFromCookies } from "@/lib/auth-session";
-import { AssignmentFilter, CreateLeadInput, LeadSource, LeadStatus, ServiceType, SortOrder } from "@/types/lead";
+import { AssignmentFilter, CreateLeadInput, LeadSource, LeadStatus, ServiceType, SortOrder } from "@/components/pages/leads/leads.types";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -80,12 +81,13 @@ export async function GET(request: NextRequest) {
     if (organisationId) {
       const session = await getSessionFromCookies();
       if (session) {
-        const role = await OrganisationService.getUserRoleInOrganisation(
-          organisationId,
-          session.userId,
-          session.email
-        );
-        if (role === "Member") {
+        const { roleKey, permissions } =
+          await OrganisationService.getUserPermissions(
+            organisationId,
+            session.userId,
+            session.email
+          );
+        if (roleKey && !permissions.includes(PERMISSIONS.LEADS_VIEW_ALL)) {
           isMember = true;
           const member = await OrganizationMemberModel.findOne({
             organisationId,
@@ -201,12 +203,13 @@ export async function POST(request: NextRequest) {
     let autoAssignedTo = body.assignedTo;
     let isAdminCreator = false;
     if (organisationId && session) {
-      const role = await OrganisationService.getUserRoleInOrganisation(
-        organisationId,
-        session.userId,
-        session.email
-      );
-      if (role === "Member") {
+      const { roleKey, permissions } =
+        await OrganisationService.getUserPermissions(
+          organisationId,
+          session.userId,
+          session.email
+        );
+      if (roleKey && !permissions.includes(PERMISSIONS.LEADS_ASSIGN)) {
         if (!autoAssignedTo) {
           const member = await OrganizationMemberModel.findOne({
             organisationId,
@@ -289,6 +292,33 @@ export async function PATCH(request: NextRequest) {
         .lean();
       targetOrgId = existingLead?.organisationId;
     }
+
+    if (session && targetOrgId) {
+      const { permissions } = await OrganisationService.getUserPermissions(
+        targetOrgId,
+        session.userId,
+        session.email
+      );
+      const isAssignOnly =
+        effectiveUpdates?.assignedTo !== undefined &&
+        Object.keys(effectiveUpdates).every(
+          (k) => k === "assignedTo" || k === "organisationId"
+        );
+      if (isAssignOnly) {
+        if (!permissions.includes(PERMISSIONS.LEADS_ASSIGN)) {
+          return NextResponse.json(
+            { error: "Forbidden: Lead assignment permission required" },
+            { status: 403, headers: corsHeaders }
+          );
+        }
+      } else if (!permissions.includes(PERMISSIONS.LEADS_EDIT)) {
+        return NextResponse.json(
+          { error: "Forbidden: Lead edit permission required" },
+          { status: 403, headers: corsHeaders }
+        );
+      }
+    }
+
     const actor = await resolveActor(session, targetOrgId);
     const updated = await LeadService.updateLead(id, effectiveUpdates, actor);
 
@@ -318,6 +348,26 @@ export async function DELETE(request: NextRequest) {
 
     if (!id) {
       return NextResponse.json({ error: "Lead ID is required" }, { status: 400, headers: corsHeaders });
+    }
+
+    const session = await getSessionFromCookies();
+    if (session) {
+      const existingLead = await LeadModel.findById(id)
+        .select("organisationId")
+        .lean();
+      if (existingLead?.organisationId) {
+        const { permissions } = await OrganisationService.getUserPermissions(
+          existingLead.organisationId,
+          session.userId,
+          session.email
+        );
+        if (!permissions.includes(PERMISSIONS.LEADS_DELETE)) {
+          return NextResponse.json(
+            { error: "Forbidden: Lead delete permission required" },
+            { status: 403, headers: corsHeaders }
+          );
+        }
+      }
     }
 
     const deleted = await LeadService.deleteLead(id);

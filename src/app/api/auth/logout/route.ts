@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { clearSessionCookie } from "@/lib/auth-session";
+import { revokeCurrentAuthSession } from "@/lib/auth-refresh";
 
 export async function POST() {
-  await clearSessionCookie();
+  await revokeCurrentAuthSession();
   return NextResponse.json({ loggedOut: true });
 }

@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
+import NextTopLoader from "nextjs-toploader";
 import { OrganisationProvider } from "@/contexts/organisation-context";
 import { RealtimeProvider } from "@/contexts/realtime-context";
-import { ThemeProvider } from "@/components/theme/theme-provider";
-import { PostHogProvider } from "@/components/providers/posthog-provider";
-import { SplashScreen } from "@/components/splash-screen";
+import { QueryProvider } from "@/components/generic/providers/query-provider";
+import { ThemeProvider } from "@/components/generic/theme/theme-provider";
+import { PostHogProvider } from "@/components/generic/providers/posthog-provider";
+import { SplashScreen } from "@/components/global/splash-screen";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -92,14 +94,28 @@ export default function RootLayout({
         />
       </head>
       <body className={`${poppins.className} font-sans antialiased`} suppressHydrationWarning>
+        <NextTopLoader
+          color="#ca614e"
+          initialPosition={0.12}
+          crawlSpeed={180}
+          height={3}
+          crawl
+          showSpinner={false}
+          easing="ease"
+          speed={200}
+          shadow="0 0 10px rgba(202,97,78,0.45),0 0 4px rgba(202,97,78,0.35)"
+          zIndex={1600}
+        />
         <SplashScreen />
-        <ThemeProvider>
-          <OrganisationProvider>
-            <PostHogProvider>
-              <RealtimeProvider>{children}</RealtimeProvider>
-            </PostHogProvider>
-          </OrganisationProvider>
-        </ThemeProvider>
+        <QueryProvider>
+          <ThemeProvider>
+            <OrganisationProvider>
+              <PostHogProvider>
+                <RealtimeProvider>{children}</RealtimeProvider>
+              </PostHogProvider>
+            </OrganisationProvider>
+          </ThemeProvider>
+        </QueryProvider>
       </body>
     </html>
   );

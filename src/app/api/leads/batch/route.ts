@@ -3,9 +3,11 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { LeadModel } from "@/models/Lead.model";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
+import { RbacService } from "@/services/rbac.service";
+import { PERMISSIONS } from "@/constants/rbac.constants";
 import { LeadService } from "@/services/lead.service";
 import { getSessionFromCookies } from "@/lib/auth-session";
-import { CreateLeadInput } from "@/types/lead";
+import { CreateLeadInput } from "@/components/pages/leads/leads.types";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -73,7 +75,13 @@ export async function POST(request: NextRequest) {
           name: member.name || session.name || session.email,
           email: member.email || session.email,
         };
-        if (member.role === "Member") {
+        const memberPerms = body.organisationId
+          ? await RbacService.getPermissionsForRole(
+              body.organisationId,
+              member.role
+            )
+          : [];
+        if (!memberPerms.includes(PERMISSIONS.LEADS_ASSIGN)) {
           const mName = member.name || session.name || session.email || "Member";
           memberAutoAssign = {
             id: member._id.toString(),

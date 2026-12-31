@@ -1,4 +1,4 @@
-import { PaymentStatus } from "@/types/lead";
+import { PaymentStatus } from "@/components/pages/leads/leads.types";
 
 /**
  * Lead business logic helpers
