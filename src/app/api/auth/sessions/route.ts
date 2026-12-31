@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { OrganisationService } from "@/services/organisation.service";
 import { clearSessionCookie, getSessionFromCookies } from "@/lib/auth-session";
-import { extractAuthRequestMeta, isSessionFamilyActive, issueAuthSession, listActiveSessions } from "@/lib/auth-refresh";
+import { extractAuthRequestMeta, isSessionFamilyActive, listActiveSessions, upgradeLegacySession } from "@/lib/auth-refresh";
 
 /**
  * GET /api/auth/sessions
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
         await clearSessionCookie();
         return NextResponse.json({ error: "Account inactive" }, { status: 401 });
       }
-      const issued = await issueAuthSession(
+      const issued = await upgradeLegacySession(
         {
           userId: session.userId,
           email: session.email,

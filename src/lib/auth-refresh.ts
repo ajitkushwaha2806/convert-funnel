@@ -308,6 +308,82 @@ export async function revokeAllSessions(
   return result.modifiedCount ?? 0;
 }
 
+const legacyUpgradeLocks = new Map<
+  string,
+  Promise<{ accessToken: string; refreshToken: string; familyId: string }>
+>();
+
+/**
+ * Race-safe silent upgrade for legacy cookies (without `sid`).
+ * Prevents parallel requests (e.g. multiple /api/auth/me calls on page load)
+ * from creating duplicate RefreshToken rows for the same browser.
+ */
+export async function upgradeLegacySession(
+  user: Omit<SessionPayload, "exp">,
+  meta: AuthRequestMeta = {}
+): Promise<{ accessToken: string; refreshToken: string; familyId: string }> {
+  await connectDB();
+
+  const existingRefresh = await getRefreshTokenFromCookies();
+  if (existingRefresh) {
+    const existingHash = await hashOpaqueToken(existingRefresh);
+    const existingDoc = await RefreshTokenModel.findOne({
+      tokenHash: existingHash,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    })
+      .select("familyId")
+      .lean();
+    if (existingDoc?.familyId) {
+      const accessToken = await signSessionToken({
+        ...user,
+        sid: existingDoc.familyId,
+      });
+      await setSessionCookie(accessToken);
+      return {
+        accessToken,
+        refreshToken: existingRefresh,
+        familyId: existingDoc.familyId,
+      };
+    }
+  }
+
+  const lockKey = `${user.userId}:${meta.userAgent || ""}:${meta.ipAddress || ""}`;
+  const inFlight = legacyUpgradeLocks.get(lockKey);
+  if (inFlight) {
+    const result = await inFlight;
+    await setSessionCookie(result.accessToken);
+    await setRefreshCookie(result.refreshToken);
+    return result;
+  }
+
+  const promise = (async () => {
+    const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+    const recent = await RefreshTokenModel.findOne({
+      userId: user.userId,
+      userAgent: meta.userAgent || "",
+      ipAddress: meta.ipAddress || "",
+      revokedAt: null,
+      createdAt: { $gt: twoMinutesAgo },
+      expiresAt: { $gt: new Date() },
+    })
+      .sort({ createdAt: -1 })
+      .select("familyId")
+      .lean();
+
+    if (recent?.familyId) {
+      return issueAuthSession(user, meta, recent.familyId);
+    }
+
+    return issueAuthSession(user, meta);
+  })().finally(() => {
+    legacyUpgradeLocks.delete(lockKey);
+  });
+
+  legacyUpgradeLocks.set(lockKey, promise);
+  return promise;
+}
+
 /**
  * Revokes the current refresh token in MongoDB and clears both auth cookies.
  */
