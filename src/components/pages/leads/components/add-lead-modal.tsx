@@ -12,7 +12,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FloatingField } from "@/components/ui/floating-field";
-import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
 import {
   Select,
@@ -29,12 +28,12 @@ import {
   ServiceType,
 } from "@/components/pages/leads/leads.types";
 import {
-  SERVICES_CONFIG,
   SOURCE_LABELS,
   STATUS_CONFIG,
   TEAM_MEMBERS,
 } from "@/constants/lead.constants";
-import { ServiceSolidIcon, StatusSolidIcon } from "./lead-table-cell-renderers";
+import { SERVICE_COLOR_CLASS_MAP, useServiceCatalog } from "@/components/pages/services";
+import { StatusSolidIcon } from "./lead-table-cell-renderers";
 import {
   Building2,
   Calendar,
@@ -60,16 +59,14 @@ interface AddLeadModalProps {
 
 export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) {
   const { activeOrgId } = useOrganisation();
+  const { activeServices, isLoading: servicesLoading } = useServiceCatalog(activeOrgId);
   const [restaurantName, setRestaurantName] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [zomatoUrl, setZomatoUrl] = useState("");
   const [city, setCity] = useState("Mumbai, MH");
-  const [services, setServices] = useState<ServiceType[]>([
-    "fssai_license",
-    "swiggy_onboarding",
-  ]);
+  const [services, setServices] = useState<ServiceType[]>([]);
   const [status, setStatus] = useState<LeadStatus>("new");
   const [source, setSource] = useState<string>("whatsapp");
   const [orgSources, setOrgSources] = useState<
@@ -273,41 +270,62 @@ export function AddLeadModal({ isOpen, onClose, onSuccess }: AddLeadModalProps) 
               icon={Link2}
             />
 
-            {/* Services Checklist */}
+            {/* Services (fetched from workspace catalog) */}
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <Layers className="h-3.5 w-3.5 text-primary" />
-                  <span>Food-Tech Services</span>
+                  <span>Services</span>
                   <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-bold tabular-nums normal-case">
                     {services.length} selected
                   </span>
                 </label>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                {(Object.keys(SERVICES_CONFIG) as ServiceType[]).map((serviceKey) => {
-                  const config = SERVICES_CONFIG[serviceKey];
-                  const isChecked = services.includes(serviceKey);
-                  return (
-                    <label
-                      key={serviceKey}
-                      className={`flex items-center gap-2 p-2 rounded-md border cursor-pointer transition-all min-w-0 ${
-                        isChecked
-                          ? `${config.color} font-semibold shadow-2xs`
-                          : "border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-300"
-                      }`}
-                    >
-                      <Checkbox
-                        checked={isChecked}
-                        onCheckedChange={() => toggleService(serviceKey)}
-                      />
-                      <ServiceSolidIcon service={serviceKey} className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate text-[11.5px]">{config.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
+              {servicesLoading ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="h-7 w-24 rounded-sm bg-slate-100 dark:bg-zinc-800 animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : activeServices.length === 0 ? (
+                <div className="rounded-sm bg-slate-50 dark:bg-zinc-900 px-3 py-2.5 text-xs text-slate-500">
+                  No services created in this workspace yet.
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {activeServices.map((svc) => {
+                    const key = svc.key as ServiceType;
+                    const isChecked = services.includes(key);
+                    const badgeClass =
+                      SERVICE_COLOR_CLASS_MAP[svc.colorKey] ||
+                      SERVICE_COLOR_CLASS_MAP.sky;
+
+                    return (
+                      <button
+                        key={svc.id}
+                        type="button"
+                        onClick={() => toggleService(key)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-xs transition-all cursor-pointer select-none ${badgeClass} ${
+                          isChecked
+                            ? "ring-2 ring-primary/60 font-bold shadow-2xs"
+                            : "opacity-85 hover:opacity-100 font-medium"
+                        }`}
+                      >
+                        {isChecked ? (
+                          <CheckCircle2 className="size-3.5 shrink-0" />
+                        ) : (
+                          <Plus className="size-3.5 shrink-0 opacity-75" />
+                        )}
+                        <span className="whitespace-nowrap">{svc.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Status & Source */}

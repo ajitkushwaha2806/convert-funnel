@@ -1,19 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Dialog,
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { GlobalBadge, GlobalButton } from "@/components/global";
-import { ServiceSolidIcon } from "./lead-table-cell-renderers";
+import { useServiceCatalog } from "@/components/pages/services";
+import { useOrganisation } from "@/contexts/organisation-context";
 import { Lead, PaymentStatus, ServiceType } from "@/components/pages/leads/leads.types";
-import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
-import { SERVICES_CONFIG, formatINR } from "../constants/lead-table.constants";
-import { CheckCircle2, Clock, IndianRupee, Layers, X } from "lucide-react";
+import { formatINR } from "../constants/lead-table.constants";
+import { CheckCircle2, IndianRupee, Layers, Plus, X } from "lucide-react";
 
 interface ConvertedModalProps {
   lead: Lead | null;
@@ -31,7 +31,15 @@ function ConvertedForm({
   onClose: () => void;
   onConfirm: (updatedLead: Partial<Lead>) => void;
 }) {
+  const { activeOrgId } = useOrganisation();
+  const { activeServices, getServiceMeta } = useServiceCatalog(activeOrgId);
   const isAlreadyConverted = lead.status === "converted";
+
+  const serviceKeys = useMemo(() => {
+    const keys = new Set<string>(lead.services || []);
+    for (const s of activeServices) keys.add(s.key);
+    return Array.from(keys) as ServiceType[];
+  }, [activeServices, lead.services]);
 
   const [mode, setMode] = useState<"initial" | "repeat" | "edit">(
     isAlreadyConverted ? "repeat" : "initial"
@@ -49,16 +57,6 @@ function ConvertedForm({
   const [additionalReceivedAmount, setAdditionalReceivedAmount] = useState<number>(0);
   const [repeatServicesToAdd, setRepeatServicesToAdd] = useState<ServiceType[]>([]);
   const [repeatNotes, setRepeatNotes] = useState<string>("");
-
-  // Reminder date & time
-  const [paymentDueDate, setPaymentDueDate] = useState<string>(
-    lead.paymentDueDate ? lead.paymentDueDate.slice(0, 10) : ""
-  );
-  const [paymentDueTime, setPaymentDueTime] = useState<string>(
-    lead.paymentDueDate && lead.paymentDueDate.includes("T")
-      ? lead.paymentDueDate.slice(11, 16)
-      : "17:00"
-  );
 
   const toggleInitialService = (serviceKey: ServiceType) => {
     setSelectedServices((prev) =>
@@ -91,17 +89,12 @@ function ConvertedForm({
       : "unpaid";
 
   const handleSave = () => {
-    let combinedIso: string | undefined = undefined;
-    if (paymentDueDate) {
-      const [year, month, day] = paymentDueDate.split("-").map(Number);
-      const [hours, minutes] = (paymentDueTime || "17:00").split(":").map(Number);
-      combinedIso = new Date(year, month - 1, day, hours || 17, minutes || 0, 0, 0).toISOString();
-    }
+    const combinedIso: string | undefined = lead.paymentDueDate;
 
     if (mode === "repeat") {
       const allServices = Array.from(new Set([...(lead.services || []), ...repeatServicesToAdd]));
       const addedLabels = repeatServicesToAdd
-        .map((s) => SERVICES_CONFIG[s]?.label || s)
+        .map((s) => getServiceMeta(s).label)
         .join(", ");
 
       const notesText = repeatNotes.trim()
@@ -179,38 +172,52 @@ function ConvertedForm({
 
         {/* Services */}
         <div className="space-y-2">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 pr-6">
+          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5 pr-6">
             <Layers className="h-3.5 w-3.5 text-primary" />
             <span>Services</span>
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
-            {(Object.keys(SERVICES_CONFIG) as ServiceType[]).map((serviceKey) => {
-              const config = SERVICES_CONFIG[serviceKey];
-              const isChecked =
-                mode === "repeat"
-                  ? repeatServicesToAdd.includes(serviceKey)
-                  : selectedServices.includes(serviceKey);
-              const onToggle = () =>
-                mode === "repeat"
-                  ? toggleRepeatService(serviceKey)
-                  : toggleInitialService(serviceKey);
+          {serviceKeys.length === 0 ? (
+            <div className="rounded-sm bg-slate-50 dark:bg-zinc-900 px-3 py-2.5 text-xs text-slate-500 flex items-center justify-between gap-2">
+              <span>No services created yet.</span>
+              <Link href="/services" className="text-primary font-semibold hover:underline">
+                Create service
+              </Link>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {serviceKeys.map((serviceKey) => {
+                const meta = getServiceMeta(serviceKey);
+                const isChecked =
+                  mode === "repeat"
+                    ? repeatServicesToAdd.includes(serviceKey)
+                    : selectedServices.includes(serviceKey);
+                const onToggle = () =>
+                  mode === "repeat"
+                    ? toggleRepeatService(serviceKey)
+                    : toggleInitialService(serviceKey);
 
-              return (
-                <label
-                  key={serviceKey}
-                  className={`flex items-center gap-2 px-2.5 py-2 rounded-sm border transition-all cursor-pointer select-none ${
-                    isChecked
-                      ? "bg-primary/10 border-primary/40 text-primary font-semibold shadow-2xs"
-                      : "border-slate-200/80 bg-slate-50/70 hover:bg-slate-100/70 text-slate-700 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-300"
-                  }`}
-                >
-                  <Checkbox checked={isChecked} onCheckedChange={onToggle} />
-                  <ServiceSolidIcon service={serviceKey} className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate text-xs">{config.label}</span>
-                </label>
-              );
-            })}
-          </div>
+                return (
+                  <button
+                    key={serviceKey}
+                    type="button"
+                    onClick={onToggle}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-xs transition-all cursor-pointer select-none ${meta.badgeClass} ${
+                      isChecked
+                        ? "ring-2 ring-primary/60 font-bold shadow-2xs"
+                        : "opacity-85 hover:opacity-100 font-medium"
+                    }`}
+                  >
+                    {isChecked ? (
+                      <CheckCircle2 className="size-3.5 shrink-0" />
+                    ) : (
+                      <Plus className="size-3.5 shrink-0 opacity-75" />
+                    )}
+                    <span className="whitespace-nowrap">{meta.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Deal & Advance Inputs */}
@@ -262,24 +269,38 @@ function ConvertedForm({
           </div>
         </div>
 
-        {/* Compact Financial Summary Strip */}
-        <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-sm border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/60 text-xs">
-          <div className="flex items-center gap-4 tabular-nums">
+        {/* Financial Summary Strip */}
+        <div
+          className={`flex items-center justify-between gap-3 px-3.5 py-3 rounded-sm text-xs ${
+            calculatedPaymentStatus === "paid"
+              ? "bg-emerald-50/80 dark:bg-emerald-950/30"
+              : calculatedPaymentStatus === "partial"
+              ? "bg-amber-50/80 dark:bg-amber-950/30"
+              : "bg-rose-50/60 dark:bg-rose-950/25"
+          }`}
+        >
+          <div className="grid grid-cols-3 gap-4 flex-1 min-w-0 tabular-nums">
             <div className="flex flex-col">
-              <span className="text-[10px] font-medium text-slate-400">Total</span>
-              <strong className="text-slate-900 dark:text-zinc-100">
+              <span className="text-[10.5px] font-medium text-slate-500 dark:text-zinc-400">
+                Total
+              </span>
+              <strong className="text-sm font-extrabold text-slate-900 dark:text-zinc-100">
                 {formatINR(combinedDealAmount)}
               </strong>
             </div>
             <div className="flex flex-col">
-              <span className="text-[10px] font-medium text-slate-400">Paid</span>
-              <strong className="text-emerald-600">
+              <span className="text-[10.5px] font-medium text-slate-500 dark:text-zinc-400">
+                Paid
+              </span>
+              <strong className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
                 {formatINR(combinedReceivedAmount)}
               </strong>
             </div>
             <div className="flex flex-col">
-              <span className="text-[10px] font-medium text-slate-400">Due</span>
-              <strong className="text-rose-600">
+              <span className="text-[10.5px] font-medium text-slate-500 dark:text-zinc-400">
+                Due
+              </span>
+              <strong className="text-sm font-extrabold text-rose-600 dark:text-rose-400">
                 {formatINR(combinedPendingAmount)}
               </strong>
             </div>
@@ -293,7 +314,7 @@ function ConvertedForm({
                 ? "warning"
                 : "error"
             }
-            className="uppercase tracking-wider"
+            className="border-0 uppercase tracking-wider shrink-0"
             text={calculatedPaymentStatus}
           />
         </div>
@@ -310,24 +331,6 @@ function ConvertedForm({
               onChange={(e) => setRepeatNotes(e.target.value)}
               className="h-9 text-xs rounded-sm bg-slate-50/60 focus:bg-white dark:bg-zinc-900"
             />
-          </div>
-        )}
-
-        {/* Payment Reminder (only when pending amount exists) */}
-        {combinedPendingAmount > 0 && (
-          <div className="space-y-2 rounded-sm border border-slate-200/80 dark:border-zinc-800 p-3 bg-slate-50/50 dark:bg-zinc-900/40">
-            <label className="text-xs font-semibold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-primary" />
-              <span>Payment Reminder</span>
-            </label>
-            <div className="grid grid-cols-2 gap-2.5">
-              <DatePicker
-                value={paymentDueDate}
-                onChange={setPaymentDueDate}
-                placeholder="Select date"
-              />
-              <TimePicker value={paymentDueTime} onChange={setPaymentDueTime} />
-            </div>
           </div>
         )}
       </div>

@@ -1,4 +1,4 @@
-import type { CustomerLifecycleStatus, MySalesAnalyticsData, MySalesCustomerItem, ServiceType } from "@/components/pages/leads/leads.types";
+import type { CustomerLifecycleStatus, LeadSaleCard, MySalesAnalyticsData, MySalesCustomerItem, ServiceType } from "@/components/pages/leads/leads.types";
 
 export interface GetMySalesParams {
   organisationId?: string;
@@ -13,6 +13,7 @@ export interface UpdateSalePaymentInput {
   paymentDueDate?: string;
   convertedAt?: string;
   workDone: boolean;
+  services?: ServiceType[];
   completedServices?: ServiceType[];
   customerStatus?: CustomerLifecycleStatus;
   customerStatusNote?: string;
@@ -33,12 +34,30 @@ export interface MySalesServicesCellProps {
   services: ServiceType[];
 }
 
+export interface SaveSalesCardsInput {
+  id: string;
+  organisationId?: string;
+  sales: LeadSaleCard[];
+  actionNote?: string;
+}
+
+export interface MySalesPermissions {
+  canView: boolean;
+  canAddSale: boolean;
+  canEditSale: boolean;
+  canAddPayment: boolean;
+  canMarkWork: boolean;
+  canDeleteSale: boolean;
+}
+
 export interface MySalesPaymentSheetProps {
   customer: MySalesCustomerItem | null;
   organisationId?: string;
+  permissions: MySalesPermissions;
   isSaving: boolean;
   onClose: () => void;
   onSave: (payload: UpdateSalePaymentInput) => void;
+  onSaveSales: (payload: SaveSalesCardsInput) => void;
 }
 
 export interface MySalesKpiCardsProps {

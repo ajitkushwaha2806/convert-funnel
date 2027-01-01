@@ -40,11 +40,11 @@ export async function PATCH(
       session.userId,
       session.email
     );
-    if (
-      !permissions.includes(PERMISSIONS.LEADS_EDIT) &&
-      !permissions.includes(PERMISSIONS.ORG_SETTINGS)
-    ) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!permissions.includes(PERMISSIONS.SERVICES_EDIT)) {
+      return NextResponse.json(
+        { error: "Forbidden: Edit services permission required" },
+        { status: 403 }
+      );
     }
 
     if (typeof body.label === "string" && body.label.trim()) {
@@ -108,17 +108,10 @@ export async function DELETE(
       session.userId,
       session.email
     );
-    if (
-      !permissions.includes(PERMISSIONS.LEADS_EDIT) &&
-      !permissions.includes(PERMISSIONS.ORG_SETTINGS)
-    ) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    if (doc.isSystem) {
+    if (!permissions.includes(PERMISSIONS.SERVICES_DELETE)) {
       return NextResponse.json(
-        { error: "Default system services cannot be deleted. Toggle inactive instead." },
-        { status: 400 }
+        { error: "Forbidden: Delete services permission required" },
+        { status: 403 }
       );
     }
 

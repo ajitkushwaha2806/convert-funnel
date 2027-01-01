@@ -1,26 +1,43 @@
 "use client";
 
 import { useState } from "react";
-import { SERVICES_CONFIG } from "@/constants/lead.constants";
+import { useServiceCatalog } from "@/components/pages/services";
+import { useOrganisation } from "@/contexts/organisation-context";
 import type { MySalesServicesCellProps } from "./my-sales.types";
 import type { ServiceType } from "@/components/pages/leads/leads.types";
 import { MY_SALES_COPY, SERVICES_PREVIEW_LIMIT } from "./my-sales.constants";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-function ServiceChip({ service, full = false }: { service: ServiceType; full?: boolean }) {
-  const cfg = SERVICES_CONFIG[service];
+function ServiceChip({
+  service,
+  full = false,
+  label,
+  shortLabel,
+  badgeClass,
+}: {
+  service: ServiceType;
+  full?: boolean;
+  label: string;
+  shortLabel: string;
+  badgeClass: string;
+}) {
   return (
     <span
-      className={`inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10.5px] font-semibold border-0 whitespace-nowrap ${
-        cfg?.color || "bg-slate-100 text-slate-700"
+      key={service}
+      className={`inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10.5px] font-medium border-0 whitespace-nowrap ${
+        full
+          ? badgeClass
+          : "bg-slate-100/90 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300"
       }`}
     >
-      {full ? cfg?.label || service : cfg?.short || service}
+      {full ? label : shortLabel}
     </span>
   );
 }
 
 export function MySalesServicesCell({ services }: MySalesServicesCellProps) {
+  const { activeOrgId } = useOrganisation();
+  const { getServiceMeta } = useServiceCatalog(activeOrgId);
   const [open, setOpen] = useState(false);
 
   if (!services || services.length === 0) {
@@ -35,9 +52,18 @@ export function MySalesServicesCell({ services }: MySalesServicesCellProps) {
       className="flex items-center flex-wrap gap-1"
       onClick={(e) => e.stopPropagation()}
     >
-      {visible.map((service) => (
-        <ServiceChip key={service} service={service} />
-      ))}
+      {visible.map((service) => {
+        const meta = getServiceMeta(service);
+        return (
+          <ServiceChip
+            key={service}
+            service={service}
+            label={meta.label}
+            shortLabel={meta.shortLabel}
+            badgeClass={meta.badgeClass}
+          />
+        );
+      })}
 
       {remaining > 0 && (
         <Popover open={open} onOpenChange={setOpen}>
@@ -54,9 +80,19 @@ export function MySalesServicesCell({ services }: MySalesServicesCellProps) {
               {MY_SALES_COPY.SERVICES_POPOVER_TITLE} ({services.length})
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {services.map((service) => (
-                <ServiceChip key={service} service={service} full />
-              ))}
+              {services.map((service) => {
+                const meta = getServiceMeta(service);
+                return (
+                  <ServiceChip
+                    key={service}
+                    service={service}
+                    full
+                    label={meta.label}
+                    shortLabel={meta.shortLabel}
+                    badgeClass={meta.badgeClass}
+                  />
+                );
+              })}
             </div>
           </PopoverContent>
         </Popover>

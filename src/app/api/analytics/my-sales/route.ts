@@ -1,7 +1,9 @@
 import { connectDB } from "@/lib/db";
 import { LeadService } from "@/services/lead.service";
 import { NextRequest, NextResponse } from "next/server";
+import { PERMISSIONS } from "@/constants/rbac.constants";
 import { getSessionFromCookies } from "@/lib/auth-session";
+import { OrganisationService } from "@/services/organisation.service";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 
 const NO_STORE_HEADERS = {
@@ -28,6 +30,18 @@ export async function GET(request: NextRequest) {
 
     if (organisationId) {
       await connectDB();
+      const { permissions } = await OrganisationService.getUserPermissions(
+        organisationId,
+        session.userId,
+        session.email
+      );
+      if (!permissions.includes(PERMISSIONS.MY_SALES_VIEW)) {
+        return NextResponse.json(
+          { error: "Forbidden: View My Sales permission required" },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
+
       const memberOr: Array<Record<string, string>> = [];
       if (session.userId) memberOr.push({ userId: session.userId });
       if (userEmail) memberOr.push({ email: userEmail.toLowerCase() });

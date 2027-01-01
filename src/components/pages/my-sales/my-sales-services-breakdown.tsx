@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { Layers, Plus, X } from "lucide-react";
-import { SERVICES_CONFIG } from "@/constants/lead.constants";
+import { Layers, X } from "lucide-react";
+import { useServiceCatalog } from "@/components/pages/services";
+import { useOrganisation } from "@/contexts/organisation-context";
 import { MY_SALES_COPY, formatCurrencyINR } from "./my-sales.constants";
 import type { MySalesAnalyticsData, ServiceType } from "@/components/pages/leads/leads.types";
 
@@ -17,6 +17,9 @@ export function MySalesServicesBreakdown({
   selectedService,
   onSelectService,
 }: MySalesServicesBreakdownProps) {
+  const { activeOrgId } = useOrganisation();
+  const { getServiceMeta } = useServiceCatalog(activeOrgId);
+
   if (items.length === 0) return null;
 
   const maxRevenue = Math.max(...items.map((i) => i.revenue), 1);
@@ -33,25 +36,16 @@ export function MySalesServicesBreakdown({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {selectedService !== "all" && (
-            <button
-              type="button"
-              onClick={() => onSelectService("all")}
-              className="inline-flex items-center gap-1 rounded-sm bg-slate-100 hover:bg-slate-200/80 dark:bg-zinc-800 dark:hover:bg-zinc-700 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300 transition-colors cursor-pointer shrink-0"
-            >
-              <X className="size-3" />
-              <span>{MY_SALES_COPY.SERVICES_CLEAR}</span>
-            </button>
-          )}
-          <Link
-            href="/services"
-            className="inline-flex items-center gap-1 rounded-sm bg-primary/10 hover:bg-primary/20 px-2 py-0.5 text-[11px] font-semibold text-primary transition-colors shrink-0"
+        {selectedService !== "all" && (
+          <button
+            type="button"
+            onClick={() => onSelectService("all")}
+            className="inline-flex items-center gap-1 rounded-sm bg-slate-100 hover:bg-slate-200/80 dark:bg-zinc-800 dark:hover:bg-zinc-700 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-zinc-300 transition-colors cursor-pointer shrink-0"
           >
-            <Plus className="size-3" />
-            <span>Manage</span>
-          </Link>
-        </div>
+            <X className="size-3" />
+            <span>{MY_SALES_COPY.SERVICES_CLEAR}</span>
+          </button>
+        )}
       </div>
 
       <div className="flex items-stretch gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 sm:overflow-visible">
@@ -59,7 +53,7 @@ export function MySalesServicesBreakdown({
           const isActive = selectedService === item.service;
           const pct =
             item.revenue > 0 ? Math.max(6, Math.round((item.revenue / maxRevenue) * 100)) : 0;
-          const cfg = SERVICES_CONFIG[item.service];
+          const meta = getServiceMeta(item.service);
 
           return (
             <button
@@ -76,7 +70,7 @@ export function MySalesServicesBreakdown({
             >
               <div className="flex items-center justify-between gap-1.5">
                 <span className="text-[11px] font-semibold truncate">
-                  {cfg?.short || item.label}
+                  {meta.shortLabel || item.label}
                 </span>
                 <span
                   className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none ${

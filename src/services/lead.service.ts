@@ -18,6 +18,7 @@ import {
   MySalesAnalyticsData,
   MySalesCustomerItem,
   PaginationMeta,
+  PaymentStatus,
   SalesAnalyticsData,
   ServiceType,
   UpdateLeadInput,
@@ -775,7 +776,11 @@ export class LeadService {
     // Determine transition action
     let action: LeadHistoryItem["action"] = "status_change";
 
-    if (
+    if (updates.sales !== undefined && Array.isArray(updates.sales) && !updates.status) {
+      const prevCount = Array.isArray(lead.sales) ? lead.sales.length : 0;
+      const nextCount = updates.sales.length;
+      action = nextCount > prevCount && prevCount > 0 ? "re_converted" : "payment_received";
+    } else if (
       updates.workDone !== undefined &&
       updates.workDone !== lead.workDone &&
       !updates.status
@@ -793,7 +798,7 @@ export class LeadService {
       !updates.status
     ) {
       action = "assigned";
-    } else if (targetStatus === "converted") {
+    } else if (targetStatus === "converted" && updates.status === "converted") {
       if (previousStatus === "converted") {
         action = "re_converted";
       } else {
@@ -844,6 +849,12 @@ export class LeadService {
             : `Lead assigned to ${updates.assignedTo.name}${
                 updates.assignedTo.email ? ` (${updates.assignedTo.email})` : ""
               }`
+          : action === "payment_received"
+          ? `Payment updated: ₹${receivedAmount.toLocaleString("en-IN")} received of ₹${dealAmount.toLocaleString("en-IN")} (₹${pendingAmount.toLocaleString("en-IN")} due)`
+          : action === "services_updated"
+          ? "Opted services updated"
+          : previousStatus === targetStatus
+          ? "Customer details updated"
           : `Status changed from ${previousStatus} to ${targetStatus}`),
       reason: updates.notInterestedReason || lead.notInterestedReason,
       recordingUrl: updates.recordingUrl,
@@ -916,6 +927,156 @@ export class LeadService {
     }
     if (updates.customerStatusNote !== undefined) {
       lead.customerStatusNote = updates.customerStatusNote.trim();
+    }
+
+    if (updates.sales !== undefined && Array.isArray(updates.sales)) {
+      const normalizedSales = updates.sales.map((s, idx) => {
+        const sDeal = Math.max(0, Number(s.dealAmount) || 0);
+        const sPayments = Array.isArray(s.payments)
+          ? s.payments
+              .filter((p) => (Number(p.amount) || 0) > 0 && p.paidAt)
+              .map((p, pIdx) => ({
+                id: p.id || `pay-${Date.now()}-${pIdx + 1}`,
+                amount: Math.max(0, Number(p.amount) || 0),
+                paidAt: new Date(p.paidAt),
+                note: (p.note || "").trim(),
+              }))
+              .sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime())
+          : [];
+        const sRec =
+          sPayments.length > 0
+            ? sPayments.reduce((sum, p) => sum + p.amount, 0)
+            : Math.max(0, Number(s.receivedAmount) || 0);
+        const sPend = Math.max(0, sDeal - sRec);
+        const sPayStatus: PaymentStatus =
+          sDeal > 0 && sRec >= sDeal ? "paid" : sRec > 0 ? "partial" : "unpaid";
+        const sServices = Array.isArray(s.services) ? s.services : [];
+        const rawItems = Array.isArray(s.serviceItems) ? s.serviceItems : [];
+        const sServiceItems =
+          rawItems.length > 0
+            ? rawItems
+                .filter((it) => it && it.service && sServices.includes(it.service))
+                .map((it) => {
+                  const qty = Math.max(1, Math.round(Number(it.qty) || 1));
+                  const completedQty = Math.min(
+                    qty,
+                    Math.max(0, Math.round(Number(it.completedQty) || 0))
+                  );
+                  return { service: it.service, qty, completedQty };
+                })
+            : sServices.map((svc) => ({
+                service: svc,
+                qty: 1,
+                completedQty: Array.isArray(s.completedServices) && s.completedServices.includes(svc)
+                  ? 1
+                  : 0,
+              }));
+        const sCompleted =
+          sServiceItems.length > 0
+            ? sServiceItems
+                .filter((it) => it.completedQty >= it.qty)
+                .map((it) => it.service)
+            : Array.isArray(s.completedServices)
+            ? Array.from(new Set(s.completedServices.filter((svc) => sServices.includes(svc))))
+            : [];
+        const sAllDone =
+          sServiceItems.length > 0 &&
+          sServiceItems.every((it) => it.completedQty >= it.qty);
+        const sWorkDone = sAllDone || (sServiceItems.length === 0 && Boolean(s.workDone));
+        const rawLifecycle = s.customerStatus || "active";
+        const sLifecycle =
+          sWorkDone && rawLifecycle === "active"
+            ? "completed"
+            : !sWorkDone && rawLifecycle === "completed"
+            ? "active"
+            : rawLifecycle;
+
+        return {
+          id: s.id || `sale-${Date.now()}-${idx + 1}`,
+          title: (s.title || `Sale ${idx + 1}`).trim(),
+          services: sServices,
+          completedServices: sCompleted,
+          serviceItems: sServiceItems,
+          dealAmount: sDeal,
+          receivedAmount: sRec,
+          pendingAmount: sPend,
+          paymentStatus: sPayStatus,
+          customerStatus: sLifecycle,
+          customerStatusNote: (s.customerStatusNote || "").trim(),
+          convertedAt: s.convertedAt ? new Date(s.convertedAt) : undefined,
+          paymentDueDate: s.paymentDueDate ? new Date(s.paymentDueDate) : undefined,
+          workDone: sWorkDone,
+          payments: sPayments,
+        };
+      });
+
+      lead.sales = normalizedSales;
+      lead.markModified("sales");
+
+      if (normalizedSales.length > 0) {
+        const totalDeal = normalizedSales.reduce((sum, s) => sum + s.dealAmount, 0);
+        const totalRec = normalizedSales.reduce((sum, s) => sum + s.receivedAmount, 0);
+        const totalPend = Math.max(0, totalDeal - totalRec);
+        lead.dealAmount = totalDeal;
+        lead.receivedAmount = totalRec;
+        lead.pendingAmount = totalPend;
+        lead.paymentStatus =
+          totalDeal > 0 && totalRec >= totalDeal ? "paid" : totalRec > 0 ? "partial" : "unpaid";
+
+        const allServices = Array.from(
+          new Set(normalizedSales.flatMap((s) => s.services))
+        ) as ServiceType[];
+        const allCompleted = Array.from(
+          new Set(normalizedSales.flatMap((s) => s.completedServices))
+        ) as ServiceType[];
+        lead.services = allServices;
+        lead.completedServices = allCompleted;
+        lead.workDone = normalizedSales.every((s) => s.workDone);
+        lead.workDoneAt = lead.workDone ? lead.workDoneAt || new Date() : undefined;
+
+        if (normalizedSales.every((s) => s.customerStatus === "completed")) {
+          lead.customerStatus = "completed";
+        } else if (normalizedSales.some((s) => s.customerStatus === "active")) {
+          lead.customerStatus = "active";
+        } else {
+          lead.customerStatus = normalizedSales[normalizedSales.length - 1].customerStatus;
+        }
+
+        const latestDue = normalizedSales
+          .filter((s) => s.pendingAmount > 0 && s.paymentDueDate)
+          .map((s) => s.paymentDueDate!)
+          .sort((a, b) => a.getTime() - b.getTime())[0];
+        lead.paymentDueDate = latestDue;
+
+        const firstConverted = normalizedSales
+          .filter((s) => s.convertedAt)
+          .map((s) => s.convertedAt!)
+          .sort((a, b) => a.getTime() - b.getTime())[0];
+        if (firstConverted) lead.convertedAt = firstConverted;
+
+        historyItem.dealAmount = totalDeal;
+        historyItem.receivedAmount = totalRec;
+        historyItem.pendingAmount = totalPend;
+        historyItem.paymentStatus = lead.paymentStatus;
+        historyItem.services = allServices;
+      } else {
+        lead.dealAmount = 0;
+        lead.receivedAmount = 0;
+        lead.pendingAmount = 0;
+        lead.paymentStatus = "unpaid";
+        lead.services = [];
+        lead.completedServices = [];
+        lead.workDone = false;
+        lead.workDoneAt = undefined;
+        lead.paymentDueDate = undefined;
+        lead.customerStatus = "active";
+
+        historyItem.dealAmount = 0;
+        historyItem.receivedAmount = 0;
+        historyItem.pendingAmount = 0;
+        historyItem.paymentStatus = "unpaid";
+        historyItem.services = [];
+      }
     }
 
     if (updates.customerBudget !== undefined) lead.customerBudget = updates.customerBudget;
@@ -1089,14 +1250,7 @@ export class LeadService {
     let totalServiceChargeSum = 0;
     let lowBudgetLeadCount = 0;
 
-    const serviceStats: Record<ServiceType, { leads: number; converted: number; revenue: number }> = {
-      fssai_license: { leads: 0, converted: 0, revenue: 0 },
-      swiggy_onboarding: { leads: 0, converted: 0, revenue: 0 },
-      zomato_onboarding: { leads: 0, converted: 0, revenue: 0 },
-      swiggy_menu_setup: { leads: 0, converted: 0, revenue: 0 },
-      zomato_menu_setup: { leads: 0, converted: 0, revenue: 0 },
-      account_handling_growth: { leads: 0, converted: 0, revenue: 0 },
-    };
+    const serviceStats = new Map<string, { leads: number; converted: number; revenue: number }>();
 
     const sourceStats: Record<LeadSource, { leads: number; converted: number; revenue: number }> = {
       whatsapp: { leads: 0, converted: 0, revenue: 0 },
@@ -1192,13 +1346,14 @@ export class LeadService {
       // Services breakdown
       if (Array.isArray(doc.services)) {
         for (const s of doc.services as ServiceType[]) {
-          if (serviceStats[s]) {
-            serviceStats[s].leads++;
-            if (isConverted) {
-              serviceStats[s].converted++;
-              serviceStats[s].revenue += deal;
-            }
+          if (!s) continue;
+          const curr = serviceStats.get(s) ?? { leads: 0, converted: 0, revenue: 0 };
+          curr.leads++;
+          if (isConverted) {
+            curr.converted++;
+            curr.revenue += deal;
           }
+          serviceStats.set(s, curr);
         }
       }
 
@@ -1325,12 +1480,13 @@ export class LeadService {
     ];
 
     // Services breakdown array
-    const servicesBreakdown = (Object.keys(serviceStats) as ServiceType[]).map((serviceKey) => {
-      const s = serviceStats[serviceKey];
-      const cfg = SERVICES_CONFIG[serviceKey];
+    const servicesBreakdown = Array.from(serviceStats.entries()).map(([serviceKey, s]) => {
+      const cfg = SERVICES_CONFIG[serviceKey as keyof typeof SERVICES_CONFIG];
       return {
-        service: serviceKey,
-        label: cfg?.label || serviceKey,
+        service: serviceKey as ServiceType,
+        label:
+          cfg?.label ||
+          serviceKey.replace(/[_-]+/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase()),
         leadsCount: s.leads,
         convertedCount: s.converted,
         revenue: s.revenue,
@@ -1564,14 +1720,7 @@ export class LeadService {
     let totalReceived = 0;
     let totalPending = 0;
 
-    const serviceStats: Record<ServiceType, { leads: number; converted: number; revenue: number }> = {
-      fssai_license: { leads: 0, converted: 0, revenue: 0 },
-      swiggy_onboarding: { leads: 0, converted: 0, revenue: 0 },
-      zomato_onboarding: { leads: 0, converted: 0, revenue: 0 },
-      swiggy_menu_setup: { leads: 0, converted: 0, revenue: 0 },
-      zomato_menu_setup: { leads: 0, converted: 0, revenue: 0 },
-      account_handling_growth: { leads: 0, converted: 0, revenue: 0 },
-    };
+    const serviceStats = new Map<string, { leads: number; converted: number; revenue: number }>();
 
     const convertedCustomers: MySalesCustomerItem[] = [];
 
@@ -1587,13 +1736,14 @@ export class LeadService {
 
       const svcs = (Array.isArray(doc.services) ? doc.services : []) as ServiceType[];
       for (const s of svcs) {
-        if (serviceStats[s]) {
-          serviceStats[s].leads++;
-          if (isConverted) {
-            serviceStats[s].converted++;
-            serviceStats[s].revenue += deal;
-          }
+        if (!s) continue;
+        const curr = serviceStats.get(s) ?? { leads: 0, converted: 0, revenue: 0 };
+        curr.leads++;
+        if (isConverted) {
+          curr.converted++;
+          curr.revenue += deal;
         }
+        serviceStats.set(s, curr);
       }
 
       if (isConverted) {
@@ -1623,6 +1773,105 @@ export class LeadService {
             ? [...svcs]
             : [];
 
+        const mappedHistory = [...historyArr]
+          .map((h, idx) => {
+            const rawId = (h as unknown as { _id?: unknown })._id ?? h.id;
+            return {
+              id: rawId ? String(rawId) : `${doc._id.toString()}-h-${idx}`,
+              action: h.action,
+              fromStatus: h.fromStatus,
+              toStatus: h.toStatus,
+              dealAmount: h.dealAmount,
+              receivedAmount: h.receivedAmount,
+              pendingAmount: h.pendingAmount,
+              paymentDueDate: safeIso(h.paymentDueDate),
+              paymentStatus: h.paymentStatus,
+              services: Array.isArray(h.services) ? (h.services as ServiceType[]) : undefined,
+              notes: h.notes,
+              reason: h.reason,
+              changedBy: h.changedBy || "Staff",
+              changedById: h.changedById,
+              changedByEmail: h.changedByEmail,
+              timestamp: safeIso(h.timestamp) || safeIso(doc.createdAt) || new Date().toISOString(),
+            };
+          })
+          .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+        const rawSales = Array.isArray(doc.sales) ? doc.sales : [];
+        const effectiveLifecycle =
+          doc.workDone && (!doc.customerStatus || doc.customerStatus === "active")
+            ? "completed"
+            : (doc.customerStatus as MySalesCustomerItem["customerStatus"]) || "active";
+
+        const mappedSales =
+          rawSales.length > 0
+            ? rawSales.map((s, idx) => ({
+                id: s.id || `${doc._id.toString()}-sale-${idx + 1}`,
+                title: s.title || `Sale ${idx + 1}`,
+                services: (Array.isArray(s.services) ? s.services : []) as ServiceType[],
+                completedServices: (Array.isArray(s.completedServices)
+                  ? s.completedServices
+                  : []) as ServiceType[],
+                serviceItems:
+                  Array.isArray(s.serviceItems) && s.serviceItems.length > 0
+                    ? s.serviceItems.map((it) => ({
+                        service: it.service as ServiceType,
+                        qty: Math.max(1, Number(it.qty) || 1),
+                        completedQty: Math.min(
+                          Math.max(1, Number(it.qty) || 1),
+                          Math.max(0, Number(it.completedQty) || 0)
+                        ),
+                      }))
+                    : (Array.isArray(s.services) ? s.services : []).map((svc) => ({
+                        service: svc as ServiceType,
+                        qty: 1,
+                        completedQty:
+                          (Array.isArray(s.completedServices) && s.completedServices.includes(svc)) ||
+                          Boolean(s.workDone)
+                            ? 1
+                            : 0,
+                      })),
+                dealAmount: Number(s.dealAmount) || 0,
+                receivedAmount: Number(s.receivedAmount) || 0,
+                pendingAmount: Math.max(
+                  0,
+                  (Number(s.dealAmount) || 0) - (Number(s.receivedAmount) || 0)
+                ),
+                paymentStatus: (s.paymentStatus as PaymentStatus) || "unpaid",
+                customerStatus:
+                  (s.customerStatus as MySalesCustomerItem["customerStatus"]) || "active",
+                customerStatusNote: s.customerStatusNote || "",
+                convertedAt: safeIso(s.convertedAt) || convertedAt,
+                paymentDueDate: safeIso(s.paymentDueDate),
+                workDone: Boolean(s.workDone),
+                payments: Array.isArray(s.payments)
+                  ? s.payments.map((p, pIdx) => ({
+                      id: p.id || `${doc._id.toString()}-pay-${idx + 1}-${pIdx + 1}`,
+                      amount: Number(p.amount) || 0,
+                      paidAt: safeIso(p.paidAt) || convertedAt,
+                      note: p.note || "",
+                    }))
+                  : [],
+              }))
+            : [
+                {
+                  id: `${doc._id.toString()}-sale-1`,
+                  title: "Sale 1",
+                  services: svcs,
+                  completedServices,
+                  dealAmount: deal,
+                  receivedAmount: rec,
+                  pendingAmount: pend,
+                  paymentStatus:
+                    (doc.paymentStatus as MySalesCustomerItem["paymentStatus"]) || "unpaid",
+                  customerStatus: effectiveLifecycle,
+                  customerStatusNote: doc.customerStatusNote || "",
+                  convertedAt,
+                  paymentDueDate: safeIso(doc.paymentDueDate),
+                  workDone: Boolean(doc.workDone),
+                },
+              ];
+
         convertedCustomers.push({
           id: doc._id.toString(),
           restaurantName: doc.restaurantName || "Unnamed Restaurant",
@@ -1637,11 +1886,10 @@ export class LeadService {
           paymentStatus: (doc.paymentStatus as MySalesCustomerItem["paymentStatus"]) || "unpaid",
           paymentDueDate: safeIso(doc.paymentDueDate),
           workDone: Boolean(doc.workDone),
-          customerStatus:
-            doc.workDone && (!doc.customerStatus || doc.customerStatus === "active")
-              ? "completed"
-              : (doc.customerStatus as MySalesCustomerItem["customerStatus"]) || "active",
+          customerStatus: effectiveLifecycle,
           customerStatusNote: doc.customerStatusNote || "",
+          sales: mappedSales,
+          history: mappedHistory,
           createdAt: safeIso(doc.createdAt) || new Date().toISOString(),
           convertedAt,
         });
@@ -1653,11 +1901,13 @@ export class LeadService {
       totalLeads > 0 ? Number(((convertedCount / totalLeads) * 100).toFixed(1)) : 0;
     const avgDealSize = convertedCount > 0 ? Math.round(totalSales / convertedCount) : 0;
 
-    const serviceBreakdown = (Object.keys(serviceStats) as ServiceType[])
-      .map((service) => ({
-        service,
-        label: SERVICES_CONFIG[service]?.label || service,
-        ...serviceStats[service],
+    const serviceBreakdown = Array.from(serviceStats.entries())
+      .map(([service, stats]) => ({
+        service: service as ServiceType,
+        label:
+          SERVICES_CONFIG[service as keyof typeof SERVICES_CONFIG]?.label ||
+          service.replace(/[_-]+/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase()),
+        ...stats,
       }))
       .filter((s) => s.leads > 0)
       .sort((a, b) => b.revenue - a.revenue || b.converted - a.converted);

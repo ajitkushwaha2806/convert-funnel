@@ -130,19 +130,19 @@ export const CUSTOMER_STATUS_META: Record<
 
 export const ROW_STATUS_CLASSES = {
   DROPPED_OFF:
-    "bg-rose-50/50 hover:bg-rose-50/75 dark:bg-rose-950/20 dark:hover:bg-rose-950/30 border-l-2 border-l-rose-500 opacity-85",
+    "bg-white hover:bg-slate-50/70 dark:bg-zinc-950 dark:hover:bg-zinc-900/40 border-l-2 border-l-rose-400 opacity-80",
   NOT_RESPONDING:
-    "bg-orange-50/45 hover:bg-orange-50/75 dark:bg-orange-950/20 dark:hover:bg-orange-950/30 border-l-2 border-l-orange-400",
+    "bg-white hover:bg-slate-50/70 dark:bg-zinc-950 dark:hover:bg-zinc-900/40 border-l-2 border-l-amber-400",
   INACTIVE:
-    "bg-slate-100/60 hover:bg-slate-100/90 dark:bg-zinc-900/50 dark:hover:bg-zinc-900/70 border-l-2 border-l-slate-400 opacity-85",
+    "bg-slate-50/50 hover:bg-slate-50/90 dark:bg-zinc-900/30 dark:hover:bg-zinc-900/50 border-l-2 border-l-slate-300 opacity-80",
   WORK_DONE:
-    "bg-emerald-50/45 hover:bg-emerald-50/75 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/30 border-l-2 border-l-emerald-500",
+    "bg-white hover:bg-slate-50/70 dark:bg-zinc-950 dark:hover:bg-zinc-900/40",
   PAID:
-    "bg-sky-50/25 hover:bg-sky-50/55 dark:bg-sky-950/10 dark:hover:bg-sky-950/20 border-l-2 border-l-sky-400",
+    "bg-white hover:bg-slate-50/70 dark:bg-zinc-950 dark:hover:bg-zinc-900/40",
   PARTIAL:
-    "bg-amber-50/40 hover:bg-amber-50/70 dark:bg-amber-950/15 dark:hover:bg-amber-950/25 border-l-2 border-l-amber-400",
+    "bg-white hover:bg-slate-50/70 dark:bg-zinc-950 dark:hover:bg-zinc-900/40",
   UNPAID:
-    "bg-rose-50/35 hover:bg-rose-50/65 dark:bg-rose-950/15 dark:hover:bg-rose-950/25 border-l-2 border-l-rose-400",
+    "bg-white hover:bg-slate-50/70 dark:bg-zinc-950 dark:hover:bg-zinc-900/40",
 } as const;
 
 export function formatCurrencyINR(amount: number): string {

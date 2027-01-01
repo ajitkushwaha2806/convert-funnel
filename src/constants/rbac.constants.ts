@@ -18,6 +18,16 @@ export const PERMISSIONS = {
   MEMBERS_TOGGLE_STATUS: "members.toggle_status",
   MEMBERS_SESSIONS_VIEW: "members.sessions_view",
   MEMBERS_SESSIONS_REVOKE: "members.sessions_revoke",
+  MY_SALES_VIEW: "my_sales.view",
+  MY_SALES_ADD_SALE: "my_sales.add_sale",
+  MY_SALES_EDIT_SALE: "my_sales.edit_sale",
+  MY_SALES_ADD_PAYMENT: "my_sales.add_payment",
+  MY_SALES_MARK_WORK: "my_sales.mark_work",
+  MY_SALES_DELETE_SALE: "my_sales.delete_sale",
+  SERVICES_VIEW: "services.view",
+  SERVICES_CREATE: "services.create",
+  SERVICES_EDIT: "services.edit",
+  SERVICES_DELETE: "services.delete",
   ROLES_MANAGE: "roles.manage",
   ORG_SETTINGS: "org.settings",
 } as const;
@@ -135,6 +145,68 @@ export const PERMISSION_GROUPS: PermissionGroupDefinition[] = [
     ],
   },
   {
+    id: "my_sales",
+    title: "My Sales & Fulfillment",
+    permissions: [
+      {
+        key: PERMISSIONS.MY_SALES_VIEW,
+        label: "View My Sales",
+        description: "Access the My Sales page, KPIs, sale cards, and customer history",
+      },
+      {
+        key: PERMISSIONS.MY_SALES_ADD_SALE,
+        label: "Add New Sale Cards",
+        description: "Create repeat Sale 2 / Sale 3 cards for converted customers",
+      },
+      {
+        key: PERMISSIONS.MY_SALES_EDIT_SALE,
+        label: "Edit Sale Details",
+        description: "Edit deal amounts, dates, services, quantities, and customer status",
+      },
+      {
+        key: PERMISSIONS.MY_SALES_ADD_PAYMENT,
+        label: "Add Payment Installments",
+        description: "Record payment transactions directly on a sale card without full edit access",
+      },
+      {
+        key: PERMISSIONS.MY_SALES_MARK_WORK,
+        label: "Mark Work & Service Progress",
+        description: "Toggle work done and increment completed service quantities",
+      },
+      {
+        key: PERMISSIONS.MY_SALES_DELETE_SALE,
+        label: "Delete Sale Cards",
+        description: "Remove sale cards from a customer record",
+      },
+    ],
+  },
+  {
+    id: "services",
+    title: "Services Catalog",
+    permissions: [
+      {
+        key: PERMISSIONS.SERVICES_VIEW,
+        label: "View Services Catalog",
+        description: "Access the Services page and view service offerings and pricing",
+      },
+      {
+        key: PERMISSIONS.SERVICES_CREATE,
+        label: "Create Services",
+        description: "Add new custom services to the organisation catalog",
+      },
+      {
+        key: PERMISSIONS.SERVICES_EDIT,
+        label: "Edit Services",
+        description: "Update service names, badge colors, default prices, and active status",
+      },
+      {
+        key: PERMISSIONS.SERVICES_DELETE,
+        label: "Delete Services",
+        description: "Permanently remove services from the organisation catalog",
+      },
+    ],
+  },
+  {
     id: "team",
     title: "Team, Roles & Settings",
     permissions: [
@@ -222,6 +294,12 @@ export const DEFAULT_ROLE_DEFINITIONS: DefaultRoleDefinition[] = [
       PERMISSIONS.RECORDINGS_VIEW,
       PERMISSIONS.REPORTING_VIEW,
       PERMISSIONS.PAYMENTS_VIEW,
+      PERMISSIONS.MY_SALES_VIEW,
+      PERMISSIONS.MY_SALES_ADD_SALE,
+      PERMISSIONS.MY_SALES_EDIT_SALE,
+      PERMISSIONS.MY_SALES_ADD_PAYMENT,
+      PERMISSIONS.MY_SALES_MARK_WORK,
+      PERMISSIONS.SERVICES_VIEW,
       PERMISSIONS.MEMBERS_VIEW,
     ],
   },
@@ -235,6 +313,9 @@ export const DEFAULT_ROLE_DEFINITIONS: DefaultRoleDefinition[] = [
       PERMISSIONS.LEADS_VIEW_OWN,
       PERMISSIONS.LEADS_EDIT,
       PERMISSIONS.DIALER_USE,
+      PERMISSIONS.MY_SALES_VIEW,
+      PERMISSIONS.MY_SALES_ADD_PAYMENT,
+      PERMISSIONS.MY_SALES_MARK_WORK,
     ],
   },
 ];

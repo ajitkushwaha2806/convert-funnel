@@ -109,12 +109,45 @@ export function LeadContactCell({
 }) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopyPhone = (e: React.MouseEvent) => {
+  const handleCopyPhone = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!lead.phone) return;
-    navigator.clipboard?.writeText(lead.phone);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    const text = (lead.phone || "").trim();
+    if (!text) return;
+
+    let ok = false;
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (!ok && typeof document !== "undefined") {
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.top = "-9999px";
+        textarea.style.left = "-9999px";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        textarea.setSelectionRange(0, text.length);
+        ok = document.execCommand("copy");
+        document.body.removeChild(textarea);
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }
   };
 
   const title = (lead.restaurantName || lead.company || lead.name || lead.phone || "").trim();

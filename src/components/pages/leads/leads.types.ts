@@ -28,6 +28,37 @@ export type CustomerLifecycleStatus =
   | "not_responding"
   | "dropped_off";
 
+export interface SalePaymentEntry {
+  id: string;
+  amount: number;
+  paidAt: string;
+  note?: string;
+}
+
+export interface SaleServiceItem {
+  service: ServiceType;
+  qty: number;
+  completedQty: number;
+}
+
+export interface LeadSaleCard {
+  id: string;
+  title: string;
+  services: ServiceType[];
+  completedServices?: ServiceType[];
+  serviceItems?: SaleServiceItem[];
+  dealAmount: number;
+  receivedAmount: number;
+  pendingAmount: number;
+  paymentStatus: PaymentStatus;
+  customerStatus?: CustomerLifecycleStatus;
+  customerStatusNote?: string;
+  convertedAt?: string;
+  paymentDueDate?: string;
+  workDone: boolean;
+  payments?: SalePaymentEntry[];
+}
+
 export interface AssignedRep {
   id?: string;
   name: string;
@@ -65,6 +96,7 @@ export interface LeadHistoryItem {
   completedServices?: ServiceType[];
   customerStatus?: CustomerLifecycleStatus;
   customerStatusNote?: string;
+  sales?: LeadSaleCard[];
   services?: ServiceType[];
   customerBudget?: number;
   serviceCharge?: number;
@@ -182,6 +214,7 @@ export interface UpdateLeadInput {
   completedServices?: ServiceType[];
   customerStatus?: CustomerLifecycleStatus;
   customerStatusNote?: string;
+  sales?: LeadSaleCard[];
   services?: ServiceType[];
   notInterestedReason?: string;
   notInterestedNotes?: string;
@@ -388,6 +421,8 @@ export interface MySalesCustomerItem {
   workDone: boolean;
   customerStatus?: CustomerLifecycleStatus;
   customerStatusNote?: string;
+  sales?: LeadSaleCard[];
+  history?: LeadHistoryItem[];
   createdAt: string;
   convertedAt: string;
 }

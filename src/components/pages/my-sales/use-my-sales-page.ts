@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { paginateItems } from "@/components/pages/members/members.helper";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MY_SALES_CACHE, MY_SALES_COPY, MY_SALES_QUERY_KEYS } from "./my-sales.constants";
-import type { MySalesToastMessage, ToggleWorkDoneInput, UpdateSalePaymentInput } from "./my-sales.types";
+import type { MySalesToastMessage, SaveSalesCardsInput, ToggleWorkDoneInput, UpdateSalePaymentInput } from "./my-sales.types";
 import type { CustomerLifecycleStatus, MySalesAnalyticsData, MySalesCustomerItem, ServiceType } from "@/components/pages/leads/leads.types";
 import { derivePaymentStatus, filterMySalesCustomers, recomputeMySalesSummary } from "./my-sales.helper";
 
@@ -28,7 +28,23 @@ const EMPTY_SUMMARY: MySalesAnalyticsData["summary"] = {
 export function useMySalesPage() {
   const queryClient = useQueryClient();
   const { activeOrg, activeOrgId } = useOrganisation();
-  const canEditLeads = hasPermission(activeOrg, PERMISSIONS.LEADS_EDIT);
+  const permissions = useMemo(
+    () => ({
+      canView: hasPermission(activeOrg, PERMISSIONS.MY_SALES_VIEW),
+      canAddSale: hasPermission(activeOrg, PERMISSIONS.MY_SALES_ADD_SALE),
+      canEditSale: hasPermission(activeOrg, PERMISSIONS.MY_SALES_EDIT_SALE),
+      canAddPayment: hasPermission(activeOrg, PERMISSIONS.MY_SALES_ADD_PAYMENT),
+      canMarkWork: hasPermission(activeOrg, PERMISSIONS.MY_SALES_MARK_WORK),
+      canDeleteSale: hasPermission(activeOrg, PERMISSIONS.MY_SALES_DELETE_SALE),
+    }),
+    [activeOrg]
+  );
+  const canEditLeads =
+    permissions.canEditSale ||
+    permissions.canAddPayment ||
+    permissions.canAddSale ||
+    permissions.canMarkWork ||
+    permissions.canDeleteSale;
 
   const [timeRange, setTimeRange] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -55,6 +71,7 @@ export function useMySalesPage() {
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey,
+    enabled: Boolean(permissions.canView),
     staleTime: MY_SALES_CACHE.STALE_TIME_MS,
     queryFn: () =>
       MySalesService.getMySales({
@@ -82,6 +99,7 @@ export function useMySalesPage() {
             pendingAmount,
             paymentDueDate: payload.paymentDueDate || undefined,
             ...(payload.convertedAt ? { convertedAt: payload.convertedAt } : {}),
+            ...(payload.services !== undefined ? { services: payload.services } : {}),
             ...(payload.completedServices !== undefined
               ? { completedServices: payload.completedServices }
               : {}),
@@ -149,6 +167,62 @@ export function useMySalesPage() {
         "success",
         payload.workDone ? MY_SALES_COPY.TOAST_WORK_DONE : MY_SALES_COPY.TOAST_WORK_REOPENED
       );
+    },
+    onError: (err: Error, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(queryKey, ctx.prev);
+      showToast("error", err.message || MY_SALES_COPY.TOAST_UPDATE_ERROR);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: MY_SALES_QUERY_KEYS.all });
+    },
+  });
+
+  const saveSalesMutation = useMutation({
+    mutationFn: (payload: SaveSalesCardsInput) =>
+      MySalesService.saveSalesCards(payload),
+    onMutate: async (payload) => {
+      await queryClient.cancelQueries({ queryKey });
+      const prev = queryClient.getQueryData<MySalesAnalyticsData>(queryKey);
+      if (prev) {
+        const nextCustomers = prev.convertedCustomers.map((c) => {
+          if (c.id !== payload.id) return c;
+          const totalDeal = payload.sales.reduce((sum, s) => sum + (Number(s.dealAmount) || 0), 0);
+          const totalRec = payload.sales.reduce((sum, s) => sum + (Number(s.receivedAmount) || 0), 0);
+          const totalPend = Math.max(0, totalDeal - totalRec);
+          const allSvcs = Array.from(new Set(payload.sales.flatMap((s) => s.services)));
+          const allDoneSvcs = Array.from(
+            new Set(payload.sales.flatMap((s) => s.completedServices || []))
+          );
+          const allWorkDone = payload.sales.length > 0 && payload.sales.every((s) => s.workDone);
+          return {
+            ...c,
+            sales: payload.sales,
+            dealAmount: totalDeal,
+            receivedAmount: totalRec,
+            pendingAmount: totalPend,
+            paymentStatus: derivePaymentStatus(totalDeal, totalRec),
+            services: allSvcs,
+            completedServices: allDoneSvcs,
+            workDone: allWorkDone,
+            customerStatus: allWorkDone
+              ? ("completed" as const)
+              : payload.sales.some((s) => (s.customerStatus || "active") === "active")
+              ? ("active" as const)
+              : payload.sales[payload.sales.length - 1]?.customerStatus || "active",
+          };
+        });
+        queryClient.setQueryData<MySalesAnalyticsData>(queryKey, {
+          ...prev,
+          convertedCustomers: nextCustomers,
+          summary: recomputeMySalesSummary(prev.summary, nextCustomers),
+        });
+        const updated = nextCustomers.find((c) => c.id === payload.id);
+        if (updated) setEditingCustomer(updated);
+      }
+      return { prev };
+    },
+    onSuccess: () => {
+      showToast("success", "Sale card saved");
     },
     onError: (err: Error, _vars, ctx) => {
       if (ctx?.prev) queryClient.setQueryData(queryKey, ctx.prev);
@@ -244,6 +318,13 @@ export function useMySalesPage() {
     [paymentMutation]
   );
 
+  const handleSaveSales = useCallback(
+    (payload: SaveSalesCardsInput) => {
+      saveSalesMutation.mutate(payload);
+    },
+    [saveSalesMutation]
+  );
+
   const handleToggleWorkDone = useCallback(
     (item: MySalesCustomerItem) => {
       workDoneMutation.mutate({
@@ -261,6 +342,7 @@ export function useMySalesPage() {
 
   return {
     activeOrgId,
+    permissions,
     canEditLeads,
     timeRange,
     search,
@@ -279,7 +361,7 @@ export function useMySalesPage() {
     toast,
     editingCustomer,
     setEditingCustomer,
-    isSavingPayment: paymentMutation.isPending,
+    isSavingPayment: paymentMutation.isPending || saveSalesMutation.isPending,
     togglingWorkDoneId: workDoneMutation.isPending ? workDoneMutation.variables?.id : undefined,
     handleTimeRangeChange,
     handleServiceSelect,
@@ -289,6 +371,7 @@ export function useMySalesPage() {
     setPage,
     resetFilters,
     handleSavePayment,
+    handleSaveSales,
     handleToggleWorkDone,
     refetch: () => void refetch(),
   };

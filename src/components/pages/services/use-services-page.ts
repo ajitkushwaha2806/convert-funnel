@@ -15,9 +15,10 @@ export function useServicesPage() {
   const queryClient = useQueryClient();
   const { activeOrg, activeOrgId } = useOrganisation();
 
-  const canManageServices =
-    hasPermission(activeOrg, PERMISSIONS.LEADS_EDIT) ||
-    hasPermission(activeOrg, PERMISSIONS.ORG_SETTINGS);
+  const canViewServices = hasPermission(activeOrg, PERMISSIONS.SERVICES_VIEW);
+  const canCreateServices = hasPermission(activeOrg, PERMISSIONS.SERVICES_CREATE);
+  const canEditServices = hasPermission(activeOrg, PERMISSIONS.SERVICES_EDIT);
+  const canDeleteServices = hasPermission(activeOrg, PERMISSIONS.SERVICES_DELETE);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ServiceStatusFilter>("all");
@@ -39,7 +40,7 @@ export function useServicesPage() {
 
   const { data: services = [], isLoading, isFetching, refetch } = useQuery({
     queryKey,
-    enabled: Boolean(activeOrgId),
+    enabled: Boolean(activeOrgId && canViewServices),
     staleTime: SERVICES_CACHE.STALE_TIME_MS,
     queryFn: () => ServicesCatalogService.listServices(activeOrgId!),
   });
@@ -169,7 +170,10 @@ export function useServicesPage() {
 
   return {
     activeOrgId,
-    canManageServices,
+    canViewServices,
+    canCreateServices,
+    canEditServices,
+    canDeleteServices,
     services: filteredServices,
     counts,
     search,

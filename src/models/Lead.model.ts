@@ -8,6 +8,37 @@ import {
   ServiceType,
 } from "@/components/pages/leads/leads.types";
 
+export interface ISalePaymentEntry {
+  id: string;
+  amount: number;
+  paidAt: Date;
+  note?: string;
+}
+
+export interface ISaleServiceItem {
+  service: ServiceType;
+  qty: number;
+  completedQty: number;
+}
+
+export interface ILeadSaleCard {
+  id: string;
+  title: string;
+  services: ServiceType[];
+  completedServices?: ServiceType[];
+  serviceItems?: ISaleServiceItem[];
+  dealAmount: number;
+  receivedAmount: number;
+  pendingAmount: number;
+  paymentStatus: PaymentStatus;
+  customerStatus?: "active" | "completed" | "inactive" | "not_responding" | "dropped_off";
+  customerStatusNote?: string;
+  convertedAt?: Date;
+  paymentDueDate?: Date;
+  workDone: boolean;
+  payments?: ISalePaymentEntry[];
+}
+
 export interface ILeadDocument extends Document {
   organisationId?: string;
   name: string;
@@ -49,6 +80,7 @@ export interface ILeadDocument extends Document {
   customerStatus?: "active" | "completed" | "inactive" | "not_responding" | "dropped_off";
   customerStatusNote?: string;
   convertedAt?: Date;
+  sales?: ILeadSaleCard[];
   notInterestedReason?: string;
   notInterestedNotes?: string;
   customerBudget?: number;
@@ -112,6 +144,54 @@ const HistoryItemSchema = new Schema(
   { _id: true }
 );
 
+const SalePaymentEntrySchema = new Schema(
+  {
+    id: { type: String, required: true },
+    amount: { type: Number, required: true, min: 0 },
+    paidAt: { type: Date, required: true },
+    note: { type: String, trim: true, default: "" },
+  },
+  { _id: false }
+);
+
+const SaleServiceItemSchema = new Schema(
+  {
+    service: { type: String, required: true, trim: true },
+    qty: { type: Number, default: 1, min: 1 },
+    completedQty: { type: Number, default: 0, min: 0 },
+  },
+  { _id: false }
+);
+
+const SaleCardSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    title: { type: String, required: true, trim: true },
+    services: { type: [String], default: [] },
+    completedServices: { type: [String], default: [] },
+    serviceItems: { type: [SaleServiceItemSchema], default: [] },
+    dealAmount: { type: Number, default: 0, min: 0 },
+    receivedAmount: { type: Number, default: 0, min: 0 },
+    pendingAmount: { type: Number, default: 0, min: 0 },
+    paymentStatus: {
+      type: String,
+      enum: ["unpaid", "partial", "paid"],
+      default: "unpaid",
+    },
+    customerStatus: {
+      type: String,
+      enum: ["active", "completed", "inactive", "not_responding", "dropped_off"],
+      default: "active",
+    },
+    customerStatusNote: { type: String, trim: true, default: "" },
+    convertedAt: { type: Date },
+    paymentDueDate: { type: Date },
+    workDone: { type: Boolean, default: false },
+    payments: { type: [SalePaymentEntrySchema], default: [] },
+  },
+  { _id: false }
+);
+
 const LeadSchema = new Schema<ILeadDocument>(
   {
     organisationId: { type: String, index: true },
@@ -123,14 +203,6 @@ const LeadSchema = new Schema<ILeadDocument>(
     city: { type: String, required: true, trim: true },
     services: {
       type: [String],
-      enum: [
-        "fssai_license",
-        "swiggy_onboarding",
-        "zomato_onboarding",
-        "swiggy_menu_setup",
-        "zomato_menu_setup",
-        "account_handling_growth",
-      ],
       default: [],
     },
     status: {
@@ -203,6 +275,7 @@ const LeadSchema = new Schema<ILeadDocument>(
     },
     customerStatusNote: { type: String, trim: true, default: "" },
     convertedAt: { type: Date },
+    sales: { type: [SaleCardSchema], default: [] },
     notInterestedReason: { type: String },
     notInterestedNotes: { type: String },
     customerBudget: { type: Number, default: 0 },

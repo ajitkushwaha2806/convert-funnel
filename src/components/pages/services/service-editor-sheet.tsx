@@ -6,11 +6,27 @@ import type { ServiceEditorSheetProps } from "./services.types";
 import { GlobalButton, GlobalSheet, SwitchRow } from "@/components/global";
 import { SERVICE_COLOR_CLASS_MAP, SERVICE_COLOR_OPTIONS, SERVICES_COPY, type ServiceColorKey } from "./services.constants";
 
+const WORD_ABBREV: Record<string, string> = {
+  onboarding: "Onb.",
+  registration: "Reg.",
+  management: "Mgt.",
+  handling: "Mgt.",
+  optimization: "Opt.",
+  marketing: "Mktg.",
+  advertising: "Ads",
+  photography: "Photo",
+  verification: "Verify",
+};
+
 function suggestShortLabel(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "";
   if (words.length === 1) return words[0].slice(0, 14);
-  return `${words[0]} ${words[1].slice(0, 4)}`.slice(0, 18);
+  const first = words[0];
+  const secondRaw = words[1];
+  const second = WORD_ABBREV[secondRaw.toLowerCase()] || secondRaw;
+  const combined = `${first} ${second}`;
+  return combined.length <= 18 ? combined : `${first} ${secondRaw.slice(0, 4)}.`;
 }
 
 export function ServiceEditorSheet({

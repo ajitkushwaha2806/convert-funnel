@@ -45,6 +45,8 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { activeOrg, isLoading: orgLoading } = useOrganisation();
+  const canViewMySales = !orgLoading && hasPermission(activeOrg, PERMISSIONS.MY_SALES_VIEW);
+  const canViewServices = !orgLoading && hasPermission(activeOrg, PERMISSIONS.SERVICES_VIEW);
   const canViewReporting = !orgLoading && hasPermission(activeOrg, PERMISSIONS.REPORTING_VIEW);
   const canViewMembers = !orgLoading && hasPermission(activeOrg, PERMISSIONS.MEMBERS_VIEW);
   const canManageRoles = !orgLoading && hasPermission(activeOrg, PERMISSIONS.ROLES_MANAGE);
@@ -64,20 +66,28 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
       icon: Headphones,
       isActive: pathname === "/" || pathname.startsWith("/my-leads"),
     },
-    {
-      id: "my-sales",
-      href: "/my-sales",
-      title: "My Sales",
-      icon: TrendingUp,
-      isActive: pathname.startsWith("/my-sales"),
-    },
-    {
-      id: "services",
-      href: "/services",
-      title: "Services",
-      icon: Briefcase,
-      isActive: pathname.startsWith("/services"),
-    },
+    ...(canViewMySales
+      ? [
+          {
+            id: "my-sales",
+            href: "/my-sales",
+            title: "My Sales",
+            icon: TrendingUp,
+            isActive: pathname.startsWith("/my-sales"),
+          },
+        ]
+      : []),
+    ...(canViewServices
+      ? [
+          {
+            id: "services",
+            href: "/services",
+            title: "Services",
+            icon: Briefcase,
+            isActive: pathname.startsWith("/services"),
+          },
+        ]
+      : []),
     {
       id: "leads",
       href: "/leads",

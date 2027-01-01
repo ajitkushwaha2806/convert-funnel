@@ -5,21 +5,6 @@ import { getSessionFromCookies } from "@/lib/auth-session";
 import { OrganisationService } from "@/services/organisation.service";
 import { ServiceCatalogModel, type ServiceColorKey } from "@/models/ServiceCatalog.model";
 
-const DEFAULT_SYSTEM_SERVICES: Array<{
-  key: string;
-  label: string;
-  shortLabel: string;
-  colorKey: ServiceColorKey;
-  defaultPrice: number;
-}> = [
-  { key: "fssai_license", label: "FSSAI License", shortLabel: "FSSAI", colorKey: "sky", defaultPrice: 0 },
-  { key: "swiggy_onboarding", label: "Swiggy Onboarding", shortLabel: "Swiggy Onb.", colorKey: "orange", defaultPrice: 0 },
-  { key: "zomato_onboarding", label: "Zomato Onboarding", shortLabel: "Zomato Onb.", colorKey: "rose", defaultPrice: 0 },
-  { key: "swiggy_menu_setup", label: "Swiggy Menu Setup", shortLabel: "Swiggy Menu", colorKey: "amber", defaultPrice: 0 },
-  { key: "zomato_menu_setup", label: "Zomato Menu Setup", shortLabel: "Zomato Menu", colorKey: "rose", defaultPrice: 0 },
-  { key: "account_handling_growth", label: "Account Handling & Growth", shortLabel: "Growth & Mgt", colorKey: "indigo", defaultPrice: 0 },
-];
-
 const VALID_COLORS = new Set<ServiceColorKey>([
   "sky",
   "orange",
@@ -78,21 +63,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "organisationId is required" }, { status: 400 });
     }
 
-    const existingCount = await ServiceCatalogModel.countDocuments({ organisationId });
-    if (existingCount === 0) {
-      await ServiceCatalogModel.insertMany(
-        DEFAULT_SYSTEM_SERVICES.map((svc) => ({
-          ...svc,
-          organisationId,
-          isActive: true,
-          isSystem: true,
-        })),
-        { ordered: false }
-      ).catch(() => {});
-    }
-
     const docs = await ServiceCatalogModel.find({ organisationId })
-      .sort({ isSystem: -1, createdAt: 1 })
+      .sort({ createdAt: -1 })
       .lean();
 
     return NextResponse.json({
@@ -134,11 +106,11 @@ export async function POST(request: NextRequest) {
       session.userId,
       session.email
     );
-    if (
-      !permissions.includes(PERMISSIONS.LEADS_EDIT) &&
-      !permissions.includes(PERMISSIONS.ORG_SETTINGS)
-    ) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!permissions.includes(PERMISSIONS.SERVICES_CREATE)) {
+      return NextResponse.json(
+        { error: "Forbidden: Create services permission required" },
+        { status: 403 }
+      );
     }
 
     const key = toSlugKey(String(body.key || label));
