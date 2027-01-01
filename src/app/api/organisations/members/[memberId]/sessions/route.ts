@@ -12,8 +12,16 @@ async function resolveTargetUserId(member: {
   userId?: unknown;
   email?: string;
 }): Promise<string | null> {
-  if (member.userId) return String(member.userId);
-  const email = member.email?.trim().toLowerCase();
+  const storedUserId =
+    member.userId !== undefined && member.userId !== null
+      ? String(member.userId).trim()
+      : "";
+  const email = member.email?.trim().toLowerCase() || "";
+
+  if (storedUserId) {
+    return storedUserId;
+  }
+
   if (!email) return null;
   const user = await UserModel.findOne({ email }).select("_id").lean();
   if (!user?._id) return null;
@@ -24,6 +32,13 @@ async function resolveTargetUserId(member: {
     { $set: { userId: resolvedId } }
   ).catch(() => {});
   return resolvedId;
+}
+
+async function resolveFallbackUserIdByEmail(email?: string): Promise<string | null> {
+  const normalized = email?.trim().toLowerCase();
+  if (!normalized) return null;
+  const user = await UserModel.findOne({ email: normalized }).select("_id").lean();
+  return user?._id ? String(user._id) : null;
 }
 
 /**
@@ -75,7 +90,7 @@ export async function GET(
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
-    const targetUserId = await resolveTargetUserId(member);
+    let targetUserId = await resolveTargetUserId(member);
     if (!targetUserId) {
       return NextResponse.json({
         success: true,
@@ -84,10 +99,21 @@ export async function GET(
       });
     }
 
-    const sessions = await listActiveSessions(
+    let sessions = await listActiveSessions(
       targetUserId,
       session.userId === targetUserId ? session.sid : undefined
     );
+
+    if (sessions.length === 0 && member.email) {
+      const emailUserId = await resolveFallbackUserIdByEmail(member.email);
+      if (emailUserId && emailUserId !== targetUserId) {
+        targetUserId = emailUserId;
+        sessions = await listActiveSessions(
+          targetUserId,
+          session.userId === targetUserId ? session.sid : undefined
+        );
+      }
+    }
 
     return NextResponse.json({
       success: true,

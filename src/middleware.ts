@@ -68,14 +68,32 @@ export async function middleware(request: NextRequest) {
     }
 
     const returnTo = `${pathname}${search}`;
+    const isPrefetch =
+      request.headers.get("next-router-prefetch") !== null ||
+      request.headers.get("purpose") === "prefetch";
+    const isRscRequest = request.headers.get("rsc") !== null;
+    const isHtmlNavigation =
+      request.method === "GET" &&
+      !isPrefetch &&
+      !isRscRequest &&
+      (request.headers.get("accept") || "").includes("text/html");
 
-    // If a refresh token cookie exists, silently rotate cookies on the server
-    if (refreshToken && request.method === "GET") {
+    // Only redirect real top-level document navigations to /api/auth/refresh so
+    // parallel <Link prefetch> and RSC requests never race to rotate the token.
+    if (refreshToken && isHtmlNavigation) {
       const refreshUrl = new URL("/api/auth/refresh", request.url);
       if (returnTo.startsWith("/") && !returnTo.startsWith("//")) {
         refreshUrl.searchParams.set("redirect", returnTo);
       }
       return applySecurityHeaders(NextResponse.redirect(refreshUrl));
+    }
+
+    // For background prefetches or RSC requests while a refresh cookie is present,
+    // return 401 without clearing cookies so the client can cleanly refresh or navigate.
+    if (refreshToken && (isPrefetch || isRscRequest)) {
+      return applySecurityHeaders(
+        NextResponse.json({ error: "Access token expired" }, { status: 401 })
+      );
     }
 
     const signInUrl = new URL("/sign-in", request.url);

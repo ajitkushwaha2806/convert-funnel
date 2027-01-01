@@ -8,11 +8,19 @@ import {
   clearSessionCookie,
   generateOpaqueToken,
   getRefreshTokenFromCookies,
+  getSessionFromCookies,
   hashOpaqueToken,
   setRefreshCookie,
   setSessionCookie,
   signSessionToken,
 } from "@/lib/auth-session";
+
+/**
+ * Grace window for benign concurrent token rotations (e.g. multiple open tabs
+ * or parallel requests arriving immediately after another request rotated the token).
+ * Explicit logouts set `revokedAt` with `replacedByHash: null` and are NEVER graced.
+ */
+const REFRESH_GRACE_WINDOW_MS = 30_000;
 
 export interface AuthRequestMeta {
   userAgent?: string;
@@ -134,9 +142,15 @@ export async function issueAuthSession(
 }
 
 /**
- * Rotates a refresh token with reuse detection:
- * - If a previously revoked/rotated token is presented again, revoke the whole token family.
- * - Verifies the user still exists and is active before issuing a new pair.
+ * Rotates a refresh token atomically with grace-windowed reuse detection:
+ * 1. Atomically claims the active token via `findOneAndUpdate` so parallel requests
+ *    cannot both rotate it and create duplicate active token rows.
+ * 2. If the token was already rotated (`replacedByHash` set) within `REFRESH_GRACE_WINDOW_MS`
+ *    AND the family still has an active token, treats it as a benign concurrent refresh:
+ *    issues a fresh access token cookie WITHOUT clobbering the newer refresh cookie.
+ * 3. If the token was explicitly revoked (`replacedByHash` is null), rejects immediately.
+ * 4. If a rotated token is reused AFTER the grace window, treats it as theft and revokes
+ *    the entire `familyId`.
  */
 export async function rotateRefreshSession(
   rawRefreshToken: string | undefined,
@@ -146,10 +160,88 @@ export async function rotateRefreshSession(
   await connectDB();
 
   const tokenHash = await hashOpaqueToken(rawRefreshToken);
-  const existing = await RefreshTokenModel.findOne({ tokenHash });
-  if (!existing) return null;
+  const nextRefreshToken = generateOpaqueToken(32);
+  const nextTokenHash = await hashOpaqueToken(nextRefreshToken);
+  const now = new Date();
 
-  if (existing.revokedAt) {
+  // Atomically claim the token so only one concurrent request can rotate it.
+  const claimed = await RefreshTokenModel.findOneAndUpdate(
+    {
+      tokenHash,
+      revokedAt: null,
+      expiresAt: { $gt: now },
+    },
+    {
+      $set: {
+        revokedAt: now,
+        replacedByHash: nextTokenHash,
+      },
+    },
+    { new: false }
+  );
+
+  if (!claimed) {
+    const existing = await RefreshTokenModel.findOne({ tokenHash }).lean();
+    if (!existing) return null;
+
+    // Expired token
+    if (existing.expiresAt.getTime() <= now.getTime()) {
+      await clearSessionCookie();
+      return null;
+    }
+
+    // Explicit logout or admin revocation (replacedByHash is null)
+    if (!existing.replacedByHash || !existing.revokedAt) {
+      await clearSessionCookie();
+      return null;
+    }
+
+    // Check if this is a benign concurrent refresh within the grace window
+    const elapsedMs = now.getTime() - new Date(existing.revokedAt).getTime();
+    if (elapsedMs >= 0 && elapsedMs <= REFRESH_GRACE_WINDOW_MS) {
+      const familyStillActive = await isSessionFamilyActive(
+        existing.userId,
+        existing.familyId
+      );
+      if (!familyStillActive) {
+        await clearSessionCookie();
+        return null;
+      }
+
+      const user = await UserModel.findById(existing.userId)
+        .select("_id name email")
+        .lean();
+      if (!user) {
+        await clearSessionCookie();
+        return null;
+      }
+
+      const canLogin = await OrganisationService.canUserLogin(
+        user.email,
+        user._id.toString()
+      );
+      if (!canLogin) {
+        await RefreshTokenModel.updateMany(
+          { userId: user._id.toString(), revokedAt: null },
+          { $set: { revokedAt: new Date() } }
+        );
+        await clearSessionCookie();
+        return null;
+      }
+
+      const userPayload = {
+        userId: user._id.toString(),
+        email: user.email,
+        name: user.name,
+        sid: existing.familyId,
+      };
+      // Only refresh the short-lived access cookie; do not overwrite the newer refresh cookie
+      const accessToken = await signSessionToken(userPayload);
+      await setSessionCookie(accessToken);
+      return userPayload;
+    }
+
+    // Rotated token presented outside the grace window => genuine reuse attack
     await RefreshTokenModel.updateMany(
       { familyId: existing.familyId, revokedAt: null },
       { $set: { revokedAt: new Date() } }
@@ -158,19 +250,14 @@ export async function rotateRefreshSession(
     return null;
   }
 
-  if (existing.expiresAt.getTime() <= Date.now()) {
-    existing.revokedAt = new Date();
-    await existing.save();
-    await clearSessionCookie();
-    return null;
-  }
-
-  const user = await UserModel.findById(existing.userId)
+  const user = await UserModel.findById(claimed.userId)
     .select("_id name email")
     .lean();
   if (!user) {
-    existing.revokedAt = new Date();
-    await existing.save();
+    await RefreshTokenModel.updateMany(
+      { familyId: claimed.familyId, revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    );
     await clearSessionCookie();
     return null;
   }
@@ -192,24 +279,28 @@ export async function rotateRefreshSession(
     userId: user._id.toString(),
     email: user.email,
     name: user.name,
+    sid: claimed.familyId,
   };
 
-  const nextMeta = {
-    userAgent: meta.userAgent || existing.userAgent || "",
-    ipAddress: meta.ipAddress || existing.ipAddress || "",
-  };
+  const nextUserAgent = meta.userAgent || claimed.userAgent || "";
+  const nextIpAddress = meta.ipAddress || claimed.ipAddress || "";
+  const accessToken = await signSessionToken(userPayload);
 
-  const { refreshToken: nextRefreshToken } = await issueAuthSession(
-    userPayload,
-    nextMeta,
-    existing.familyId
-  );
+  await RefreshTokenModel.create({
+    userId: userPayload.userId,
+    tokenHash: nextTokenHash,
+    familyId: claimed.familyId,
+    deviceName: parseDeviceName(nextUserAgent),
+    lastActiveAt: now,
+    expiresAt: new Date(now.getTime() + REFRESH_TOKEN_MAX_AGE_SECONDS * 1000),
+    userAgent: nextUserAgent,
+    ipAddress: nextIpAddress,
+  });
 
-  existing.revokedAt = new Date();
-  existing.replacedByHash = await hashOpaqueToken(nextRefreshToken);
-  await existing.save();
+  await setSessionCookie(accessToken);
+  await setRefreshCookie(nextRefreshToken);
 
-  return { ...userPayload, sid: existing.familyId };
+  return userPayload;
 }
 
 /**
@@ -309,21 +400,41 @@ export async function revokeAllSessions(
 }
 
 /**
- * Revokes the current refresh token in MongoDB and clears both auth cookies.
+ * Revokes the entire current device session family in MongoDB and clears both auth cookies.
  */
 export async function revokeCurrentAuthSession(): Promise<void> {
-  const rawRefreshToken = await getRefreshTokenFromCookies();
-  if (rawRefreshToken) {
-    try {
-      await connectDB();
+  const [rawRefreshToken, currentSession] = await Promise.all([
+    getRefreshTokenFromCookies(),
+    getSessionFromCookies(),
+  ]);
+
+  try {
+    await connectDB();
+    let targetFamilyId = currentSession?.sid;
+
+    if (!targetFamilyId && rawRefreshToken) {
+      const tokenHash = await hashOpaqueToken(rawRefreshToken);
+      const doc = await RefreshTokenModel.findOne({ tokenHash })
+        .select("familyId")
+        .lean();
+      targetFamilyId = doc?.familyId;
+    }
+
+    if (targetFamilyId) {
+      await RefreshTokenModel.updateMany(
+        { familyId: targetFamilyId, revokedAt: null },
+        { $set: { revokedAt: new Date() } }
+      );
+    } else if (rawRefreshToken) {
       const tokenHash = await hashOpaqueToken(rawRefreshToken);
       await RefreshTokenModel.updateOne(
         { tokenHash, revokedAt: null },
         { $set: { revokedAt: new Date() } }
       );
-    } catch {
-      // Ignore DB errors during logout cookie cleanup
     }
+  } catch {
+    // Ignore DB errors during logout cookie cleanup
   }
+
   await clearSessionCookie();
 }

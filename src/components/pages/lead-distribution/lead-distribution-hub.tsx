@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { MemberAvatar } from "@/components/pages/leads/components/lead-table-cell-renderers";
 import { MemberMultiSelector } from "@/components/ui/member-multi-selector";
+import { GlobalLoader } from "@/components/global";
 import { RoutingGraph } from "./routing-graph";
 import {
   Activity,
@@ -749,8 +750,8 @@ export function LeadDistributionHub() {
       </div>
 
       {/* Tabs + Primary Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[
             {
               id: "monitor" as const,
@@ -781,14 +782,14 @@ export function LeadDistributionHub() {
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
+                className={`flex shrink-0 items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-sm text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-                    : "bg-white text-slate-700 border-slate-200/90 hover:text-primary hover:border-slate-300 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-300"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-slate-100/80 text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:text-zinc-100"
                 }`}
               >
                 <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-xs shadow-xs ${
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-xs ${
                     isActive ? "bg-white/20 text-white" : t.iconBg
                   }`}
                 >
@@ -796,10 +797,10 @@ export function LeadDistributionHub() {
                 </span>
                 <span>{t.label}</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-sm text-[10.5px] font-bold tabular-nums leading-none ${
+                  className={`px-1.5 py-0.5 rounded-sm text-[10px] font-bold tabular-nums leading-none ${
                     isActive
                       ? "bg-white/20 text-white"
-                      : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300"
+                      : "bg-white/80 text-slate-600 dark:bg-zinc-900/70 dark:text-zinc-300"
                   }`}
                 >
                   {t.count}
@@ -809,28 +810,31 @@ export function LeadDistributionHub() {
           })}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md border text-[11px] font-semibold ${
+            title={isConnected ? "Live updates connected" : "Offline"}
+            aria-label={isConnected ? "Live" : "Offline"}
+            className={`inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-sm text-[11px] font-semibold ${
               isConnected
-                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                : "bg-white border-slate-200 text-slate-400"
+                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
+                : "bg-slate-100 text-slate-400 dark:bg-zinc-800 dark:text-zinc-500"
             }`}
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
+              className={`h-2 w-2 rounded-full ${
                 isConnected ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
               }`}
             />
-            {isConnected ? "Live" : "Offline"}
+            <span className="hidden sm:inline">{isConnected ? "Live" : "Offline"}</span>
           </span>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon"
             onClick={() => loadAll(false)}
             disabled={isLoading}
-            className="h-8 w-8 rounded-md bg-white dark:bg-zinc-900 cursor-pointer"
+            aria-label="Refresh"
+            className="h-8 w-8 rounded-sm bg-slate-100/80 hover:bg-slate-200/70 text-slate-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
           </Button>
@@ -840,94 +844,95 @@ export function LeadDistributionHub() {
               size="sm"
               disabled={godowns.length === 0 || teams.length === 0}
               onClick={() => openCreateRule()}
-              className="h-9 px-3.5 gap-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer"
+              className="h-8 px-2.5 sm:px-3 gap-1.5 rounded-sm bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Add Rule</span>
+              <span className="hidden sm:inline">Add Rule</span>
             </Button>
           )}
         </div>
       </div>
 
       {errorMsg && (
-        <div className="rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+        <div className="rounded-sm bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
           {errorMsg}
         </div>
       )}
 
       {/* Tab Content */}
       {isLoading ? (
-        <div className="rounded-md border border-slate-200/80 bg-white dark:bg-zinc-900 p-10 flex items-center justify-center gap-2 text-xs text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <span>Loading configuration...</span>
-        </div>
+        <GlobalLoader variant="section" label="Loading configuration..." />
       ) : activeTab === "monitor" ? (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {/* Godown-wise Disposition Breakdown */}
           {(overview?.godownDispositions?.length || 0) > 0 && (
-            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
-              <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-amber-50/40 dark:bg-zinc-900 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-amber-100 text-amber-700">
+            <div className="bg-white dark:bg-zinc-900 rounded-sm border border-slate-200/70 dark:border-zinc-800 overflow-hidden">
+              <div className="px-3 py-2.5 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
                     <Layers className="h-3.5 w-3.5" />
                   </span>
-                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                  <span className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate">
                     Godown-wise Disposition Count
                   </span>
                 </div>
-                <span className="px-2 py-0.5 rounded-sm bg-white border border-amber-200/70 text-[10.5px] font-semibold text-amber-700">
+                <span className="shrink-0 px-2 py-0.5 rounded-sm bg-amber-50 text-[10.5px] font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-400 tabular-nums">
                   {overview?.godownDispositions?.length}{" "}
                   {overview?.godownDispositions?.length === 1 ? "godown" : "godowns"}
                 </span>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto [scrollbar-width:thin]">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-slate-50/70 dark:bg-zinc-900/60 hover:bg-slate-50/70">
-                      <TableHead className="text-[11px] font-semibold h-8">Godown</TableHead>
-                      <TableHead className="text-[11px] font-semibold h-8 text-right">New</TableHead>
-                      <TableHead className="text-[11px] font-semibold h-8 text-right">Not Connected</TableHead>
-                      <TableHead className="text-[11px] font-semibold h-8 text-right">Call Again</TableHead>
-                      <TableHead className="text-[11px] font-semibold h-8 text-right">In Discussion</TableHead>
-                      <TableHead className="text-[11px] font-semibold h-8 text-right">Converted</TableHead>
-                      <TableHead className="text-[11px] font-semibold h-8 text-right">Not Interested</TableHead>
-                      <TableHead className="text-[11px] font-semibold h-8 text-right">Invalid</TableHead>
-                      <TableHead className="text-[11px] font-semibold h-8 text-right">Total</TableHead>
+                    <TableRow className="bg-slate-50/70 dark:bg-zinc-900/60 hover:bg-slate-50/70 border-b border-slate-100 dark:border-zinc-800">
+                      <TableHead className="sticky left-0 z-10 bg-slate-50 dark:bg-zinc-900 border-r border-slate-100 dark:border-zinc-800/80 text-[11px] font-semibold h-8 px-3 whitespace-nowrap min-w-[175px] max-w-[230px]">
+                        Godown
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-2.5 text-right whitespace-nowrap">New</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-2.5 text-right whitespace-nowrap">Not Connected</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-2.5 text-right whitespace-nowrap">Call Again</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-2.5 text-right whitespace-nowrap">In Discussion</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-2.5 text-right whitespace-nowrap">Converted</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-2.5 text-right whitespace-nowrap">Not Interested</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-2.5 text-right whitespace-nowrap">Invalid</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-3 text-right whitespace-nowrap">Total</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {(overview?.godownDispositions || []).map((gd) => (
-                      <TableRow key={gd.id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40">
-                        <TableCell className="py-2 text-xs font-semibold text-slate-800 dark:text-zinc-100">
-                          <div className="flex items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-[10px] font-bold text-slate-600 dark:text-zinc-300 tabular-nums">
+                      <TableRow key={gd.id} className="group hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 border-b border-slate-100/80 dark:border-zinc-800/60 last:border-b-0">
+                        <TableCell className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 dark:bg-zinc-900 dark:group-hover:bg-zinc-800/60 border-r border-slate-100 dark:border-zinc-800/80 py-2 px-3 text-xs font-medium text-slate-800 dark:text-zinc-100 min-w-[175px] max-w-[230px]">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="shrink-0 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-zinc-800 text-[10px] font-bold text-slate-600 dark:text-zinc-300 tabular-nums">
                               P{gd.priority}
                             </span>
-                            <span>{gd.name}</span>
+                            <span className="truncate" title={gd.name}>
+                              {gd.name}
+                            </span>
                           </div>
                         </TableCell>
-                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-sky-700 dark:text-sky-400">
+                        <TableCell className="py-2 px-2.5 text-xs text-right tabular-nums font-medium text-sky-700 dark:text-sky-400 whitespace-nowrap">
                           {gd.counts.new}
                         </TableCell>
-                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-amber-700 dark:text-amber-400">
+                        <TableCell className="py-2 px-2.5 text-xs text-right tabular-nums font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap">
                           {gd.counts.not_connected}
                         </TableCell>
-                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-orange-600 dark:text-orange-400">
+                        <TableCell className="py-2 px-2.5 text-xs text-right tabular-nums font-medium text-orange-600 dark:text-orange-400 whitespace-nowrap">
                           {gd.counts.call_again ?? 0}
                         </TableCell>
-                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-violet-700 dark:text-violet-400">
+                        <TableCell className="py-2 px-2.5 text-xs text-right tabular-nums font-medium text-violet-700 dark:text-violet-400 whitespace-nowrap">
                           {gd.counts.in_discussion}
                         </TableCell>
-                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-emerald-700 dark:text-emerald-400">
+                        <TableCell className="py-2 px-2.5 text-xs text-right tabular-nums font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                           {gd.counts.converted}
                         </TableCell>
-                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-rose-700 dark:text-rose-400">
+                        <TableCell className="py-2 px-2.5 text-xs text-right tabular-nums font-medium text-rose-700 dark:text-rose-400 whitespace-nowrap">
                           {gd.counts.not_interested}
                         </TableCell>
-                        <TableCell className="py-2 text-xs text-right tabular-nums font-medium text-slate-500 dark:text-zinc-400">
+                        <TableCell className="py-2 px-2.5 text-xs text-right tabular-nums font-medium text-slate-500 dark:text-zinc-400 whitespace-nowrap">
                           {gd.counts.invalid_number}
                         </TableCell>
-                        <TableCell className="py-2 text-xs text-right tabular-nums font-bold text-slate-900 dark:text-zinc-100">
+                        <TableCell className="py-2 px-3 text-xs text-right tabular-nums font-bold text-slate-900 dark:text-zinc-100 whitespace-nowrap">
                           {gd.total}
                         </TableCell>
                       </TableRow>
@@ -940,43 +945,50 @@ export function LeadDistributionHub() {
 
           {/* Team-wise Live Workload Table */}
           {(overview?.teams?.length || 0) > 0 && (
-            <div className="rounded-md border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
-              <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-zinc-800 bg-sky-50/40 dark:bg-zinc-900 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-sky-100 text-sky-600">
-                    <Users className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="text-xs font-bold text-slate-800 dark:text-zinc-200">
-                    Team-wise Workload
+            <div className="bg-white dark:bg-zinc-900 rounded-sm border border-slate-200/70 dark:border-zinc-800 overflow-hidden">
+              <div className="px-3 py-2.5 border-b border-slate-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400">
+                      <Users className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="text-xs font-semibold text-slate-900 dark:text-zinc-100 whitespace-nowrap">
+                      Team-wise Workload
+                    </span>
+                  </div>
+                  <span className="sm:hidden shrink-0 px-2 py-0.5 rounded-sm bg-sky-50 text-[10.5px] font-semibold text-sky-700 dark:bg-sky-950/50 dark:text-sky-400 tabular-nums">
+                    {overview?.teams?.length} {overview?.teams?.length === 1 ? "team" : "teams"}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="px-2 py-0.5 rounded-sm bg-white border border-amber-200/80 text-[10.5px] font-semibold text-amber-700 tabular-nums">
+                <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap">
+                  <span className="shrink-0 px-2 py-0.5 rounded-sm bg-amber-50 text-[10.5px] font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-400 tabular-nums">
                     Godown: {overview?.summary.totalWaitingGodown ?? 0}
                   </span>
-                  <span className="px-2 py-0.5 rounded-sm bg-white border border-rose-200/80 text-[10.5px] font-semibold text-rose-700 tabular-nums">
-                    Hold (Cooldown): {overview?.summary.totalCooldownHold ?? 0}
+                  <span className="shrink-0 px-2 py-0.5 rounded-sm bg-rose-50 text-[10.5px] font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-400 tabular-nums">
+                    <span className="sm:hidden">Hold</span>
+                    <span className="hidden sm:inline">Hold (Cooldown)</span>:{" "}
+                    {overview?.summary.totalCooldownHold ?? 0}
                   </span>
-                  <span className="px-2 py-0.5 rounded-sm bg-white border border-emerald-200/80 text-[10.5px] font-semibold text-emerald-700 tabular-nums">
+                  <span className="shrink-0 px-2 py-0.5 rounded-sm bg-emerald-50 text-[10.5px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 tabular-nums">
                     Active: {overview?.summary.assignedFreshCount ?? 0}
                   </span>
-                  <span className="px-2 py-0.5 rounded-sm bg-white border border-violet-200/80 text-[10.5px] font-semibold text-violet-700 tabular-nums">
+                  <span className="shrink-0 px-2 py-0.5 rounded-sm bg-violet-50 text-[10.5px] font-semibold text-violet-700 dark:bg-violet-950/50 dark:text-violet-400 tabular-nums">
                     Discussion: {overview?.summary.heldDiscussionCount ?? 0}
                   </span>
-                  <span className="px-2 py-0.5 rounded-sm bg-white border border-sky-200/70 text-[10.5px] font-semibold text-sky-700">
+                  <span className="hidden sm:inline-flex shrink-0 px-2 py-0.5 rounded-sm bg-sky-50 text-[10.5px] font-semibold text-sky-700 dark:bg-sky-950/50 dark:text-sky-400 tabular-nums">
                     {overview?.teams?.length} {overview?.teams?.length === 1 ? "team" : "teams"}
                   </span>
                 </div>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto [scrollbar-width:thin]">
                 <Table>
                   <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead>Team</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Online Members</TableHead>
-                      <TableHead>Source Availability</TableHead>
-                      <TableHead className="min-w-[160px]">Active Workload</TableHead>
+                    <TableRow className="bg-slate-50/70 dark:bg-zinc-900/60 hover:bg-slate-50/70 border-b border-slate-100 dark:border-zinc-800">
+                      <TableHead className="text-[11px] font-semibold h-8 px-3 whitespace-nowrap">Team</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-2.5 whitespace-nowrap">Status</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-2.5 whitespace-nowrap">Online Members</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-2.5 whitespace-nowrap">Source Availability</TableHead>
+                      <TableHead className="text-[11px] font-semibold h-8 px-3 whitespace-nowrap min-w-[160px]">Active Workload</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1412,118 +1424,124 @@ export function LeadDistributionHub() {
 
             {/* Mobile Cards (< md) */}
             <div className="md:hidden divide-y divide-slate-100 dark:divide-zinc-800">
-              {(overview?.employees || []).map((emp) => (
-                <div
-                  key={emp.memberId}
-                  className={`p-3.5 space-y-2.5 ${
-                    emp.availabilityStatus === "ONLINE"
-                      ? "bg-emerald-50/55 dark:bg-emerald-950/20"
-                      : emp.availabilityStatus === "BUSY"
-                      ? "bg-amber-50/45 dark:bg-amber-950/20"
-                      : "bg-rose-50/45 dark:bg-rose-950/20"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <MemberAvatar
-                        name={emp.name}
-                        initials={getInitials(emp.name)}
-                        avatar={emp.avatar}
-                        size="sm"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
-                          {emp.name}
+              {(overview?.employees || []).map((emp) => {
+                const isOnline = emp.availabilityStatus === "ONLINE";
+                const isBusy = emp.availabilityStatus === "BUSY";
+                return (
+                  <div
+                    key={emp.memberId}
+                    className={`px-3 py-2.5 space-y-2 ${
+                      isOnline
+                        ? "bg-emerald-50/40 dark:bg-emerald-950/20"
+                        : isBusy
+                        ? "bg-amber-50/35 dark:bg-amber-950/20"
+                        : "bg-white dark:bg-zinc-950"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div className="relative shrink-0">
+                          <MemberAvatar
+                            name={emp.name}
+                            initials={getInitials(emp.name)}
+                            avatar={emp.avatar}
+                            size="lg"
+                          />
+                          <span
+                            title={emp.availabilityStatus}
+                            className={`absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-white dark:ring-zinc-950 ${
+                              isOnline
+                                ? "bg-emerald-500"
+                                : isBusy
+                                ? "bg-amber-500"
+                                : "bg-slate-400"
+                            }`}
+                          />
                         </div>
-                        <div className="text-[11px] text-slate-400">
-                          Fresh: {emp.activeFreshCount}/{emp.maxActiveLeads} · Held:{" "}
-                          {emp.heldDiscussionCount}
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
+                            {emp.name}
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate">
+                            Fresh: {emp.activeFreshCount}/{emp.maxActiveLeads} · Held:{" "}
+                            {emp.heldDiscussionCount}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-sm text-[10px] font-semibold border ${
-                        emp.availabilityStatus === "ONLINE"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : emp.availabilityStatus === "BUSY"
-                          ? "bg-amber-50 text-amber-700 border-amber-200"
-                          : "bg-slate-100 text-slate-500 border-slate-200"
-                      }`}
-                    >
-                      {emp.availabilityStatus}
-                    </span>
-                  </div>
-                  {emp.activeFreshLeads.map((fl) => (
-                    <div
-                      key={fl.id}
-                      className="rounded-md bg-[#F7F8FA] dark:bg-zinc-950/60 border border-slate-200/70 px-3 py-2 flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <span className="font-semibold text-slate-800 dark:text-zinc-200 truncate block">
-                          {fl.title}
-                        </span>
-                        <span className="text-[10px] text-slate-400 uppercase">
-                          {fl.source}
-                        </span>
-                      </div>
+
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        disabled={managerBusyId === fl.id}
+                        disabled={managerBusyId === emp.memberId}
                         onClick={() =>
                           handleManagerAction(
                             {
-                              action: "return_to_godown",
-                              leadId: fl.id,
+                              action: "set_availability",
                               memberId: emp.memberId,
+                              status: isOnline ? "OFFLINE" : "ONLINE",
                             },
-                            fl.id
+                            emp.memberId
                           )
                         }
-                        className="h-7 px-2.5 text-[11px] font-semibold rounded-sm cursor-pointer shrink-0"
+                        className={`h-8 px-3 gap-1.5 text-xs font-semibold rounded-sm cursor-pointer shrink-0 ${
+                          isOnline
+                            ? "bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300"
+                            : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        }`}
                       >
-                        {managerBusyId === fl.id ? "..." : "Return"}
+                        {managerBusyId === emp.memberId ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : isOnline ? (
+                          <Pause className="size-3.5" />
+                        ) : (
+                          <Play className="size-3.5" />
+                        )}
+                        <span>{isOnline ? "Pause" : "Enable"}</span>
                       </Button>
                     </div>
-                  ))}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={managerBusyId === emp.memberId}
-                    onClick={() =>
-                      handleManagerAction(
-                        {
-                          action: "set_availability",
-                          memberId: emp.memberId,
-                          status:
-                            emp.availabilityStatus === "ONLINE"
-                              ? "OFFLINE"
-                              : "ONLINE",
-                        },
-                        emp.memberId
-                      )
-                    }
-                    className={`w-full h-8 gap-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-                      emp.availabilityStatus === "ONLINE"
-                        ? "text-amber-700 border-amber-200 hover:bg-amber-50"
-                        : "text-emerald-700 border-emerald-200 hover:bg-emerald-50"
-                    }`}
-                  >
-                    {managerBusyId === emp.memberId ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : emp.availabilityStatus === "ONLINE" ? (
-                      <Pause className="h-3.5 w-3.5" />
-                    ) : (
-                      <Play className="h-3.5 w-3.5" />
+
+                    {emp.activeFreshLeads.length > 0 && (
+                      <div className="space-y-1.5 pl-9">
+                        {emp.activeFreshLeads.map((fl) => (
+                          <div
+                            key={fl.id}
+                            className="rounded-sm bg-slate-50/80 dark:bg-zinc-900/70 px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-semibold text-slate-800 dark:text-zinc-200 truncate block">
+                                {fl.title}
+                              </span>
+                              <span className="text-[10px] text-slate-400 uppercase">
+                                {fl.source}
+                              </span>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={managerBusyId === fl.id}
+                              onClick={() =>
+                                handleManagerAction(
+                                  {
+                                    action: "return_to_godown",
+                                    leadId: fl.id,
+                                    memberId: emp.memberId,
+                                  },
+                                  fl.id
+                                )
+                              }
+                              className="h-7 px-2.5 text-[11px] font-semibold rounded-sm cursor-pointer shrink-0"
+                            >
+                              {managerBusyId === fl.id ? "..." : "Return"}
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
                     )}
-                    <span>
-                      {emp.availabilityStatus === "ONLINE" ? "Pause" : "Enable"}
-                    </span>
-                  </Button>
-                </div>
-              ))}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Laptop, LogOut, Smartphone } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SessionsService, type ActiveSessionItem } from "@/services/sessions.service";
-import { GlobalBadge, GlobalButton, GlobalLoader, SectionHeader } from "@/components/global";
+import { GlobalBadge, GlobalButton, GlobalEmptyState, GlobalLoader, SectionHeader } from "@/components/global";
 
 const SESSIONS_QUERY_KEY = ["auth", "active-sessions"] as const;
 
@@ -116,9 +116,11 @@ export function ActiveSessionsSection() {
       {isLoading ? (
         <GlobalLoader variant="inline" size="sm" />
       ) : sessions.length === 0 ? (
-        <div className="px-4 py-6 text-center text-xs text-slate-400">
-          {COPY.EMPTY_TEXT}
-        </div>
+        <GlobalEmptyState
+          size="sm"
+          icon={<Laptop className="size-4" />}
+          title={COPY.EMPTY_TEXT}
+        />
       ) : (
         <>
           <div className="divide-y divide-slate-100 dark:divide-zinc-800/80">

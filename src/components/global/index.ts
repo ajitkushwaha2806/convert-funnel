@@ -3,7 +3,7 @@ export { GlobalUser, type GlobalUserProps } from "./user";
 export { EmployeeSelector, type EmployeeOption, type EmployeeSelectorProps } from "./employee-selector";
 export { GlobalSheet, type GlobalSheetProps } from "./sheet";
 export { GlobalBadge, globalBadgeVariants, type GlobalBadgeProps } from "./badge";
-export { GlobalLoader, globalLoaderVariants, type GlobalLoaderProps } from "./loader";
+export { EmptyState, GlobalEmptyState, GlobalLoader, globalLoaderVariants, type GlobalEmptyStateProps, type GlobalLoaderProps } from "./states";
 export { GlobalButton, globalButtonVariants, type GlobalButtonProps } from "./button";
 export { LeadTablePagination as GlobalPagination } from "./pagination";
 export {

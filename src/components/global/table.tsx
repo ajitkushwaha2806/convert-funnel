@@ -1,9 +1,9 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
-import { Inbox, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import type { PaginationMeta } from "@/components/pages/leads/leads.types";
-import { GlobalLoader } from "./loader";
+import { GlobalLoader, GlobalEmptyState } from "./states";
 import { LeadTablePagination } from "./pagination";
 import { GlobalTabs, type GlobalTabItem } from "./tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -48,6 +48,7 @@ export interface GlobalTableProps<T> {
   data: T[];
   columns: GlobalTableColumn<T>[];
   getRowKey: (row: T) => string;
+  getRowClassName?: (row: T) => string;
   renderMobileCard?: (row: T) => ReactNode;
   onRowClick?: (row: T) => void;
   expandedRowKey?: string | null;
@@ -72,6 +73,7 @@ export function GlobalTable<T>({
   data,
   columns,
   getRowKey,
+  getRowClassName,
   renderMobileCard,
   onRowClick,
   expandedRowKey,
@@ -138,20 +140,13 @@ export function GlobalTable<T>({
       {isLoading ? (
         <GlobalLoader variant="section" rows={loadingRows} />
       ) : data.length === 0 ? (
-        <div className="px-4 py-12 flex flex-col items-center justify-center text-center bg-white dark:bg-zinc-950">
-          <div className="flex size-11 items-center justify-center rounded-sm bg-primary/10 text-primary mb-3">
-            {emptyState.icon || <Inbox className="size-5" />}
-          </div>
-          <p className="text-sm font-bold text-slate-800 dark:text-zinc-100">
-            {emptyState.title}
-          </p>
-          {emptyState.description && (
-            <p className="mt-1 max-w-xs text-xs text-slate-400 dark:text-zinc-500">
-              {emptyState.description}
-            </p>
-          )}
-          {emptyState.action && <div className="mt-3.5">{emptyState.action}</div>}
-        </div>
+        <GlobalEmptyState
+          icon={emptyState.icon}
+          title={emptyState.title}
+          description={emptyState.description}
+          action={emptyState.action}
+          className="bg-white dark:bg-zinc-950"
+        />
       ) : (
         <>
           {renderMobileCard && (
@@ -192,9 +187,15 @@ export function GlobalTable<T>({
                     <Fragment key={rowKey}>
                       <TableRow
                         onClick={onRowClick ? () => onRowClick(row) : undefined}
-                        className={`hover:bg-slate-50/60 dark:hover:bg-zinc-900/40 ${
-                          onRowClick ? "cursor-pointer" : ""
-                        } ${isExpanded ? "bg-slate-50/80 dark:bg-zinc-900/50 border-b-0" : ""}`}
+                        className={`${
+                          getRowClassName
+                            ? getRowClassName(row)
+                            : "hover:bg-slate-50/60 dark:hover:bg-zinc-900/40"
+                        } ${onRowClick ? "cursor-pointer" : ""} ${
+                          isExpanded
+                            ? "bg-slate-50/80 dark:bg-zinc-900/50 border-b-0"
+                            : ""
+                        }`}
                       >
                         {columns.map((col) => (
                           <TableCell

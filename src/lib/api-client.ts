@@ -35,14 +35,32 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-let refreshPromise: Promise<boolean> | null = null;
+const NON_REFRESHABLE_AUTH_PREFIXES = [
+  "/api/auth/refresh",
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/auth/otp/",
+  "/api/auth/check-email",
+] as const;
 
-async function refreshAccessToken(): Promise<boolean> {
+type RefreshOutcome = "refreshed" | "unauthorized" | "transient_error";
+
+let refreshPromise: Promise<RefreshOutcome> | null = null;
+
+async function refreshAccessToken(): Promise<RefreshOutcome> {
   if (!refreshPromise) {
     refreshPromise = axios
-      .post("/api/auth/refresh", undefined, { withCredentials: true })
-      .then(() => true)
-      .catch(() => false)
+      .post("/api/auth/refresh", undefined, {
+        withCredentials: true,
+        timeout: 15_000,
+      })
+      .then((): RefreshOutcome => "refreshed")
+      .catch((err: unknown): RefreshOutcome => {
+        if (axios.isAxiosError(err) && err.response?.status === 401) {
+          return "unauthorized";
+        }
+        return "transient_error";
+      })
       .finally(() => {
         refreshPromise = null;
       });
@@ -56,22 +74,27 @@ apiClient.interceptors.response.use(
     const originalConfig = error.config as RetryableRequestConfig | undefined;
     const status = error.response?.status;
     const url = originalConfig?.url || "";
-    const isAuthRoute = url.startsWith("/api/auth/");
+    const skipRefresh = NON_REFRESHABLE_AUTH_PREFIXES.some((prefix) =>
+      url.startsWith(prefix)
+    );
 
     if (
       status === 401 &&
       originalConfig &&
       !originalConfig._retry &&
-      !isAuthRoute &&
+      !skipRefresh &&
       typeof window !== "undefined"
     ) {
       originalConfig._retry = true;
-      const refreshed = await refreshAccessToken();
-      if (refreshed) {
+      const outcome = await refreshAccessToken();
+      if (outcome === "refreshed") {
         return apiClient(originalConfig);
       }
 
+      // Only redirect to /sign-in when the server explicitly confirmed 401.
+      // Never log users out on a transient 5xx / deploy restart / network blip.
       if (
+        outcome === "unauthorized" &&
         !window.location.pathname.startsWith("/sign-in") &&
         !window.location.pathname.startsWith("/sign-up")
       ) {

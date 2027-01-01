@@ -888,9 +888,34 @@ export class LeadService {
     if (updates.receivedAmount !== undefined) lead.receivedAmount = receivedAmount;
     lead.pendingAmount = pendingAmount;
     lead.paymentStatus = paymentStatus;
-    if (updates.workDone !== undefined) {
+    if (updates.completedServices !== undefined) {
+      const opted = Array.isArray(lead.services) ? lead.services : [];
+      const uniqueCompleted = Array.from(
+        new Set(updates.completedServices.filter((s) => opted.includes(s)))
+      ) as ServiceType[];
+      lead.completedServices = uniqueCompleted;
+      const allDone = opted.length > 0 && uniqueCompleted.length === opted.length;
+      lead.workDone = allDone;
+      lead.workDoneAt = allDone ? lead.workDoneAt || new Date() : undefined;
+    } else if (updates.workDone !== undefined) {
       lead.workDone = updates.workDone;
       lead.workDoneAt = updates.workDone ? new Date() : undefined;
+      lead.completedServices = updates.workDone
+        ? ([...(Array.isArray(lead.services) ? lead.services : [])] as ServiceType[])
+        : [];
+    }
+
+    if (updates.customerStatus !== undefined) {
+      lead.customerStatus = updates.customerStatus;
+    } else if (updates.workDone !== undefined) {
+      if (updates.workDone) {
+        lead.customerStatus = "completed";
+      } else if (lead.customerStatus === "completed") {
+        lead.customerStatus = "active";
+      }
+    }
+    if (updates.customerStatusNote !== undefined) {
+      lead.customerStatusNote = updates.customerStatusNote.trim();
     }
 
     if (updates.customerBudget !== undefined) lead.customerBudget = updates.customerBudget;
@@ -913,6 +938,27 @@ export class LeadService {
       lead.paymentDueDate = updates.paymentDueDate
         ? new Date(updates.paymentDueDate)
         : undefined;
+    }
+
+    if (updates.convertedAt !== undefined) {
+      const nextConvertedDate = updates.convertedAt
+        ? new Date(updates.convertedAt)
+        : undefined;
+      if (nextConvertedDate && !isNaN(nextConvertedDate.getTime())) {
+        lead.convertedAt = nextConvertedDate;
+        if (Array.isArray(lead.history)) {
+          for (let i = lead.history.length - 1; i >= 0; i--) {
+            if (
+              lead.history[i].action === "converted" ||
+              lead.history[i].action === "re_converted"
+            ) {
+              lead.history[i].timestamp = nextConvertedDate.toISOString();
+              lead.markModified("history");
+              break;
+            }
+          }
+        }
+      }
     }
 
     if (updates.notInterestedReason !== undefined) {
@@ -1433,50 +1479,82 @@ export class LeadService {
       baseFilter.$or = identityOr;
     }
 
-    // Fetch all matching leads for availableDates first (lightweight projection)
-    const allDatesDocs = await LeadModel.find(baseFilter).select("createdAt").lean();
-    const availableDatesSet = new Set<string>();
-    for (const d of allDatesDocs) {
-      if (d.createdAt) {
-        const dt = new Date(d.createdAt);
-        if (!isNaN(dt.getTime())) {
-          availableDatesSet.add(
-            `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`
-          );
-        }
-      }
-    }
+    const safeIso = (val: unknown): string | undefined => {
+      if (!val) return undefined;
+      const dt = new Date(val as string | number | Date);
+      return isNaN(dt.getTime()) ? undefined : dt.toISOString();
+    };
 
-    // Apply timeRange filter
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const filter: any = { ...baseFilter };
+    const getEffectiveConvertedAt = (doc: {
+      convertedAt?: unknown;
+      history?: Array<{ action?: string; timestamp?: unknown }>;
+      updatedAt?: unknown;
+      createdAt?: unknown;
+    }): string => {
+      const historyArr = Array.isArray(doc.history) ? doc.history : [];
+      const convHistory = [...historyArr]
+        .reverse()
+        .find((h) => h.action === "converted" || h.action === "re_converted");
+      return (
+        safeIso(doc.convertedAt) ||
+        safeIso(convHistory?.timestamp) ||
+        safeIso(doc.updatedAt) ||
+        safeIso(doc.createdAt) ||
+        new Date().toISOString()
+      );
+    };
+
+    const toDateKey = (val: unknown): string | null => {
+      if (!val) return null;
+      const dt = new Date(val as string | number | Date);
+      if (isNaN(dt.getTime())) return null;
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    };
+
+    // Determine optional timeRange window [rangeStart, rangeEnd]
+    let rangeStart: Date | null = null;
+    let rangeEnd: Date | null = null;
     const now = new Date();
     if (timeRange === "today") {
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-      filter.createdAt = { $gte: start };
+      rangeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+      rangeEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
     } else if (timeRange === "week") {
-      const start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      filter.createdAt = { $gte: start };
+      rangeStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     } else if (timeRange === "month" || timeRange === "30d") {
-      const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      filter.createdAt = { $gte: start };
+      rangeStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     } else if (timeRange.includes("..")) {
       const [startStr, endStr] = timeRange.split("..");
       const [sy, sm, sd] = (startStr || "").split("-").map(Number);
       const [ey, em, ed] = (endStr || "").split("-").map(Number);
       if (!isNaN(sy) && !isNaN(sm) && !isNaN(sd) && !isNaN(ey) && !isNaN(em) && !isNaN(ed)) {
-        const start = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
-        const end = new Date(ey, em - 1, ed, 23, 59, 59, 999);
-        filter.createdAt = { $gte: start, $lte: end };
+        rangeStart = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
+        rangeEnd = new Date(ey, em - 1, ed, 23, 59, 59, 999);
       }
     } else if (/^\d{4}-\d{2}-\d{2}$/.test(timeRange)) {
       const [y, m, d] = timeRange.split("-").map(Number);
-      const start = new Date(y, m - 1, d, 0, 0, 0, 0);
-      const end = new Date(y, m - 1, d, 23, 59, 59, 999);
-      filter.createdAt = { $gte: start, $lte: end };
+      rangeStart = new Date(y, m - 1, d, 0, 0, 0, 0);
+      rangeEnd = new Date(y, m - 1, d, 23, 59, 59, 999);
     }
 
-    const docs = await LeadModel.find(filter).sort({ updatedAt: -1, createdAt: -1 }).lean();
+    const allDocs = await LeadModel.find(baseFilter).sort({ updatedAt: -1, createdAt: -1 }).lean();
+
+    const availableDatesSet = new Set<string>();
+    const docs = allDocs.filter((doc) => {
+      const isConverted = doc.status === "converted";
+      const refDateStr = isConverted
+        ? getEffectiveConvertedAt(doc)
+        : safeIso(doc.createdAt) || safeIso(doc.updatedAt);
+      const key = toDateKey(refDateStr);
+      if (key) availableDatesSet.add(key);
+
+      if (!rangeStart && !rangeEnd) return true;
+      if (!refDateStr) return false;
+      const refMs = new Date(refDateStr).getTime();
+      if (isNaN(refMs)) return false;
+      if (rangeStart && refMs < rangeStart.getTime()) return false;
+      if (rangeEnd && refMs > rangeEnd.getTime()) return false;
+      return true;
+    });
 
     let convertedCount = 0;
     let inDiscussionCount = 0;
@@ -1496,12 +1574,6 @@ export class LeadService {
     };
 
     const convertedCustomers: MySalesCustomerItem[] = [];
-
-    const safeIso = (val: unknown): string | undefined => {
-      if (!val) return undefined;
-      const dt = new Date(val as string | number | Date);
-      return isNaN(dt.getTime()) ? undefined : dt.toISOString();
-    };
 
     for (const doc of docs) {
       const isConverted = doc.status === "converted";
@@ -1535,10 +1607,21 @@ export class LeadService {
           .reverse()
           .find((h) => h.action === "converted" || h.action === "re_converted");
         const convertedAt =
+          safeIso(doc.convertedAt) ||
           safeIso(convHistory?.timestamp) ||
           safeIso(doc.updatedAt) ||
           safeIso(doc.createdAt) ||
           new Date().toISOString();
+
+        const storedCompleted = Array.isArray(doc.completedServices)
+          ? (doc.completedServices as ServiceType[]).filter((s) => svcs.includes(s))
+          : [];
+        const completedServices =
+          storedCompleted.length > 0
+            ? Array.from(new Set(storedCompleted))
+            : doc.workDone
+            ? [...svcs]
+            : [];
 
         convertedCustomers.push({
           id: doc._id.toString(),
@@ -1547,12 +1630,18 @@ export class LeadService {
           phone: doc.phone || "",
           city: doc.city || "",
           services: svcs,
+          completedServices,
           dealAmount: deal,
           receivedAmount: rec,
           pendingAmount: pend,
           paymentStatus: (doc.paymentStatus as MySalesCustomerItem["paymentStatus"]) || "unpaid",
           paymentDueDate: safeIso(doc.paymentDueDate),
           workDone: Boolean(doc.workDone),
+          customerStatus:
+            doc.workDone && (!doc.customerStatus || doc.customerStatus === "active")
+              ? "completed"
+              : (doc.customerStatus as MySalesCustomerItem["customerStatus"]) || "active",
+          customerStatusNote: doc.customerStatusNote || "",
           createdAt: safeIso(doc.createdAt) || new Date().toISOString(),
           convertedAt,
         });

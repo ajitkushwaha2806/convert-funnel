@@ -21,6 +21,13 @@ export type ServiceType =
 
 export type PaymentStatus = "unpaid" | "partial" | "paid";
 
+export type CustomerLifecycleStatus =
+  | "active"
+  | "completed"
+  | "inactive"
+  | "not_responding"
+  | "dropped_off";
+
 export interface AssignedRep {
   id?: string;
   name: string;
@@ -52,8 +59,12 @@ export interface LeadHistoryItem {
   receivedAmount?: number;
   pendingAmount?: number;
   paymentDueDate?: string;
+  convertedAt?: string;
   paymentStatus?: PaymentStatus;
   workDone?: boolean;
+  completedServices?: ServiceType[];
+  customerStatus?: CustomerLifecycleStatus;
+  customerStatusNote?: string;
   services?: ServiceType[];
   customerBudget?: number;
   serviceCharge?: number;
@@ -165,8 +176,12 @@ export interface UpdateLeadInput {
   receivedAmount?: number;
   pendingAmount?: number;
   paymentDueDate?: string;
+  convertedAt?: string;
   paymentStatus?: PaymentStatus;
   workDone?: boolean;
+  completedServices?: ServiceType[];
+  customerStatus?: CustomerLifecycleStatus;
+  customerStatusNote?: string;
   services?: ServiceType[];
   notInterestedReason?: string;
   notInterestedNotes?: string;
@@ -364,12 +379,15 @@ export interface MySalesCustomerItem {
   phone: string;
   city: string;
   services: ServiceType[];
+  completedServices?: ServiceType[];
   dealAmount: number;
   receivedAmount: number;
   pendingAmount: number;
   paymentStatus: PaymentStatus;
   paymentDueDate?: string;
   workDone: boolean;
+  customerStatus?: CustomerLifecycleStatus;
+  customerStatusNote?: string;
   createdAt: string;
   convertedAt: string;
 }

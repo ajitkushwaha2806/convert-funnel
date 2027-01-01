@@ -2,13 +2,13 @@ import { connectDB } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { UserModel } from "@/models/User.model";
 import { isSessionFamilyActive } from "@/lib/auth-refresh";
-import { clearSessionCookie, getSessionFromCookies } from "@/lib/auth-session";
+import { clearAccessCookieOnly, clearSessionCookie, getSessionFromCookies } from "@/lib/auth-session";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 
 export async function GET() {
   const session = await getSessionFromCookies();
   if (!session || !session.sid) {
-    if (session) await clearSessionCookie();
+    if (session) await clearAccessCookieOnly();
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -163,8 +163,28 @@ export async function setRefreshCookie(rawRefreshToken: string) {
 
 export async function clearSessionCookie() {
   const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE_NAME);
-  cookieStore.delete(REFRESH_COOKIE_NAME);
+  const isHttps = await isHttpsRequest();
+  const base = {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: isHttps,
+    path: "/",
+    maxAge: 0,
+  };
+  cookieStore.set(SESSION_COOKIE_NAME, "", base);
+  cookieStore.set(REFRESH_COOKIE_NAME, "", base);
+}
+
+export async function clearAccessCookieOnly() {
+  const cookieStore = await cookies();
+  const isHttps = await isHttpsRequest();
+  cookieStore.set(SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttps,
+    path: "/",
+    maxAge: 0,
+  });
 }
 
 export async function getSessionFromCookies(): Promise<SessionPayload | null> {

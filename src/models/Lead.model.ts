@@ -45,6 +45,10 @@ export interface ILeadDocument extends Document {
   paymentStatus: PaymentStatus;
   workDone: boolean;
   workDoneAt?: Date;
+  completedServices?: ServiceType[];
+  customerStatus?: "active" | "completed" | "inactive" | "not_responding" | "dropped_off";
+  customerStatusNote?: string;
+  convertedAt?: Date;
   notInterestedReason?: string;
   notInterestedNotes?: string;
   customerBudget?: number;
@@ -191,6 +195,14 @@ const LeadSchema = new Schema<ILeadDocument>(
     },
     workDone: { type: Boolean, default: false },
     workDoneAt: { type: Date },
+    completedServices: { type: [String], default: [] },
+    customerStatus: {
+      type: String,
+      enum: ["active", "completed", "inactive", "not_responding", "dropped_off"],
+      default: "active",
+    },
+    customerStatusNote: { type: String, trim: true, default: "" },
+    convertedAt: { type: Date },
     notInterestedReason: { type: String },
     notInterestedNotes: { type: String },
     customerBudget: { type: Number, default: 0 },

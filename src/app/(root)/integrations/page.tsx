@@ -1,7 +1,7 @@
 "use client";
 
 import { KeyRound, Plus } from "lucide-react";
-import { GlobalButton, GlobalLoader } from "@/components/global";
+import { GlobalButton, GlobalEmptyState, GlobalLoader } from "@/components/global";
 import { WorkspaceShell } from "@/components/generic/sidebar/workspace-shell";
 import { AssignMembersSheet, INTEGRATIONS_COPY, IntegrationCard, IntegrationFormDialog, IntegrationsHeader, getAssignedMembersForAccount, useIntegrationsPage } from "@/components/pages/integrations";
 
@@ -68,22 +68,20 @@ export default function AdminIntegrationsPage() {
             {isLoading ? (
               <GlobalLoader variant="section" hideLogo layout="grid" rows={2} className="p-3" />
             ) : accounts.length === 0 ? (
-              <div className="px-4 py-10 text-center space-y-3">
-                <div className="mx-auto flex size-10 items-center justify-center rounded-sm bg-primary/10 text-primary">
-                  <KeyRound className="size-5" />
-                </div>
-                <p className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                  {INTEGRATIONS_COPY.EMPTY_TITLE}
-                </p>
-                <GlobalButton
-                  variant="default"
-                  size="sm"
-                  className="rounded-sm"
-                  leftIcon={<Plus className="size-3.5" />}
-                  text={INTEGRATIONS_COPY.BTN_CONNECT_EMPTY}
-                  action={openCreateModal}
-                />
-              </div>
+              <GlobalEmptyState
+                icon={<KeyRound className="size-5" />}
+                title={INTEGRATIONS_COPY.EMPTY_TITLE}
+                action={
+                  <GlobalButton
+                    variant="default"
+                    size="sm"
+                    className="rounded-sm"
+                    leftIcon={<Plus className="size-3.5" />}
+                    text={INTEGRATIONS_COPY.BTN_CONNECT_EMPTY}
+                    action={openCreateModal}
+                  />
+                }
+              />
             ) : (
               <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-3 bg-white dark:bg-zinc-950">
                 {accounts.map((account) => (

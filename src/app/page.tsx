@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WorkspaceShell } from "@/components/generic/sidebar/workspace-shell";
 import { useOrganisation } from "@/contexts/organisation-context";
-import { GlobalBadge, GlobalButton, GlobalLoader } from "@/components/global";
+import { GlobalBadge, GlobalButton, GlobalEmptyState, GlobalLoader } from "@/components/global";
 import { useRealtime } from "@/contexts/realtime-context";
 import { Button } from "@/components/ui/button";
 import { DatePicker, TimePicker } from "@/components/ui/custom-date-picker";
@@ -668,32 +668,29 @@ export default function MyLeadsDeskPage() {
         {isLoading ? (
           <GlobalLoader variant="section" label="Loading desk..." />
         ) : !currentLead ? (
-          <div className="px-4 py-12 flex flex-col items-center justify-center text-center bg-white dark:bg-zinc-950">
-            <div
-              className={`flex size-11 items-center justify-center rounded-sm mb-3 ${
-                avail === "ONLINE"
-                  ? "bg-primary/10 text-primary"
-                  : avail === "BUSY"
-                  ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400"
-                  : "bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400"
-              }`}
-            >
-              <Sparkles className="size-5" />
-            </div>
-            <p className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-              {avail === "OFFLINE"
+          <GlobalEmptyState
+            icon={<Sparkles className="size-5" />}
+            iconClassName={
+              avail === "ONLINE"
+                ? "bg-primary/10 text-primary"
+                : avail === "BUSY"
+                ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400"
+                : "bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400"
+            }
+            title={
+              avail === "OFFLINE"
                 ? "You are currently Offline"
                 : avail === "BUSY"
                 ? "You are marked Busy"
-                : "No waiting leads right now"}
-            </p>
-            <p className="mt-1 text-xs text-slate-400 dark:text-zinc-500 max-w-xs">
-              {avail === "ONLINE"
+                : "No waiting leads right now"
+            }
+            description={
+              avail === "ONLINE"
                 ? "New incoming leads matching your sources will appear here automatically."
-                : "Switch to Online to automatically receive your next lead from the Godown."}
-            </p>
-            <div className="mt-4">
-              {avail === "ONLINE" ? (
+                : "Switch to Online to automatically receive your next lead from the Godown."
+            }
+            action={
+              avail === "ONLINE" ? (
                 <GlobalButton
                   variant="default"
                   size="sm"
@@ -716,9 +713,10 @@ export default function MyLeadsDeskPage() {
                   text="Go Online & Get Lead"
                   action={() => handleSetAvailability("ONLINE")}
                 />
-              )}
-            </div>
-          </div>
+              )
+            }
+            className="bg-white dark:bg-zinc-950"
+          />
         ) : (
           <div
             key={currentLead.id}

@@ -1,8 +1,8 @@
 "use client";
 
+import { GlobalButton } from "@/components/global";
+import { CreditCard, Plus, RefreshCw } from "lucide-react";
 import { INTEGRATIONS_COPY } from "./integrations.constants";
-import { GlobalBadge, GlobalButton } from "@/components/global";
-import { CreditCard, Lock, Plus, RefreshCw } from "lucide-react";
 import type { IntegrationsHeaderProps } from "./integrations.types";
 
 export function IntegrationsHeader({
@@ -18,17 +18,9 @@ export function IntegrationsHeader({
           <CreditCard className="size-4" />
         </div>
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
-              {INTEGRATIONS_COPY.TITLE}
-            </h2>
-            <GlobalBadge
-              size="xs"
-              variant="success"
-              icon={<Lock className="size-3" />}
-              text={INTEGRATIONS_COPY.ENCRYPTED_BADGE}
-            />
-          </div>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
+            {INTEGRATIONS_COPY.TITLE}
+          </h2>
           <p className="text-[11px] text-slate-400 dark:text-zinc-500 truncate">
             {INTEGRATIONS_COPY.formatAccountCount(accountCount)}
           </p>

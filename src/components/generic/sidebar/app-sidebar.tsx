@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Blocks,
+  Briefcase,
   Download,
   GitBranch,
   Headphones,
@@ -62,6 +63,20 @@ export function AppSidebar({ onAddLead }: AppSidebarProps) {
       title: "My Lead Desk",
       icon: Headphones,
       isActive: pathname === "/" || pathname.startsWith("/my-leads"),
+    },
+    {
+      id: "my-sales",
+      href: "/my-sales",
+      title: "My Sales",
+      icon: TrendingUp,
+      isActive: pathname.startsWith("/my-sales"),
+    },
+    {
+      id: "services",
+      href: "/services",
+      title: "Services",
+      icon: Briefcase,
+      isActive: pathname.startsWith("/services"),
     },
     {
       id: "leads",
