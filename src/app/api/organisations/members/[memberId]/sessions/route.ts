@@ -1,10 +1,30 @@
 import { connectDB } from "@/lib/db";
+import { UserModel } from "@/models/User.model";
 import { NextRequest, NextResponse } from "next/server";
 import { PERMISSIONS } from "@/constants/rbac.constants";
 import { getSessionFromCookies } from "@/lib/auth-session";
 import { OrganisationService } from "@/services/organisation.service";
 import { OrganizationMemberModel } from "@/models/OrganizationMember.model";
 import { listActiveSessions, revokeAllSessions, revokeSessionByFamily } from "@/lib/auth-refresh";
+
+async function resolveTargetUserId(member: {
+  _id: unknown;
+  userId?: unknown;
+  email?: string;
+}): Promise<string | null> {
+  if (member.userId) return String(member.userId);
+  const email = member.email?.trim().toLowerCase();
+  if (!email) return null;
+  const user = await UserModel.findOne({ email }).select("_id").lean();
+  if (!user?._id) return null;
+  const resolvedId = String(user._id);
+  // Lazily backfill userId on legacy member rows
+  void OrganizationMemberModel.updateOne(
+    { _id: String(member._id), $or: [{ userId: { $exists: false } }, { userId: "" }, { userId: null }] },
+    { $set: { userId: resolvedId } }
+  ).catch(() => {});
+  return resolvedId;
+}
 
 /**
  * GET /api/organisations/members/:memberId/sessions?organisationId=...
@@ -48,14 +68,15 @@ export async function GET(
       _id: memberId,
       organisationId,
     })
-      .select("userId name email")
+      .select("_id userId name email")
       .lean();
 
     if (!member) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
-    if (!member.userId) {
+    const targetUserId = await resolveTargetUserId(member);
+    if (!targetUserId) {
       return NextResponse.json({
         success: true,
         sessions: [],
@@ -64,8 +85,8 @@ export async function GET(
     }
 
     const sessions = await listActiveSessions(
-      String(member.userId),
-      session.userId === String(member.userId) ? session.sid : undefined
+      targetUserId,
+      session.userId === targetUserId ? session.sid : undefined
     );
 
     return NextResponse.json({
@@ -127,14 +148,18 @@ export async function DELETE(
       _id: memberId,
       organisationId,
     })
-      .select("userId")
+      .select("_id userId email")
       .lean();
 
-    if (!member || !member.userId) {
+    if (!member) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
     }
 
-    const targetUserId = String(member.userId);
+    const targetUserId = await resolveTargetUserId(member);
+    if (!targetUserId) {
+      return NextResponse.json({ error: "Member user not found" }, { status: 404 });
+    }
+
     const revokedCount = revokeAll
       ? await revokeAllSessions(targetUserId)
       : await revokeSessionByFamily(targetUserId, sessionId);
