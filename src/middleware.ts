@@ -43,7 +43,8 @@ export async function middleware(request: NextRequest) {
   const isAuthPage = matchesPrefix(pathname, AUTH_PAGES);
   const accessToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE_NAME)?.value;
-  const session = accessToken ? await verifySessionToken(accessToken) : null;
+  const rawSession = accessToken ? await verifySessionToken(accessToken) : null;
+  const session = rawSession?.sid ? rawSession : null;
 
   if (isAuthPage) {
     if (session) {
