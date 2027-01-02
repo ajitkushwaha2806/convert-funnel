@@ -1,5 +1,6 @@
 "use client";
 
+import { apiGet } from "@/lib/api-client";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { CreateOrganisationInput, Organisation, UpdateOrganisationInput } from "@/components/generic/organisation/organisation.types";
 
@@ -26,9 +27,7 @@ export function OrganisationProvider({ children }: { children: React.ReactNode }
 
   const refreshOrganisations = useCallback(async () => {
     try {
-      const res = await fetch("/api/organisations");
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await apiGet<{ organisations?: Organisation[] }>("/api/organisations");
       const list: Organisation[] = data.organisations || [];
       setOrganisations(list);
 

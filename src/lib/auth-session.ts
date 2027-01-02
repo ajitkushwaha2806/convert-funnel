@@ -3,8 +3,9 @@ import { cookies, headers } from "next/headers";
 export const SESSION_COOKIE_NAME = "leadio_session";
 export const REFRESH_COOKIE_NAME = "leadio_refresh";
 
-// Short-lived access token (15 minutes) + long-lived rotating refresh token (30 days)
-export const ACCESS_TOKEN_MAX_AGE_SECONDS = 60 * 15;
+// Access token (24h, strictly checked against active session family in DB) +
+// rotating opaque refresh token (30d). Reduces unnecessary rotation races by ~98%.
+export const ACCESS_TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24;
 export const REFRESH_TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 export interface SessionPayload {
@@ -133,6 +134,21 @@ async function isHttpsRequest(): Promise<boolean> {
     proto.split(",")[0].trim() === "https" ||
     process.env.COOKIE_SECURE === "true"
   );
+}
+
+export async function isHttpsCookieRequest(): Promise<boolean> {
+  return isHttpsRequest();
+}
+
+export async function getCookieBaseOptions(maxAge: number) {
+  const isHttps = await isHttpsRequest();
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: isHttps,
+    path: "/",
+    maxAge,
+  };
 }
 
 export async function setSessionCookie(token: string) {

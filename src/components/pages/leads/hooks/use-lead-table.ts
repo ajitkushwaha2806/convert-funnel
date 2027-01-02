@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { apiGet } from "@/lib/api-client";
 import {
   AssignmentFilter,
   Lead,
@@ -103,22 +104,19 @@ export function useLeadTable(organisationId?: string) {
 
     async function loadData() {
       try {
-        const response = await fetch(`/api/leads?${queryString}`, {
+        const result = await apiGet<LeadApiResponse>(`/api/leads?${queryString}`, {
           signal: controller.signal,
         });
-
-        if (!response.ok) {
-          throw new Error(`Failed to load leads (${response.status})`);
-        }
-
-        const result: LeadApiResponse = await response.json();
         if (controller.signal.aborted) return;
         setData(result.leads || []);
         setPagination(result.pagination);
         setSummary(result.summary);
         setError(null);
       } catch (err: unknown) {
-        if (err instanceof Error && err.name !== "AbortError") {
+        const isCanceled =
+          controller.signal.aborted ||
+          (err instanceof Error && (err.name === "AbortError" || err.name === "CanceledError"));
+        if (!isCanceled && err instanceof Error) {
           setError(err.message || "An unexpected error occurred");
         }
       } finally {

@@ -74,37 +74,60 @@ export async function GET(request: NextRequest) {
     const selectedDate = searchParams.get("selectedDate") || "today";
     const onlyDuplicates = searchParams.get("duplicates") === "true";
     const godownId = searchParams.get("godownId") || "all";
-    const organisationId = searchParams.get("organisationId") || undefined;
+    const organisationId = searchParams.get("organisationId")?.trim() || undefined;
+
+    // Fail-closed security: never return leads without an authenticated session,
+    // a valid organisationId, and verified membership/permission scoping.
+    const session = await getSessionFromCookies();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Unauthorized: Please sign in" },
+        { status: 401, headers: corsHeaders }
+      );
+    }
+    if (!organisationId) {
+      return NextResponse.json(
+        { error: "organisationId is required" },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
+    const { roleKey, permissions } = await OrganisationService.getUserPermissions(
+      organisationId,
+      session.userId,
+      session.email
+    );
+    if (!roleKey) {
+      return NextResponse.json(
+        { error: "Forbidden: Not a member of this organisation" },
+        { status: 403, headers: corsHeaders }
+      );
+    }
 
     let assignedToFilter: { id?: string; email?: string } | undefined;
     let isMember = false;
-    if (organisationId) {
-      const session = await getSessionFromCookies();
-      if (session) {
-        const { roleKey, permissions } =
-          await OrganisationService.getUserPermissions(
-            organisationId,
-            session.userId,
-            session.email
-          );
-        if (roleKey && !permissions.includes(PERMISSIONS.LEADS_VIEW_ALL)) {
-          isMember = true;
-          const member = await OrganizationMemberModel.findOne({
-            organisationId,
-            status: "Active",
-            $or: [
-              { userId: session.userId },
-              { email: session.email.toLowerCase() },
-            ],
-          })
-            .select("_id")
-            .lean();
-          assignedToFilter = {
-            id: member?._id?.toString(),
-            email: session.email,
-          };
-        }
+    if (!permissions.includes(PERMISSIONS.LEADS_VIEW_ALL)) {
+      isMember = true;
+      const member = await OrganizationMemberModel.findOne({
+        organisationId,
+        status: "Active",
+        $or: [
+          { userId: session.userId },
+          { email: session.email.toLowerCase() },
+        ],
+      })
+        .select("_id")
+        .lean();
+      if (!member) {
+        return NextResponse.json(
+          { error: "Forbidden: Active member record not found" },
+          { status: 403, headers: corsHeaders }
+        );
       }
+      assignedToFilter = {
+        id: member._id.toString(),
+        email: session.email,
+      };
     }
 
     const result = await LeadService.getLeads({

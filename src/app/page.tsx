@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { apiPatch, apiPost } from "@/lib/api-client";
 import { WorkspaceShell } from "@/components/generic/sidebar/workspace-shell";
 import { useOrganisation } from "@/contexts/organisation-context";
 import { GlobalBadge, GlobalButton, GlobalEmptyState, GlobalLoader } from "@/components/global";
@@ -338,20 +339,12 @@ export default function MyLeadsDeskPage() {
         return;
       }
       const dueIso = selectedDateTime.toISOString();
-      const res = await fetch("/api/lead-distribution/connected", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          organisationId: activeOrgId,
-          leadId: currentLead.id,
-          notes: remark.trim(),
-          paymentDueDate: dueIso,
-        }),
+      await apiPost("/api/lead-distribution/connected", {
+        organisationId: activeOrgId,
+        leadId: currentLead.id,
+        notes: remark.trim(),
+        paymentDueDate: dueIso,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || "Failed to save discussion");
-      }
       setIsConnectOpen(false);
       setRemark("");
       await loadStatus();
@@ -381,20 +374,12 @@ export default function MyLeadsDeskPage() {
         setSkipError("Next follow-up date and time must be in the future.");
         return;
       }
-      const res = await fetch("/api/lead-distribution/skip-followup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          organisationId: activeOrgId,
-          leadId: currentLead.id,
-          paymentDueDate: selectedDateTime.toISOString(),
-          notes: skipNote.trim(),
-        }),
+      await apiPost("/api/lead-distribution/skip-followup", {
+        organisationId: activeOrgId,
+        leadId: currentLead.id,
+        paymentDueDate: selectedDateTime.toISOString(),
+        notes: skipNote.trim(),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || "Failed to reschedule follow-up");
-      }
       setIsSkipOpen(false);
       setSkipNote("");
       await loadStatus();
@@ -411,19 +396,17 @@ export default function MyLeadsDeskPage() {
     if (!activeOrgId || !currentLead) return;
     setIsSubmittingNotConn(true);
     try {
-      const res = await fetch("/api/lead-distribution/not-connected", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          organisationId: activeOrgId,
-          leadId: currentLead.id,
-          reason: notConnReason,
-        }),
+      await apiPost("/api/lead-distribution/not-connected", {
+        organisationId: activeOrgId,
+        leadId: currentLead.id,
+        reason: notConnReason,
       });
-      if (res.ok) {
-        setIsNotConnOpen(false);
-        await loadStatus();
-      }
+      setIsNotConnOpen(false);
+      await loadStatus();
+    } catch (err: unknown) {
+      window.alert(
+        err instanceof Error ? err.message : "Failed to submit disposition. Please try again."
+      );
     } finally {
       setIsSubmittingNotConn(false);
     }
@@ -448,26 +431,24 @@ export default function MyLeadsDeskPage() {
 
   const handleLeadDispositionUpdate = async (updates: Partial<Lead>) => {
     if (!currentLead) return;
-    const res = await fetch("/api/leads", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    try {
+      await apiPatch("/api/leads", {
         id: currentLead.id,
         organisationId: activeOrgId || undefined,
         ...updates,
-      }),
-    });
-    if (res.ok) {
+      });
       setIsConvertedOpen(false);
       setIsNotInterestedOpen(false);
       if (activeOrgId && statusData?.availabilityStatus === "ONLINE") {
-        await fetch("/api/lead-distribution/claim-next", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ organisationId: activeOrgId }),
+        await apiPost("/api/lead-distribution/claim-next", {
+          organisationId: activeOrgId,
         }).catch(() => {});
       }
       await loadStatus();
+    } catch (err: unknown) {
+      window.alert(
+        err instanceof Error ? err.message : "Failed to update lead. Please try again."
+      );
     }
   };
 

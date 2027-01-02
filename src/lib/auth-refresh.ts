@@ -16,11 +16,32 @@ import {
 } from "@/lib/auth-session";
 
 /**
- * Grace window for benign concurrent token rotations (e.g. multiple open tabs
- * or parallel requests arriving immediately after another request rotated the token).
+ * Grace window for benign concurrent/retried token rotations (e.g. multiple open tabs,
+ * flaky mobile networks where the browser missed the rotated Set-Cookie response, or
+ * parallel requests arriving right after rotation).
  * Explicit logouts set `revokedAt` with `replacedByHash: null` and are NEVER graced.
  */
-const REFRESH_GRACE_WINDOW_MS = 30_000;
+const REFRESH_GRACE_WINDOW_MS = 5 * 60 * 1000;
+
+export type RotateRefreshResult =
+  | {
+      ok: true;
+      user: Omit<SessionPayload, "exp">;
+      accessToken: string;
+      refreshToken?: string;
+    }
+  | {
+      ok: false;
+      reason:
+        | "missing_token"
+        | "not_found"
+        | "expired"
+        | "explicitly_revoked"
+        | "family_inactive"
+        | "user_not_found"
+        | "user_blocked"
+        | "reuse_outside_grace";
+    };
 
 export interface AuthRequestMeta {
   userAgent?: string;
@@ -142,21 +163,17 @@ export async function issueAuthSession(
 }
 
 /**
- * Rotates a refresh token atomically with grace-windowed reuse detection:
- * 1. Atomically claims the active token via `findOneAndUpdate` so parallel requests
- *    cannot both rotate it and create duplicate active token rows.
- * 2. If the token was already rotated (`replacedByHash` set) within `REFRESH_GRACE_WINDOW_MS`
- *    AND the family still has an active token, treats it as a benign concurrent refresh:
- *    issues a fresh access token cookie WITHOUT clobbering the newer refresh cookie.
- * 3. If the token was explicitly revoked (`replacedByHash` is null), rejects immediately.
- * 4. If a rotated token is reused AFTER the grace window, treats it as theft and revokes
- *    the entire `familyId`.
+ * Rotates a refresh token atomically with grace-windowed reuse detection and
+ * structured diagnostic logging. Returns the newly signed cookies so route handlers
+ * can attach them directly onto `NextResponse` (even on `307` redirects).
  */
-export async function rotateRefreshSession(
+export async function rotateRefreshSessionWithResult(
   rawRefreshToken: string | undefined,
   meta: AuthRequestMeta = {}
-): Promise<Omit<SessionPayload, "exp"> | null> {
-  if (!rawRefreshToken) return null;
+): Promise<RotateRefreshResult> {
+  if (!rawRefreshToken) {
+    return { ok: false, reason: "missing_token" };
+  }
   await connectDB();
 
   const tokenHash = await hashOpaqueToken(rawRefreshToken);
@@ -182,21 +199,31 @@ export async function rotateRefreshSession(
 
   if (!claimed) {
     const existing = await RefreshTokenModel.findOne({ tokenHash }).lean();
-    if (!existing) return null;
+    if (!existing) {
+      console.warn("[auth:refresh] rejected: token not_found", { ip: meta.ipAddress });
+      return { ok: false, reason: "not_found" };
+    }
 
-    // Expired token
     if (existing.expiresAt.getTime() <= now.getTime()) {
+      console.warn("[auth:refresh] rejected: token expired", {
+        userId: existing.userId,
+        familyId: existing.familyId.slice(0, 8),
+      });
       await clearSessionCookie();
-      return null;
+      return { ok: false, reason: "expired" };
     }
 
     // Explicit logout or admin revocation (replacedByHash is null)
     if (!existing.replacedByHash || !existing.revokedAt) {
+      console.warn("[auth:refresh] rejected: explicitly_revoked", {
+        userId: existing.userId,
+        familyId: existing.familyId.slice(0, 8),
+      });
       await clearSessionCookie();
-      return null;
+      return { ok: false, reason: "explicitly_revoked" };
     }
 
-    // Check if this is a benign concurrent refresh within the grace window
+    // Check if this is a benign concurrent/retried refresh within the grace window
     const elapsedMs = now.getTime() - new Date(existing.revokedAt).getTime();
     if (elapsedMs >= 0 && elapsedMs <= REFRESH_GRACE_WINDOW_MS) {
       const familyStillActive = await isSessionFamilyActive(
@@ -204,8 +231,13 @@ export async function rotateRefreshSession(
         existing.familyId
       );
       if (!familyStillActive) {
+        console.warn("[auth:refresh] rejected: family_inactive in grace", {
+          userId: existing.userId,
+          familyId: existing.familyId.slice(0, 8),
+          elapsedMs,
+        });
         await clearSessionCookie();
-        return null;
+        return { ok: false, reason: "family_inactive" };
       }
 
       const user = await UserModel.findById(existing.userId)
@@ -213,7 +245,7 @@ export async function rotateRefreshSession(
         .lean();
       if (!user) {
         await clearSessionCookie();
-        return null;
+        return { ok: false, reason: "user_not_found" };
       }
 
       const canLogin = await OrganisationService.canUserLogin(
@@ -226,7 +258,7 @@ export async function rotateRefreshSession(
           { $set: { revokedAt: new Date() } }
         );
         await clearSessionCookie();
-        return null;
+        return { ok: false, reason: "user_blocked" };
       }
 
       const userPayload = {
@@ -235,19 +267,25 @@ export async function rotateRefreshSession(
         name: user.name,
         sid: existing.familyId,
       };
-      // Only refresh the short-lived access cookie; do not overwrite the newer refresh cookie
+      // Only refresh the access cookie; do not clobber the newer refresh cookie
       const accessToken = await signSessionToken(userPayload);
       await setSessionCookie(accessToken);
-      return userPayload;
+      return { ok: true, user: userPayload, accessToken };
     }
 
     // Rotated token presented outside the grace window => genuine reuse attack
+    console.warn("[auth:refresh] rejected: reuse_outside_grace", {
+      userId: existing.userId,
+      familyId: existing.familyId.slice(0, 8),
+      elapsedMs,
+      ip: meta.ipAddress,
+    });
     await RefreshTokenModel.updateMany(
       { familyId: existing.familyId, revokedAt: null },
       { $set: { revokedAt: new Date() } }
     );
     await clearSessionCookie();
-    return null;
+    return { ok: false, reason: "reuse_outside_grace" };
   }
 
   const user = await UserModel.findById(claimed.userId)
@@ -259,7 +297,7 @@ export async function rotateRefreshSession(
       { $set: { revokedAt: new Date() } }
     );
     await clearSessionCookie();
-    return null;
+    return { ok: false, reason: "user_not_found" };
   }
 
   const canLogin = await OrganisationService.canUserLogin(
@@ -267,12 +305,16 @@ export async function rotateRefreshSession(
     user._id.toString()
   );
   if (!canLogin) {
+    console.warn("[auth:refresh] rejected: user_blocked", {
+      userId: user._id.toString(),
+      familyId: claimed.familyId.slice(0, 8),
+    });
     await RefreshTokenModel.updateMany(
       { userId: user._id.toString(), revokedAt: null },
       { $set: { revokedAt: new Date() } }
     );
     await clearSessionCookie();
-    return null;
+    return { ok: false, reason: "user_blocked" };
   }
 
   const userPayload = {
@@ -300,7 +342,15 @@ export async function rotateRefreshSession(
   await setSessionCookie(accessToken);
   await setRefreshCookie(nextRefreshToken);
 
-  return userPayload;
+  return { ok: true, user: userPayload, accessToken, refreshToken: nextRefreshToken };
+}
+
+export async function rotateRefreshSession(
+  rawRefreshToken: string | undefined,
+  meta: AuthRequestMeta = {}
+): Promise<Omit<SessionPayload, "exp"> | null> {
+  const result = await rotateRefreshSessionWithResult(rawRefreshToken, meta);
+  return result.ok ? result.user : null;
 }
 
 /**
